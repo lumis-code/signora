@@ -1,0 +1,11 @@
+{
+  "id": "alphabet-01",
+  "title": "Дактиль: первые буквы",
+  "language": "rsl",
+  "exercises": [
+    { "type": "watch_and_pick", "signId": "letter_a", "video": "placeholder",
+      "options": ["А", "Б", "В"], "answer": "А" },
+    { "type": "repeat_on_camera", "signId": "letter_a", "video": "placeholder",
+      "mascotHint": "Покажи букву А перед камерой" }
+  ]
+}
