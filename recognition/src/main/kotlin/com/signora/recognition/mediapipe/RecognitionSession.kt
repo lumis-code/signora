@@ -37,7 +37,20 @@ class RecognitionSession(
     private val threshold: Float,
     private val classifier: Classifier,
     private val config: SessionConfig = SessionConfig(),
+    /** Для отладки: вызывается после каждой проверки моделью. */
+    private val onEvaluate: ((Evaluation) -> Unit)? = null,
 ) {
+    /** Что увидела модель при одной проверке. */
+    data class Evaluation(
+        val score: Float,
+        val top: String,
+        val topProb: Float,
+        val mirrored: Boolean,
+        val handFrames: Int,
+        val windowFrames: Int,
+        val streak: Int,
+    )
+
     private class Item(val timestampMs: Long, val frame: RawFrame, val aspect: Double)
 
     private val window = ArrayDeque<Item>()
@@ -80,11 +93,17 @@ class RecognitionSession(
         val input = Sequences.resample(features, config.modelFrames)
         val probs = classifier.predict(input)
         val mirrored = classifier.predict(Array(input.size) { Sequences.mirror(input[it]) })
-        val use = if (mirrored[targetIndex] > probs[targetIndex]) mirrored else probs
+        val useMirror = mirrored[targetIndex] > probs[targetIndex]
+        val use = if (useMirror) mirrored else probs
         lastProbs = use
         val score = use[targetIndex]
         bestScore = maxOf(bestScore, score)
         streak = if (score >= threshold) streak + 1 else 0
+        onEvaluate?.let { report ->
+            val top = use.indices.maxBy { use[it] }
+            report(Evaluation(score, classes.getOrElse(top) { "?" }, use[top], useMirror,
+                window.count { it.frame.hasHands }, window.size, streak))
+        }
         if (streak >= config.passStreak) result = SignResult(score = score, passed = true, hint = null)
     }
 

@@ -35,6 +35,8 @@ class MediaPipeSignRecognizer(
             .onFailure { Log.e(TAG, "не прочитать signs.csv", it) }.getOrDefault(SignCatalog(emptyMap()))
     }
     private var loadFailed = false
+    private var lastDetectMs = 0L
+    private var lastFrameInfo = ""
 
     private var session: RecognitionSession? = null
     private var fallback: FallbackSession? = null
@@ -53,11 +55,15 @@ class MediaPipeSignRecognizer(
         if (session == null && fallback == null) begin(target)
         fallback?.let { it.onFrame(); return }
 
+        val started = System.nanoTime()
         val detection = runCatching { detector!!.detect(frame.bitmap, frame.rotationDegrees, frame.timestampMs) }
             .getOrElse {
                 Log.e(TAG, "MediaPipe не обработал кадр", it)
                 return
             }
+        lastDetectMs = (System.nanoTime() - started) / 1_000_000
+        lastFrameInfo = "${frame.bitmap.width}x${frame.bitmap.height} rot=${frame.rotationDegrees} " +
+            "кисти=${detection.frame.hands.map { it.label }} поза=${detection.frame.pose != null}"
         session?.onFrame(frame.timestampMs, detection.frame, detection.aspect)
     }
 
@@ -90,7 +96,13 @@ class MediaPipeSignRecognizer(
             return
         }
         session = RecognitionSession(index, labels.classes, labels.threshold, classifier!!,
-            config.copy(modelFrames = labels.frames))
+            config.copy(modelFrames = labels.frames)) { e ->
+            // Отладка: adb logcat -s SignRecognizer
+            Log.d(TAG, "цель=${labels.classes[index]} score=%.2f top=%s(%.2f)%s рука %d/%d кадров, подряд %d, MediaPipe %d мс | %s"
+                .format(e.score, e.top, e.topProb, if (e.mirrored) " зеркало" else "", e.handFrames, e.windowFrames,
+                    e.streak, lastDetectMs, lastFrameInfo))
+        }
+        Log.i(TAG, "проверяем $target -> «${labels.classes[index]}», порог ${labels.threshold}")
     }
 
     private fun ensureModels(labels: ModelLabels): Boolean {
