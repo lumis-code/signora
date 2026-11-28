@@ -22,7 +22,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.signora.app.ui.theme.SignoraTheme
+import com.signora.app.ui.theme.SignifyTheme
 
 /**
  * Три состояния любого экрана с данными. Экран выбирает одно через [UiState]
@@ -60,12 +60,12 @@ fun LoadingView(modifier: Modifier = Modifier) {
 fun ErrorView(message: String, onRetry: (() -> Unit)?, modifier: Modifier = Modifier) {
     CenteredMessage(modifier) {
         Icon(Icons.Filled.ErrorOutline, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.error)
-        Spacer(Modifier.height(SignoraTheme.spacing.md))
+        Spacer(Modifier.height(SignifyTheme.spacing.md))
         Text("Что-то пошло не так", style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
-        Spacer(Modifier.height(SignoraTheme.spacing.sm))
+        Spacer(Modifier.height(SignifyTheme.spacing.sm))
         Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         if (onRetry != null) {
-            Spacer(Modifier.height(SignoraTheme.spacing.lg))
+            Spacer(Modifier.height(SignifyTheme.spacing.lg))
             PrimaryButton("Попробовать снова", onRetry)
         }
     }
@@ -75,7 +75,7 @@ fun ErrorView(message: String, onRetry: (() -> Unit)?, modifier: Modifier = Modi
 fun EmptyView(text: String, modifier: Modifier = Modifier) {
     CenteredMessage(modifier) {
         Icon(Icons.Filled.Inbox, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.outline)
-        Spacer(Modifier.height(SignoraTheme.spacing.md))
+        Spacer(Modifier.height(SignifyTheme.spacing.md))
         Text(text, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
     }
 }
@@ -83,7 +83,7 @@ fun EmptyView(text: String, modifier: Modifier = Modifier) {
 @Composable
 private fun CenteredMessage(modifier: Modifier, content: @Composable () -> Unit) {
     Column(
-        modifier.fillMaxSize().padding(SignoraTheme.spacing.lg),
+        modifier.fillMaxSize().padding(SignifyTheme.spacing.lg),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) { content() }
