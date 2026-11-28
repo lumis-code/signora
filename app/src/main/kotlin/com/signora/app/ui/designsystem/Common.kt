@@ -65,6 +65,11 @@ fun SignVideo(
     mock: Boolean = false,
     /** Фиксированная высота (для маленьких превью); иначе пропорции 4:3. */
     height: Dp? = null,
+    /**
+     * Подсказка, пока видео нет («placeholder»). Без видео ответ можно только угадать,
+     * поэтому честно показываем, какой здесь будет жест.
+     */
+    noVideoHint: String? = null,
 ) {
     Box(
         modifier
@@ -82,6 +87,15 @@ fun SignVideo(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
+            if (video == "placeholder" && noVideoHint != null) {
+                Text(
+                    noVideoHint,
+                    color = SignoraTheme.colors.warning,
+                    style = MaterialTheme.typography.titleMedium,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = SignoraTheme.spacing.md, vertical = SignoraTheme.spacing.xs),
+                )
+            }
         }
         if (mock) MockBadge(Modifier.align(Alignment.TopEnd).padding(SignoraTheme.spacing.sm))
     }

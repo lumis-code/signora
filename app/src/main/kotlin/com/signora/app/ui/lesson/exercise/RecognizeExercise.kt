@@ -26,7 +26,10 @@ fun RecognizeExercise(
     Column(verticalArrangement = Arrangement.spacedBy(SignoraTheme.spacing.sm)) {
         Text("Что означает этот жест?", style = MaterialTheme.typography.titleLarge)
         Spacer(Modifier.height(SignoraTheme.spacing.xs))
-        SignVideo(exercise.video, label = "загадка", mock = mock)
+        SignVideo(
+            exercise.video, label = "загадка", mock = mock,
+            noVideoHint = "Подсказка, пока нет видео: это «${exercise.answer}»",
+        )
         Spacer(Modifier.height(SignoraTheme.spacing.sm))
         exercise.options.forEach { option ->
             OptionCard(

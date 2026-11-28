@@ -77,6 +77,14 @@ fun ChooseSignExercise(exercise: Exercise.ChooseSign, mock: Boolean, revealed: B
     var picked by remember { mutableStateOf<String?>(null) }
     Column(verticalArrangement = Arrangement.spacedBy(SignoraTheme.spacing.sm)) {
         Title("Какой жест означает «${exercise.prompt}»?")
+        if (exercise.options.all { it.video == "placeholder" }) {
+            val right = exercise.options.indexOfFirst { it.signId == exercise.answerSignId } + 1
+            Text(
+                "Видео пока нет. Подсказка: верный — вариант $right",
+                color = SignoraTheme.colors.warning,
+                style = MaterialTheme.typography.titleMedium,
+            )
+        }
         exercise.options.forEachIndexed { i, option ->
             val state = when {
                 !revealed -> if (picked == option.signId) OptionState.Selected else OptionState.Idle
@@ -112,7 +120,10 @@ fun RecallExercise(exercise: Exercise.Recall, mock: Boolean, revealed: Boolean, 
         }
         if (shown || revealed) {
             Text("Эталон", style = MaterialTheme.typography.labelLarge)
-            SignVideo(exercise.video, exercise.prompt, mock = mock)
+            SignVideo(
+                exercise.video, exercise.prompt, mock = mock,
+                noVideoHint = "Видео эталона пока нет. Оцени себя по памяти",
+            )
             if (!revealed) {
                 Text("Получилось так же?", style = MaterialTheme.typography.titleMedium)
                 PrimaryButton("Да, получилось", { onAnswer(Answer.SelfReport(true)) })
@@ -204,7 +215,12 @@ fun ConversationExercise(exercise: Exercise.Conversation, mock: Boolean, reveale
                         Spacer(Modifier.width(SignoraTheme.spacing.sm))
                         Text(t.caption, style = MaterialTheme.typography.bodyLarge)
                     }
-                    SignVideo(t.video, t.caption, mock = mock, height = 160.dp)
+                    val nextAnswer = exercise.turns.drop(i + 1)
+                        .filterIsInstance<ConversationTurn.LearnerChoice>().firstOrNull()?.answer
+                    SignVideo(
+                        t.video, t.caption, mock = mock, height = 180.dp,
+                        noVideoHint = nextAnswer?.let { "Подсказка, пока нет видео: «$it»" },
+                    )
                     if (i == turn && !revealed) PrimaryButton("Дальше", { turn++ })
                 }
                 is ConversationTurn.LearnerChoice -> {
