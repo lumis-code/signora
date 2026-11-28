@@ -130,7 +130,9 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--width", type=int, default=128)
     parser.add_argument("--val-fraction", type=float, default=0.1, help="доля train-людей под валидацию")
     parser.add_argument("--max-false-accept", type=float, default=0.02,
-                        help="для выбора порога: чужой жест проходит не чаще этого")
+                        help="для выбора порога: чужой жест в среднем проходит не чаще этого")
+    parser.add_argument("--max-pair-false-accept", type=float, default=0.6,
+                        help="для выбора порога: самая похожая чужая буква проходит не чаще этого")
     parser.add_argument("--limit", type=int, default=None, help="взять только первые N видео (для проверки)")
     parser.add_argument("--seed", type=int, default=0)
     args = parser.parse_args(argv)
@@ -183,8 +185,8 @@ def main(argv: Optional[list[str]] = None) -> int:
     probs = predict(model, eval_set, args.frames)
     accuracy = float((probs.argmax(1) == eval_set.labels).mean())
     targets = [i for i, c in enumerate(data.classes) if c != NO_EVENT]
-    table = verification_table(probs, eval_set.labels, targets)
-    chosen = pick_threshold(table, args.max_false_accept)
+    table = verification_table(probs, eval_set.labels, targets, classes=data.classes)
+    chosen = pick_threshold(table, args.max_false_accept, args.max_pair_false_accept)
 
     tflite_path = args.out / "model.tflite"
     size = export_tflite(model, tflite_path)
@@ -220,10 +222,11 @@ def main(argv: Optional[list[str]] = None) -> int:
     save_confusion_png(confusion(probs, eval_set.labels, len(data.classes)), data.classes, args.out / "confusion.png")
 
     print(f"\nТочность на {eval_name}: {accuracy:.1%}  (обучение {minutes:.1f} мин, эпох {metrics['epochs_run']})")
-    print("Порог | засчитано своих | прошло чужих")
+    print("Порог | засчитано своих | прошло чужих (среднее) | худшая пара")
     for r in table:
         mark = "  <- выбран" if r is chosen else ""
-        print(f"{r['threshold']:5.2f} | {r['accept']:15.1%} | {r['false_accept']:12.2%}{mark}")
+        print(f"{r['threshold']:5.2f} | {r['accept']:15.1%} | {r['false_accept']:22.2%} | "
+              f"{r['worst_pair']:4.0%} {r['worst_pair_name']}{mark}")
     worst = sorted(metrics["per_class_accuracy"].items(), key=lambda kv: kv[1])[:5]
     print("Хуже всего:", ", ".join(f"{c} {a:.0%}" for c, a in worst))
     print(f"TFLite: {size / 1024:.0f} КБ, расхождение с Keras {max_diff:.2e}")

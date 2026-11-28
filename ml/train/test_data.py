@@ -106,7 +106,13 @@ def test_verification_table():
     # 2 буквы + no_event. Показ 0 уверенно буква 0, показ 1 - no_event.
     probs = np.array([[0.9, 0.05, 0.05], [0.1, 0.2, 0.7]])
     labels = np.array([0, 2])
-    table = verification_table(probs, labels, target_classes=[0, 1], thresholds=(0.1, 0.5))
-    assert table[0] == {"threshold": 0.1, "accept": 1.0, "false_accept": pytest.approx(2 / 3)}
-    assert table[1] == {"threshold": 0.5, "accept": 1.0, "false_accept": 0.0}
+    table = verification_table(probs, labels, target_classes=[0, 1], thresholds=(0.1, 0.5),
+                               classes=["А", "Б", NO_EVENT])
+    # Пары (показали -> цель): 0->1 (0.05, нет), 2->0 (0.1, да), 2->1 (0.2, да)
+    assert table[0]["accept"] == 1.0
+    assert table[0]["false_accept"] == pytest.approx(2 / 3)
+    assert table[0]["worst_pair"] == 1.0 and table[0]["pairs_over_30"] == 2
+    assert table[0]["worst_pair_name"] == f"{NO_EVENT} -> Б"
+    assert table[1]["false_accept"] == 0.0 and table[1]["worst_pair"] == 0.0
     assert pick_threshold(table, max_false_accept=0.0)["threshold"] == 0.5
+    assert pick_threshold(table, max_false_accept=1.0, max_pair_false_accept=1.0)["threshold"] == 0.1
