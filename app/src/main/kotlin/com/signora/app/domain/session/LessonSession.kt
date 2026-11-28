@@ -52,8 +52,10 @@ class LessonSession(
         xp += XpRules.forAnswer(exercise, grade, item.attempt)
         if (exercise.graded && !grade.skipped && !grade.unchecked) {
             checked += item.index
-            if (grade.correct && item.attempt == 1) correctFirstTry++
-            if (!grade.correct) wrongOnce += item.index
+            val clean = grade.correct && grade.fixedMistakes == 0
+            if (clean && item.attempt == 1) correctFirstTry++
+            // Ошибки, исправленные внутри диалога, тоже попадают в «Повторить ошибки».
+            if (!clean) wrongOnce += item.index
         }
         onAttempt(
             Attempt(

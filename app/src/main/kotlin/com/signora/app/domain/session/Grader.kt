@@ -34,6 +34,8 @@ data class Grade(
     val correctAnswer: String? = null,
     /** Ответ не проверялся (тренировка без ИИ): не влияет на точность. */
     val unchecked: Boolean = false,
+    /** Сколько ошибок ученик исправил по ходу задания (диалог). */
+    val fixedMistakes: Int = 0,
 )
 
 /** Проверяет ответ. Чистая функция, отдельно от экранов. */
@@ -58,8 +60,10 @@ object Grader {
             else -> Grade(correct = false, skipped = true)
         }
         is Exercise.Conversation -> {
-            val mistakes = (answer as? Answer.Dialog)?.mistakes ?: Int.MAX_VALUE
-            Grade(correct = mistakes == 0)
+            // Диалог доведён до конца = засчитан. Исправленные по ходу ошибки
+            // уменьшают XP и точность, но диалог не повторяется заново.
+            val mistakes = (answer as? Answer.Dialog)?.mistakes
+            if (mistakes == null) Grade(correct = false) else Grade(correct = true, fixedMistakes = mistakes)
         }
     }
 }
@@ -81,7 +85,7 @@ object XpRules {
     fun forAnswer(exercise: Exercise, grade: Grade, attemptNumber: Int): Int = when {
         grade.skipped || !grade.correct -> 0
         grade.unchecked -> PRACTICE_UNCHECKED
-        attemptNumber == 1 -> base(exercise)
+        attemptNumber == 1 && grade.fixedMistakes == 0 -> base(exercise)
         else -> (base(exercise) / 2).coerceAtLeast(1)
     }
 }

@@ -191,6 +191,7 @@ private fun Feedback(exercise: Exercise, grade: Grade, onContinue: () -> Unit) {
         !exercise.graded -> Quad("Запомнили!", Icons.Filled.CheckCircle, colors.successContainer, colors.onSuccessContainer)
         grade.skipped -> Quad("Пропустили", Icons.Filled.SkipNext, MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant)
         grade.unchecked -> Quad("Тренировка засчитана", Icons.Filled.CheckCircle, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
+        grade.correct && grade.fixedMistakes > 0 -> Quad("Диалог завершён", Icons.Filled.CheckCircle, colors.successContainer, colors.onSuccessContainer)
         grade.correct -> Quad("Верно!", Icons.Filled.CheckCircle, colors.successContainer, colors.onSuccessContainer)
         else -> Quad("Пока неверно", Icons.Filled.Cancel, colors.errorContainer, colors.onErrorContainer)
     }
@@ -208,6 +209,9 @@ private fun Feedback(exercise: Exercise, grade: Grade, onContinue: () -> Unit) {
             }
             if (exercise.graded && !grade.correct && !grade.skipped) {
                 Text("Вернёмся к этому заданию в конце урока.")
+            }
+            if (grade.correct && grade.fixedMistakes > 0) {
+                Text("Ошибок по ходу: ${grade.fixedMistakes}. Ты их исправил, диалог засчитан.")
             }
             if (grade.unchecked) {
                 Text("Жест не проверялся: ИИ-проверка появится позже. Сравни себя с эталоном сам.")

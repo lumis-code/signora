@@ -112,14 +112,24 @@ class LessonSessionTest {
     }
 
     @Test
-    fun `диалог с ошибкой повторяется`() {
+    fun `диалог с исправленной ошибкой засчитан и не повторяется`() {
         val s = LessonSession(lesson(dialog))
-        assertFalse(s.answer(Answer.Dialog(mistakes = 1)).correct)
-        s.next()
-        assertFalse(s.isFinished)
-        assertTrue(s.answer(Answer.Dialog(mistakes = 0)).correct)
+        val g = s.answer(Answer.Dialog(mistakes = 1))
+        assertTrue(g.correct)
+        assertEquals(1, g.fixedMistakes)
         s.next()
         assertTrue(s.isFinished)
+        val r = s.result()
+        assertEquals(0f, r.accuracy)
+        assertEquals(listOf<Exercise>(dialog), r.mistakes)
+        assertEquals(5 + XpRules.LESSON_BONUS, r.xp)
+    }
+
+    @Test
+    fun `диалог без ошибок даёт полный XP`() {
+        val s = LessonSession(lesson(dialog))
+        s.answer(Answer.Dialog(mistakes = 0)); s.next()
+        assertEquals(10 + XpRules.LESSON_BONUS + XpRules.PERFECT_BONUS, s.result().xp)
     }
 
     @Test
