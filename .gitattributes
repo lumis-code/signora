@@ -1,0 +1,4 @@
+# gradlew должен иметь переводы строк Unix, gradlew.bat — Windows
+gradlew text eol=lf
+*.bat text eol=crlf
+*.jar binary

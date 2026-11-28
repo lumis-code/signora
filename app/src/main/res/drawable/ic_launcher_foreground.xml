@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Временная иконка: ладонь в круге. Заменим на настоящий логотип. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M44,34 a3,3 0 0 1 6,0 v18 h2 V30 a3,3 0 0 1 6,0 v22 h2 V33 a3,3 0 0 1 6,0 v21 h2 V40 a3,3 0 0 1 6,0 v24 c0,9 -7,16 -16,16 h-4 c-6,0 -10,-3 -13,-8 l-8,-13 a3,3 0 0 1 5,-3 l4,6 V34 z" />
+</vector>
