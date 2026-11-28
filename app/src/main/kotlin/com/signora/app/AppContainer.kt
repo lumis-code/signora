@@ -12,6 +12,8 @@ import com.signora.app.data.profile.ProfileRepository
 import com.signora.app.data.progress.AttemptLog
 import com.signora.app.data.progress.RoomAttemptLog
 import com.signora.app.data.reminder.Reminders
+import com.signora.app.data.settings.DataStoreSettingsRepository
+import com.signora.app.data.settings.SettingsRepository
 
 private val Context.dataStore by preferencesDataStore(name = "signora")
 
@@ -30,6 +32,8 @@ class AppContainer(context: Context) {
     private val roomLog by lazy { RoomAttemptLog(db.progressDao(), store) }
     val attemptLog: AttemptLog get() = roomLog
     val reminders: Reminders = Reminders(app)
+    val settings: SettingsRepository = DataStoreSettingsRepository(store)
+    val versionName: String = runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull() ?: "?"
 
     /** Сбросить профиль, вход и весь прогресс (для «Начать заново» и для тестов). */
     suspend fun resetAll() {
