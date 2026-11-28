@@ -1,0 +1,111 @@
+package com.signora.recognition.mediapipe
+
+import android.content.Context
+import android.util.Log
+import com.signora.recognition.FrameInput
+import com.signora.recognition.SignRecognizer
+import com.signora.recognition.SignResult
+
+/**
+ * Настоящий распознаватель: кадр -> MediaPipe -> признаки v1 -> модель TFLite -> SignResult.
+ *
+ * Подключение в app/ (RecognizerProvider): `MediaPipeSignRecognizer(context)`.
+ * Тяжёлые модели загружаются при первом кадре в потоке камеры, не в главном потоке.
+ * Если модель не знает жест (например, слово) или что-то не загрузилось,
+ * ведём себя как FakeSignRecognizer, чтобы урок не ломался.
+ *
+ * start/stop вызываются из главного потока, submit/result из потока камеры.
+ */
+class MediaPipeSignRecognizer(
+    context: Context,
+    private val modelAsset: String = "models/alphabet_v1.tflite",
+    private val labelsAsset: String = "models/alphabet_v1.labels.json",
+    private val config: SessionConfig = SessionConfig(),
+) : SignRecognizer {
+    private val appContext = context.applicationContext
+
+    private var detector: LandmarkDetector? = null
+    private var classifier: TfliteClassifier? = null
+    private val labels: ModelLabels? by lazy {
+        runCatching { ModelLabels.parse(appContext.assets.open(labelsAsset).bufferedReader().use { it.readText() }) }
+            .onFailure { Log.e(TAG, "не прочитать $labelsAsset", it) }.getOrNull()
+    }
+    private val catalog: SignCatalog by lazy {
+        runCatching { SignCatalog.parseCsv(appContext.assets.open("signs.csv").bufferedReader().use { it.readText() }) }
+            .onFailure { Log.e(TAG, "не прочитать signs.csv", it) }.getOrDefault(SignCatalog(emptyMap()))
+    }
+    private var loadFailed = false
+
+    private var session: RecognitionSession? = null
+    private var fallback: FallbackSession? = null
+    private var targetSignId: String? = null
+
+    @Synchronized
+    override fun start(targetSignId: String) {
+        this.targetSignId = targetSignId
+        session = null
+        fallback = null
+    }
+
+    @Synchronized
+    override fun submit(frame: FrameInput) {
+        val target = targetSignId ?: return
+        if (session == null && fallback == null) begin(target)
+        fallback?.let { it.onFrame(); return }
+
+        val detection = runCatching { detector!!.detect(frame.bitmap, frame.rotationDegrees, frame.timestampMs) }
+            .getOrElse {
+                Log.e(TAG, "MediaPipe не обработал кадр", it)
+                return
+            }
+        session?.onFrame(frame.timestampMs, detection.frame, detection.aspect)
+    }
+
+    @Synchronized
+    override fun result(): SignResult? = session?.result() ?: fallback?.result()
+
+    @Synchronized
+    override fun stop() {
+        targetSignId = null
+        session = null
+        fallback = null
+    }
+
+    /** Освободить модели (например, при закрытии экрана). После этого можно снова вызвать start. */
+    @Synchronized
+    fun close() {
+        stop()
+        detector?.close()
+        classifier?.close()
+        detector = null
+        classifier = null
+    }
+
+    private fun begin(target: String) {
+        val labels = labels
+        val index = labels?.let { catalog.classIndex(target, it) }
+        if (labels == null || index == null || !ensureModels(labels)) {
+            if (labels != null && index == null) Log.i(TAG, "модель не знает жест $target, засчитываем как заглушка")
+            fallback = FallbackSession()
+            return
+        }
+        session = RecognitionSession(index, labels.classes, labels.threshold, classifier!!,
+            config.copy(modelFrames = labels.frames))
+    }
+
+    private fun ensureModels(labels: ModelLabels): Boolean {
+        if (detector != null && classifier != null) return true
+        if (loadFailed) return false
+        return runCatching {
+            detector = detector ?: LandmarkDetector(appContext)
+            classifier = classifier ?: TfliteClassifier(appContext, modelAsset, labels.classes.size)
+        }.onFailure {
+            loadFailed = true
+            Log.e(TAG, "не загрузились модели, работаем как заглушка", it)
+        }.isSuccess
+    }
+
+    private companion object {
+        const val TAG = "SignRecognizer"
+    }
+}
