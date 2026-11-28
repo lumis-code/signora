@@ -1,0 +1,139 @@
+{
+  "id": "alphabet-02",
+  "title": "Буквы Б, В, Г, Д",
+  "language": "rsl",
+  "formatVersion": 2,
+  "mock": true,
+  "exercises": [
+    {
+      "type": "watch_learn",
+      "signId": "letter_b",
+      "video": "placeholder",
+      "meaning": "Б",
+      "explanation": "Буква Б в дактиле. ДЕМО: описание формы руки и движения добавит носитель РЖЯ."
+    },
+    {
+      "type": "watch_learn",
+      "signId": "letter_v",
+      "video": "placeholder",
+      "meaning": "В",
+      "explanation": "Буква В в дактиле. ДЕМО: описание формы руки и движения добавит носитель РЖЯ."
+    },
+    {
+      "type": "watch_learn",
+      "signId": "letter_g",
+      "video": "placeholder",
+      "meaning": "Г",
+      "explanation": "Буква Г в дактиле. ДЕМО: описание формы руки и движения добавит носитель РЖЯ."
+    },
+    {
+      "type": "watch_learn",
+      "signId": "letter_d",
+      "video": "placeholder",
+      "meaning": "Д",
+      "explanation": "Буква Д в дактиле. ДЕМО: описание формы руки и движения добавит носитель РЖЯ."
+    },
+    {
+      "type": "recognize",
+      "signId": "letter_b",
+      "video": "placeholder",
+      "options": [
+        "Б",
+        "Д",
+        "В"
+      ],
+      "answer": "Б",
+      "explanation": "Это буква Б."
+    },
+    {
+      "type": "recognize",
+      "signId": "letter_v",
+      "video": "placeholder",
+      "options": [
+        "Г",
+        "Б",
+        "В"
+      ],
+      "answer": "В",
+      "explanation": "Это буква В."
+    },
+    {
+      "type": "recognize",
+      "signId": "letter_g",
+      "video": "placeholder",
+      "options": [
+        "В",
+        "Г",
+        "Б"
+      ],
+      "answer": "Г",
+      "explanation": "Это буква Г."
+    },
+    {
+      "type": "recognize",
+      "signId": "letter_d",
+      "video": "placeholder",
+      "options": [
+        "Г",
+        "Д",
+        "В"
+      ],
+      "answer": "Д",
+      "explanation": "Это буква Д."
+    },
+    {
+      "type": "choose_sign",
+      "prompt": "Б",
+      "options": [
+        {
+          "signId": "letter_d",
+          "video": "placeholder"
+        },
+        {
+          "signId": "letter_g",
+          "video": "placeholder"
+        },
+        {
+          "signId": "letter_b",
+          "video": "placeholder"
+        }
+      ],
+      "answer": "letter_b",
+      "explanation": "Верный жест — буква Б."
+    },
+    {
+      "type": "choose_sign",
+      "prompt": "В",
+      "options": [
+        {
+          "signId": "letter_g",
+          "video": "placeholder"
+        },
+        {
+          "signId": "letter_v",
+          "video": "placeholder"
+        },
+        {
+          "signId": "letter_d",
+          "video": "placeholder"
+        }
+      ],
+      "answer": "letter_v",
+      "explanation": "Верный жест — буква В."
+    },
+    {
+      "type": "recall",
+      "signId": "letter_d",
+      "video": "placeholder",
+      "prompt": "Д",
+      "explanation": "Сравни свой жест с эталоном буквы Д."
+    },
+    {
+      "type": "practice",
+      "signId": "letter_b",
+      "video": "placeholder",
+      "hint": "Покажи букву Б перед камерой",
+      "explanation": "Проверка камерой пока демонстрационная: засчитывает любой жест."
+    }
+  ]
+}

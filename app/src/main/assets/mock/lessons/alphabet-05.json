@@ -1,0 +1,158 @@
+{
+  "id": "alphabet-05",
+  "title": "Буквы Н, О, П, Р, С",
+  "language": "rsl",
+  "formatVersion": 2,
+  "mock": true,
+  "exercises": [
+    {
+      "type": "watch_learn",
+      "signId": "letter_n",
+      "video": "placeholder",
+      "meaning": "Н",
+      "explanation": "Буква Н в дактиле. ДЕМО: описание формы руки и движения добавит носитель РЖЯ."
+    },
+    {
+      "type": "watch_learn",
+      "signId": "letter_o",
+      "video": "placeholder",
+      "meaning": "О",
+      "explanation": "Буква О в дактиле. ДЕМО: описание формы руки и движения добавит носитель РЖЯ."
+    },
+    {
+      "type": "watch_learn",
+      "signId": "letter_p",
+      "video": "placeholder",
+      "meaning": "П",
+      "explanation": "Буква П в дактиле. ДЕМО: описание формы руки и движения добавит носитель РЖЯ."
+    },
+    {
+      "type": "watch_learn",
+      "signId": "letter_r",
+      "video": "placeholder",
+      "meaning": "Р",
+      "explanation": "Буква Р в дактиле. ДЕМО: описание формы руки и движения добавит носитель РЖЯ."
+    },
+    {
+      "type": "watch_learn",
+      "signId": "letter_s",
+      "video": "placeholder",
+      "meaning": "С",
+      "explanation": "Буква С в дактиле. ДЕМО: описание формы руки и движения добавит носитель РЖЯ."
+    },
+    {
+      "type": "recognize",
+      "signId": "letter_n",
+      "video": "placeholder",
+      "options": [
+        "Р",
+        "Н",
+        "П"
+      ],
+      "answer": "Н",
+      "explanation": "Это буква Н."
+    },
+    {
+      "type": "recognize",
+      "signId": "letter_o",
+      "video": "placeholder",
+      "options": [
+        "Р",
+        "С",
+        "О"
+      ],
+      "answer": "О",
+      "explanation": "Это буква О."
+    },
+    {
+      "type": "recognize",
+      "signId": "letter_p",
+      "video": "placeholder",
+      "options": [
+        "О",
+        "Р",
+        "П"
+      ],
+      "answer": "П",
+      "explanation": "Это буква П."
+    },
+    {
+      "type": "recognize",
+      "signId": "letter_r",
+      "video": "placeholder",
+      "options": [
+        "Р",
+        "П",
+        "О"
+      ],
+      "answer": "Р",
+      "explanation": "Это буква Р."
+    },
+    {
+      "type": "recognize",
+      "signId": "letter_s",
+      "video": "placeholder",
+      "options": [
+        "С",
+        "Р",
+        "Н"
+      ],
+      "answer": "С",
+      "explanation": "Это буква С."
+    },
+    {
+      "type": "choose_sign",
+      "prompt": "Н",
+      "options": [
+        {
+          "signId": "letter_n",
+          "video": "placeholder"
+        },
+        {
+          "signId": "letter_s",
+          "video": "placeholder"
+        },
+        {
+          "signId": "letter_p",
+          "video": "placeholder"
+        }
+      ],
+      "answer": "letter_n",
+      "explanation": "Верный жест — буква Н."
+    },
+    {
+      "type": "choose_sign",
+      "prompt": "О",
+      "options": [
+        {
+          "signId": "letter_r",
+          "video": "placeholder"
+        },
+        {
+          "signId": "letter_o",
+          "video": "placeholder"
+        },
+        {
+          "signId": "letter_s",
+          "video": "placeholder"
+        }
+      ],
+      "answer": "letter_o",
+      "explanation": "Верный жест — буква О."
+    },
+    {
+      "type": "recall",
+      "signId": "letter_s",
+      "video": "placeholder",
+      "prompt": "С",
+      "explanation": "Сравни свой жест с эталоном буквы С."
+    },
+    {
+      "type": "practice",
+      "signId": "letter_n",
+      "video": "placeholder",
+      "hint": "Покажи букву Н перед камерой",
+      "explanation": "Проверка камерой пока демонстрационная: засчитывает любой жест."
+    }
+  ]
+}

@@ -1,0 +1,139 @@
+{
+  "id": "alphabet-03",
+  "title": "Буквы Е, Ё, Ж, З",
+  "language": "rsl",
+  "formatVersion": 2,
+  "mock": true,
+  "exercises": [
+    {
+      "type": "watch_learn",
+      "signId": "letter_ye",
+      "video": "placeholder",
+      "meaning": "Е",
+      "explanation": "Буква Е в дактиле. ДЕМО: описание формы руки и движения добавит носитель РЖЯ."
+    },
+    {
+      "type": "watch_learn",
+      "signId": "letter_yo",
+      "video": "placeholder",
+      "meaning": "Ё",
+      "explanation": "Буква Ё в дактиле. ДЕМО: описание формы руки и движения добавит носитель РЖЯ."
+    },
+    {
+      "type": "watch_learn",
+      "signId": "letter_zh",
+      "video": "placeholder",
+      "meaning": "Ж",
+      "explanation": "Буква Ж в дактиле. ДЕМО: описание формы руки и движения добавит носитель РЖЯ."
+    },
+    {
+      "type": "watch_learn",
+      "signId": "letter_z",
+      "video": "placeholder",
+      "meaning": "З",
+      "explanation": "Буква З в дактиле. ДЕМО: описание формы руки и движения добавит носитель РЖЯ."
+    },
+    {
+      "type": "recognize",
+      "signId": "letter_ye",
+      "video": "placeholder",
+      "options": [
+        "З",
+        "Е",
+        "Ж"
+      ],
+      "answer": "Е",
+      "explanation": "Это буква Е."
+    },
+    {
+      "type": "recognize",
+      "signId": "letter_yo",
+      "video": "placeholder",
+      "options": [
+        "Е",
+        "Ё",
+        "Ж"
+      ],
+      "answer": "Ё",
+      "explanation": "Это буква Ё."
+    },
+    {
+      "type": "recognize",
+      "signId": "letter_zh",
+      "video": "placeholder",
+      "options": [
+        "Ж",
+        "Ё",
+        "Е"
+      ],
+      "answer": "Ж",
+      "explanation": "Это буква Ж."
+    },
+    {
+      "type": "recognize",
+      "signId": "letter_z",
+      "video": "placeholder",
+      "options": [
+        "З",
+        "Ж",
+        "Е"
+      ],
+      "answer": "З",
+      "explanation": "Это буква З."
+    },
+    {
+      "type": "choose_sign",
+      "prompt": "Е",
+      "options": [
+        {
+          "signId": "letter_ye",
+          "video": "placeholder"
+        },
+        {
+          "signId": "letter_z",
+          "video": "placeholder"
+        },
+        {
+          "signId": "letter_yo",
+          "video": "placeholder"
+        }
+      ],
+      "answer": "letter_ye",
+      "explanation": "Верный жест — буква Е."
+    },
+    {
+      "type": "choose_sign",
+      "prompt": "Ё",
+      "options": [
+        {
+          "signId": "letter_yo",
+          "video": "placeholder"
+        },
+        {
+          "signId": "letter_z",
+          "video": "placeholder"
+        },
+        {
+          "signId": "letter_ye",
+          "video": "placeholder"
+        }
+      ],
+      "answer": "letter_yo",
+      "explanation": "Верный жест — буква Ё."
+    },
+    {
+      "type": "recall",
+      "signId": "letter_z",
+      "video": "placeholder",
+      "prompt": "З",
+      "explanation": "Сравни свой жест с эталоном буквы З."
+    },
+    {
+      "type": "practice",
+      "signId": "letter_ye",
+      "video": "placeholder",
+      "hint": "Покажи букву Е перед камерой",
+      "explanation": "Проверка камерой пока демонстрационная: засчитывает любой жест."
+    }
+  ]
+}

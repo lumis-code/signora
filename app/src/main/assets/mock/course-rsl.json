@@ -1,0 +1,233 @@
+{
+  "id": "rsl-basics",
+  "language": "rsl",
+  "title": "Русский жестовый язык",
+  "mock": true,
+  "modules": [
+    {
+      "id": "alphabet",
+      "title": "Алфавит и основы",
+      "description": "Дактиль: 33 буквы ручной азбуки",
+      "goals": [
+        "COMMUNICATION",
+        "EDUCATION",
+        "WORK",
+        "PERSONAL"
+      ],
+      "stub": false,
+      "outcomes": [
+        "Узнавать буквы дактиля",
+        "Показать своё имя дактилем"
+      ],
+      "lessons": [
+        {
+          "id": "alphabet-01",
+          "title": "Буква А"
+        },
+        {
+          "id": "alphabet-02",
+          "title": "Буквы Б, В, Г, Д"
+        },
+        {
+          "id": "alphabet-03",
+          "title": "Буквы Е, Ё, Ж, З"
+        },
+        {
+          "id": "alphabet-04",
+          "title": "Буквы И, Й, К, Л, М"
+        },
+        {
+          "id": "alphabet-05",
+          "title": "Буквы Н, О, П, Р, С"
+        },
+        {
+          "id": "alphabet-06",
+          "title": "Буквы Т, У, Ф, Х, Ц"
+        },
+        {
+          "id": "alphabet-07",
+          "title": "Буквы Ч, Ш, Щ, Ъ, Ы"
+        },
+        {
+          "id": "alphabet-08",
+          "title": "Буквы Ь, Э, Ю, Я"
+        },
+        {
+          "id": "alphabet-09",
+          "title": "Повторение: весь алфавит"
+        }
+      ]
+    },
+    {
+      "id": "greetings",
+      "title": "Приветствия и знакомство",
+      "description": "Привет, как дела, как тебя зовут",
+      "goals": [
+        "COMMUNICATION",
+        "PERSONAL"
+      ],
+      "stub": true,
+      "outcomes": [],
+      "lessons": [
+        {
+          "id": "greetings-01",
+          "title": "Урок 1"
+        },
+        {
+          "id": "greetings-02",
+          "title": "Урок 2"
+        },
+        {
+          "id": "greetings-03",
+          "title": "Урок 3"
+        }
+      ]
+    },
+    {
+      "id": "family",
+      "title": "Люди и семья",
+      "description": "Члены семьи, люди вокруг",
+      "goals": [
+        "COMMUNICATION"
+      ],
+      "stub": true,
+      "outcomes": [],
+      "lessons": [
+        {
+          "id": "family-01",
+          "title": "Урок 1"
+        },
+        {
+          "id": "family-02",
+          "title": "Урок 2"
+        },
+        {
+          "id": "family-03",
+          "title": "Урок 3"
+        }
+      ]
+    },
+    {
+      "id": "numbers",
+      "title": "Числа и время",
+      "description": "Счёт, часы, дни недели",
+      "goals": [
+        "WORK",
+        "EDUCATION"
+      ],
+      "stub": true,
+      "outcomes": [],
+      "lessons": [
+        {
+          "id": "numbers-01",
+          "title": "Урок 1"
+        },
+        {
+          "id": "numbers-02",
+          "title": "Урок 2"
+        },
+        {
+          "id": "numbers-03",
+          "title": "Урок 3"
+        }
+      ]
+    },
+    {
+      "id": "emotions",
+      "title": "Эмоции",
+      "description": "Чувства и настроение",
+      "goals": [
+        "COMMUNICATION"
+      ],
+      "stub": true,
+      "outcomes": [],
+      "lessons": [
+        {
+          "id": "emotions-01",
+          "title": "Урок 1"
+        },
+        {
+          "id": "emotions-02",
+          "title": "Урок 2"
+        },
+        {
+          "id": "emotions-03",
+          "title": "Урок 3"
+        }
+      ]
+    },
+    {
+      "id": "everyday",
+      "title": "Повседневное общение",
+      "description": "Магазин, транспорт, дом",
+      "goals": [
+        "WORK"
+      ],
+      "stub": true,
+      "outcomes": [],
+      "lessons": [
+        {
+          "id": "everyday-01",
+          "title": "Урок 1"
+        },
+        {
+          "id": "everyday-02",
+          "title": "Урок 2"
+        },
+        {
+          "id": "everyday-03",
+          "title": "Урок 3"
+        }
+      ]
+    },
+    {
+      "id": "questions",
+      "title": "Вопросы и ответы",
+      "description": "Кто, что, где, когда",
+      "goals": [
+        "EDUCATION"
+      ],
+      "stub": true,
+      "outcomes": [],
+      "lessons": [
+        {
+          "id": "questions-01",
+          "title": "Урок 1"
+        },
+        {
+          "id": "questions-02",
+          "title": "Урок 2"
+        },
+        {
+          "id": "questions-03",
+          "title": "Урок 3"
+        }
+      ]
+    },
+    {
+      "id": "conversations",
+      "title": "Диалоги из жизни",
+      "description": "Живые разговоры",
+      "goals": [
+        "COMMUNICATION",
+        "WORK"
+      ],
+      "stub": true,
+      "outcomes": [],
+      "lessons": [
+        {
+          "id": "conversations-01",
+          "title": "Урок 1"
+        },
+        {
+          "id": "conversations-02",
+          "title": "Урок 2"
+        },
+        {
+          "id": "conversations-03",
+          "title": "Урок 3"
+        }
+      ]
+    }
+  ]
+}

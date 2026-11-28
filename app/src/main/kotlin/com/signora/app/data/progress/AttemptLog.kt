@@ -1,0 +1,98 @@
+package com.signora.app.data.progress
+
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
+import com.signora.app.data.db.AttemptEntity
+import com.signora.app.data.db.LessonRunEntity
+import com.signora.app.data.db.ProgressDao
+import com.signora.app.domain.progress.Attempt
+import com.signora.app.domain.progress.LessonRun
+import com.signora.app.domain.progress.ProgressMath
+import com.signora.app.domain.progress.ProgressSummary
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import java.time.LocalDate
+import java.time.ZoneId
+
+/**
+ * Журнал обучения: попытки и пройденные уроки (Room, на телефоне).
+ * Всё, что показывает прогресс, считается отсюда. Позже — синхронизация с Supabase.
+ */
+interface AttemptLog {
+    suspend fun record(attempt: Attempt)
+    suspend fun finishLesson(run: LessonRun)
+    fun summary(language: String): Flow<ProgressSummary>
+}
+
+class RoomAttemptLog(
+    private val dao: ProgressDao,
+    private val legacyStore: DataStore<Preferences>,
+    private val zone: () -> ZoneId = { ZoneId.systemDefault() },
+    private val today: () -> LocalDate = { LocalDate.now() },
+) : AttemptLog {
+
+    override suspend fun record(attempt: Attempt) = dao.insertAttempt(
+        AttemptEntity(
+            timestampMs = attempt.timestampMs,
+            language = attempt.language,
+            lessonId = attempt.lessonId,
+            exerciseType = attempt.exerciseType,
+            signId = attempt.signId,
+            correct = attempt.correct,
+            score = attempt.score,
+            attemptNumber = attempt.attemptNumber,
+        ),
+    )
+
+    override suspend fun finishLesson(run: LessonRun) = dao.insertRun(
+        LessonRunEntity(
+            lessonId = run.lessonId,
+            language = run.language,
+            startedAtMs = run.startedAtMs,
+            finishedAtMs = run.finishedAtMs,
+            xp = run.xp,
+            correctFirstTry = run.correctFirstTry,
+            graded = run.graded,
+        ),
+    )
+
+    override fun summary(language: String): Flow<ProgressSummary> =
+        combine(dao.runs(), dao.weakSigns(language, limit = 20)) { runs, weak ->
+            val mine = runs.filter { it.language == language }.map {
+                LessonRun(it.lessonId, it.language, it.startedAtMs, it.finishedAtMs, it.xp, it.correctFirstTry, it.graded)
+            }
+            ProgressSummary(
+                totalXp = mine.sumOf { it.xp },
+                completedLessonIds = mine.map { it.lessonId }.toSet(),
+                todayMinutes = ProgressMath.todayMinutes(mine, today(), zone()),
+                streakDays = ProgressMath.streakDays(mine.map { it.finishedAtMs }, today(), zone()),
+                weakSignIds = weak.map { it.signId },
+            )
+        }
+
+    /**
+     * Переносит прогресс из первой версии приложения (DataStore: completed_lessons, xp)
+     * в журнал. Выполняется один раз, потом старые ключи удаляются.
+     */
+    suspend fun migrateLegacy() {
+        val prefs = legacyStore.data.first()
+        val completed = prefs[LEGACY_COMPLETED].orEmpty()
+        val xp = prefs[LEGACY_XP] ?: 0
+        if (completed.isEmpty() && xp == 0) return
+        val now = System.currentTimeMillis()
+        completed.sorted().forEachIndexed { i, id ->
+            dao.insertRun(LessonRunEntity(lessonId = id, language = "rsl", startedAtMs = now, finishedAtMs = now,
+                xp = if (i == 0) xp else 0, correctFirstTry = 0, graded = 0))
+        }
+        legacyStore.edit { it.remove(LEGACY_COMPLETED); it.remove(LEGACY_XP) }
+    }
+
+    private companion object {
+        val LEGACY_COMPLETED = stringSetPreferencesKey("completed_lessons")
+        val LEGACY_XP = intPreferencesKey("xp")
+    }
+}

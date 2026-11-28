@@ -1,0 +1,158 @@
+{
+  "id": "alphabet-06",
+  "title": "Буквы Т, У, Ф, Х, Ц",
+  "language": "rsl",
+  "formatVersion": 2,
+  "mock": true,
+  "exercises": [
+    {
+      "type": "watch_learn",
+      "signId": "letter_t",
+      "video": "placeholder",
+      "meaning": "Т",
+      "explanation": "Буква Т в дактиле. ДЕМО: описание формы руки и движения добавит носитель РЖЯ."
+    },
+    {
+      "type": "watch_learn",
+      "signId": "letter_u",
+      "video": "placeholder",
+      "meaning": "У",
+      "explanation": "Буква У в дактиле. ДЕМО: описание формы руки и движения добавит носитель РЖЯ."
+    },
+    {
+      "type": "watch_learn",
+      "signId": "letter_f",
+      "video": "placeholder",
+      "meaning": "Ф",
+      "explanation": "Буква Ф в дактиле. ДЕМО: описание формы руки и движения добавит носитель РЖЯ."
+    },
+    {
+      "type": "watch_learn",
+      "signId": "letter_kh",
+      "video": "placeholder",
+      "meaning": "Х",
+      "explanation": "Буква Х в дактиле. ДЕМО: описание формы руки и движения добавит носитель РЖЯ."
+    },
+    {
+      "type": "watch_learn",
+      "signId": "letter_ts",
+      "video": "placeholder",
+      "meaning": "Ц",
+      "explanation": "Буква Ц в дактиле. ДЕМО: описание формы руки и движения добавит носитель РЖЯ."
+    },
+    {
+      "type": "recognize",
+      "signId": "letter_t",
+      "video": "placeholder",
+      "options": [
+        "Т",
+        "Х",
+        "Ф"
+      ],
+      "answer": "Т",
+      "explanation": "Это буква Т."
+    },
+    {
+      "type": "recognize",
+      "signId": "letter_u",
+      "video": "placeholder",
+      "options": [
+        "Ц",
+        "У",
+        "Т"
+      ],
+      "answer": "У",
+      "explanation": "Это буква У."
+    },
+    {
+      "type": "recognize",
+      "signId": "letter_f",
+      "video": "placeholder",
+      "options": [
+        "Х",
+        "Ф",
+        "Ц"
+      ],
+      "answer": "Ф",
+      "explanation": "Это буква Ф."
+    },
+    {
+      "type": "recognize",
+      "signId": "letter_kh",
+      "video": "placeholder",
+      "options": [
+        "Х",
+        "Т",
+        "У"
+      ],
+      "answer": "Х",
+      "explanation": "Это буква Х."
+    },
+    {
+      "type": "recognize",
+      "signId": "letter_ts",
+      "video": "placeholder",
+      "options": [
+        "Х",
+        "Ф",
+        "Ц"
+      ],
+      "answer": "Ц",
+      "explanation": "Это буква Ц."
+    },
+    {
+      "type": "choose_sign",
+      "prompt": "Т",
+      "options": [
+        {
+          "signId": "letter_t",
+          "video": "placeholder"
+        },
+        {
+          "signId": "letter_f",
+          "video": "placeholder"
+        },
+        {
+          "signId": "letter_u",
+          "video": "placeholder"
+        }
+      ],
+      "answer": "letter_t",
+      "explanation": "Верный жест — буква Т."
+    },
+    {
+      "type": "choose_sign",
+      "prompt": "У",
+      "options": [
+        {
+          "signId": "letter_f",
+          "video": "placeholder"
+        },
+        {
+          "signId": "letter_u",
+          "video": "placeholder"
+        },
+        {
+          "signId": "letter_ts",
+          "video": "placeholder"
+        }
+      ],
+      "answer": "letter_u",
+      "explanation": "Верный жест — буква У."
+    },
+    {
+      "type": "recall",
+      "signId": "letter_ts",
+      "video": "placeholder",
+      "prompt": "Ц",
+      "explanation": "Сравни свой жест с эталоном буквы Ц."
+    },
+    {
+      "type": "practice",
+      "signId": "letter_t",
+      "video": "placeholder",
+      "hint": "Покажи букву Т перед камерой",
+      "explanation": "Проверка камерой пока демонстрационная: засчитывает любой жест."
+    }
+  ]
+}
