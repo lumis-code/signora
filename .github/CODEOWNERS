@@ -1,0 +1,26 @@
+# Кто проверяет изменения в каждой папке.
+# Сейчас в репозитории только lumis-code (Ассем).
+# Когда Алихан и Акбота получат доступ, замените строки с TODO на их логины GitHub.
+
+# По умолчанию
+*                         @lumis-code
+
+# Приложение: Ассем
+/app/                     @lumis-code
+
+# Распознавание и обучение: Алихан
+# TODO: /recognition/     @<логин-Алихана>
+# TODO: /ml/              @<логин-Алихана>
+/recognition/             @lumis-code
+/ml/                      @lumis-code
+
+# Контент: Акбота
+# TODO: /content/lessons/ @<логин-Акботы>
+# TODO: /content/signs.csv @<логин-Акботы>
+/content/                 @lumis-code
+
+# Общие контракты: Ассем и Алихан вместе
+# TODO: добавить @<логин-Алихана> в обе строки
+/core/recognition-api/    @lumis-code
+/content/schema/          @lumis-code
+/docs/contracts/          @lumis-code

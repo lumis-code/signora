@@ -1,0 +1,32 @@
+# Android / Gradle
+.gradle/
+build/
+local.properties
+*.iml
+.idea/
+.cxx/
+captures/
+*.apk
+*.aab
+*.keystore
+*.jks
+
+# Python / ML
+__pycache__/
+*.pyc
+.venv/
+venv/
+.ipynb_checkpoints/
+ml/data/
+ml/runs/
+
+# Видео не храним в git, пока не решили, где хранить (см. content/CLAUDE.md)
+*.mov
+*.mp4
+
+# Секреты
+.env
+*.env
+google-services.json
+
+.DS_Store

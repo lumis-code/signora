@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/lumis-code/signora/content/schema/lesson.schema.json",
+  "title": "Урок Signora",
+  "description": "ОБЩИЙ КОНТРАКТ. Менять только с согласия Ассема и Алихана. Описание: docs/contracts/lesson-format.md",
+  "type": "object",
+  "required": ["id", "title", "language", "exercises"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+    "title": { "type": "string", "minLength": 1 },
+    "language": { "enum": ["rsl", "kzsl"] },
+    "exercises": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["type"],
+        "properties": { "type": { "type": "string" } },
+        "allOf": [
+          {
+            "if": { "properties": { "type": { "const": "watch_and_pick" } } },
+            "then": {
+              "required": ["signId", "video", "options", "answer"],
+              "properties": {
+                "signId": { "type": "string" },
+                "video": { "type": "string" },
+                "options": { "type": "array", "items": { "type": "string" }, "minItems": 2 },
+                "answer": { "type": "string" }
+              }
+            }
+          },
+          {
+            "if": { "properties": { "type": { "const": "repeat_on_camera" } } },
+            "then": {
+              "required": ["signId", "video"],
+              "properties": {
+                "signId": { "type": "string" },
+                "video": { "type": "string" },
+                "mascotHint": { "type": "string" }
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}
