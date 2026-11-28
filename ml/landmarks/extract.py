@@ -253,6 +253,8 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--source-mirrored", action="store_true", help="видео уже зеркальное (записано как селфи)")
     parser.add_argument("--overwrite", action="store_true", help="пересчитать уже обработанные видео")
     parser.add_argument("--limit", type=int, default=None, help="обработать только первые N видео")
+    parser.add_argument("--shard", default=None, metavar="K/N",
+                        help="взять только свою часть видео (K из N, с нуля), чтобы запустить N процессов параллельно")
     args = parser.parse_args(argv)
 
     if not args.src.exists():
@@ -261,6 +263,14 @@ def main(argv: Optional[list[str]] = None) -> int:
     root, videos = find_videos(args.src)
     if args.limit is not None:
         videos = videos[: args.limit]
+    if args.shard:
+        try:
+            k, n = (int(v) for v in args.shard.split("/"))
+            assert 0 <= k < n
+        except (ValueError, AssertionError):
+            print(f"--shard нужно в виде K/N, 0 <= K < N, а не {args.shard}", file=sys.stderr)
+            return 2
+        videos = videos[k::n]
     if not videos:
         print(f"В {args.src} нет видео ({', '.join(sorted(VIDEO_EXTENSIONS))})", file=sys.stderr)
         return 1
