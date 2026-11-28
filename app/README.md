@@ -34,42 +34,69 @@ Kotlin + Jetpack Compose. Пакет `com.signora.app`. Владелец: Асс
 
 ```
 com.signora.app
-├── MainActivity, SignoraApp      запуск приложения
-├── AppContainer                  все зависимости в одном месте
+├── MainActivity, SignoraApp       запуск приложения
+├── AppContainer                   все зависимости в одном месте (+ resetAll)
+├── domain/        ЧИСТЫЙ Kotlin, без Android, покрыт unit-тестами
+│   ├── model/     LanguageProfile, Course → CourseModule → Lesson, 6 типов Exercise
+│   ├── profile/   UserProfile: цель, уровень, дневная цель, напоминание, тест уровня
+│   ├── session/   LessonSession (движок урока), Grader (проверка), XpRules
+│   ├── plan/      PlanGenerator (личный план)
+│   ├── placement/ PlacementTest (тест уровня)
+│   ├── check/     CheckResult: распознан ли жест + оценка по параметрам (на будущее)
+│   └── progress/  Attempt, LessonRun, ProgressSummary, ProgressMath
 ├── data/
-│   ├── lesson/   Lesson, LessonParser, LessonRepository   уроки из assets/lessons/
-│   ├── course/   Course, CourseCatalog                     язык → курс → модули → уроки
-│   ├── progress/ ProgressRepository                        прогресс и очки (DataStore)
-│   └── auth/     AuthRepository                            вход (пока заглушка)
-├── recognition/RecognizerProvider  ЕДИНСТВЕННОЕ место выбора распознавателя
+│   ├── content/   ContentParser (формат урока v1 и v2), AssetContentRepository
+│   ├── db/        Room: журнал попыток и пройденных уроков
+│   ├── progress/  RoomAttemptLog: запись попыток, сводка прогресса
+│   ├── profile/   профиль в DataStore
+│   ├── reminder/  ежедневное напоминание (WorkManager)
+│   └── auth/      вход (пока заглушка на телефоне)
+├── recognition/
+│   ├── RecognizerProvider   ЕДИНСТВЕННОЕ место выбора распознавателя
+│   └── SignCheck            адаптер SignRecognizer → CheckResult
 └── ui/
-    ├── onboarding/  приветствие (3 страницы)
-    ├── auth/        регистрация и вход
-    ├── home/        главная: модули и уроки
-    ├── lesson/      прохождение урока
-    ├── camera/      превью камеры и кадры для распознавателя
-    ├── progress/    прогресс
-    └── theme/       цвета
+    ├── designsystem/  кнопки, карточки, состояния загрузки/ошибки, плашка ДЕМО, видео
+    ├── theme/         цвета, шрифты, отступы
+    ├── onboarding/    7 шагов: приветствие → цель → уровень → время → напоминание → тест → план
+    ├── home/          главная: цель на сегодня, «Продолжить», модули
+    ├── lesson/        урок, панель ответа, итог, повтор ошибок; exercise/ — 6 типов заданий
+    ├── camera/        превью камеры и кадры для распознавателя
+    ├── progress/      прогресс и профиль
+    └── auth/          регистрация и вход
 ```
 
-**Уроки.** Файлы из `content/lessons/` (зона Акботы) при сборке копируются в
-`assets/lessons/` (задача `copyLessons` в `build.gradle.kts`). Приложение их только читает.
-Неизвестный тип упражнения пропускается, `video: "placeholder"` показывается серым блоком.
+**Уроки.** Настоящие уроки из `content/lessons/` (зона Акботы) при сборке копируются в
+`assets/lessons/`. Демо-уроки (MOCK DATA) лежат в `app/src/main/assets/mock/` и
+генерируются скриптом `python app/tools/gen_mock_content.py`. Настоящий урок с тем же id
+всегда важнее демо. Неизвестный тип задания пропускается, `video: "placeholder"` — серый блок.
 
-**Курсы.** Пока заданы в `CourseCatalog.kt`. Урок, у которого ещё нет файла, показывается
-как «скоро». Новый жестовый язык = новый `Course` с другим `language` (`kzsl` и т.д.).
+**MOCK DATA.** В демо только буквы дактиля, видео-заглушки и никаких описаний формы руки.
+Всё помечено `"mock": true` и плашкой «ДЕМО» в приложении. Модули 2–8 — заглушки «скоро».
 
-**Распознавание.** Экран урока знает только интерфейс `SignRecognizer`
-(`core/recognition-api`). Камера отдаёт кадры в `LessonViewModel.onFrame`, тот передаёт их
-распознавателю. Сейчас работает `FakeSignRecognizer`. Подключение настоящего:
-одна строка в `RecognizerProvider.kt` + зависимость `implementation(project(":recognition"))`.
+**Курс.** `assets/mock/course-rsl.json`: модули, их порядок и цели. Новый жестовый язык =
+новая запись в `Languages` + свой файл курса. Языки независимы: общей грамматики код не предполагает.
 
-**Вход и прогресс.** Сейчас хранятся на телефоне. Для Supabase добавим
-`SupabaseAuthRepository` и `SupabaseProgressRepository` и заменим их в `AppContainer`.
-Экраны менять не придётся.
+**Шесть типов заданий.** `watch_learn`, `recognize`, `choose_sign`, `recall`, `practice`,
+`conversation`. Старые типы контракта читаются как новые: `watch_and_pick` → `recognize`,
+`repeat_on_camera` → `practice`. Новый формат (v2) пока только в демо, в общий контракт
+его добавим отдельным PR с согласия Алихана.
+
+**Распознавание.** Экран урока знает только `SignCheck` и `CheckResult`. Цепочка кадров:
+`SignCameraView → LessonViewModel.onFrame → SignCheck → SignRecognizer`. Сейчас работает
+`FakeSignRecognizer`. Подключить настоящий: одна строка в `RecognizerProvider.kt` +
+`implementation(project(":recognition"))`.
+
+**Прогресс.** Каждая попытка пишется в Room. XP, пройденные уроки, серия дней, минуты за день
+и слабые жесты считаются из журнала. Для Supabase добавим синхронизацию, экраны не изменятся.
+
+## Тесты
+```powershell
+.\gradlew.bat testDebugUnitTest          # 27 быстрых тестов логики
+.\gradlew.bat connectedDebugAndroidTest  # UI-тест главного пути (нужен эмулятор или телефон)
+```
 
 ## Что дальше
-- Видео жестов (когда решим, где хранить).
+- Интервальное повторение и урок «Трудные жесты» (журнал уже собирается).
+- Видео жестов от носителей (когда решим, где хранить).
 - Supabase: аккаунты и синхронизация прогресса.
-- Маскот и подсказки.
-- Серии дней (streak), напоминания.
+- Оценка качества жеста по параметрам (вместе с Алиханом).

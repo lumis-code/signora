@@ -31,6 +31,14 @@ class AppContainer(context: Context) {
     val attemptLog: AttemptLog get() = roomLog
     val reminders: Reminders = Reminders(app)
 
+    /** Сбросить профиль, вход и весь прогресс (для «Начать заново» и для тестов). */
+    suspend fun resetAll() {
+        profile.update { com.signora.app.domain.profile.UserProfile() }
+        auth.signOut()
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { db.clearAllTables() }
+        reminders.schedule(null)
+    }
+
     /** Один раз при запуске: перенести XP и уроки из первой версии приложения в журнал. */
     suspend fun migrate() = roomLog.migrateLegacy()
 }
