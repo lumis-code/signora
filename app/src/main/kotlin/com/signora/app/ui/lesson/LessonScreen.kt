@@ -56,7 +56,15 @@ import com.signora.app.domain.model.Exercise
 import com.signora.app.domain.session.Grade
 import com.signora.app.recognition.RecognizerProvider
 import com.signora.app.recognition.SignCheck
+import androidx.compose.foundation.shape.CornerSize
+import com.signora.app.ui.designsystem.AnimatedNumber
+import com.signora.app.ui.designsystem.Confetti
 import com.signora.app.ui.designsystem.ContentWidth
+import com.signora.app.ui.designsystem.Mascot
+import com.signora.app.ui.designsystem.MascotPose
+import com.signora.app.ui.designsystem.SignifyCard
+import com.signora.app.ui.designsystem.SignifyDialog
+import com.signora.app.ui.designsystem.SignifyProgressBar
 import com.signora.app.ui.designsystem.EmptyView
 import com.signora.app.ui.designsystem.LoadingView
 import com.signora.app.ui.designsystem.MockBadge
@@ -70,7 +78,7 @@ import com.signora.app.ui.lesson.exercise.RecallExercise
 import com.signora.app.ui.lesson.exercise.RecognizeExercise
 import com.signora.app.ui.lesson.exercise.WatchLearnExercise
 import com.signora.app.ui.simpleFactory
-import com.signora.app.ui.theme.SignoraTheme
+import com.signora.app.ui.theme.SignifyTheme
 import com.signora.app.domain.session.Answer
 
 @Composable
@@ -88,12 +96,14 @@ fun LessonScreen(container: AppContainer, lessonId: String, onClose: () -> Unit)
     BackHandler(enabled = ui is LessonUi.Playing) { confirmExit = true }
 
     if (confirmExit) {
-        AlertDialog(
-            onDismissRequest = { confirmExit = false },
-            title = { Text("Выйти из урока?") },
-            text = { Text("Ответы сохранятся, но урок не засчитается.") },
-            confirmButton = { TextButton(onClick = onClose) { Text("Выйти") } },
-            dismissButton = { TextButton(onClick = { confirmExit = false }) { Text("Продолжить урок") } },
+        SignifyDialog(
+            title = "Выйти из урока?",
+            text = "Ответы сохранятся, но уровень не засчитается.",
+            confirm = "Выйти",
+            onConfirm = onClose,
+            dismiss = "Продолжить урок",
+            onDismiss = { confirmExit = false },
+            pose = MascotPose.Reading,
         )
     }
 
@@ -102,7 +112,7 @@ fun LessonScreen(container: AppContainer, lessonId: String, onClose: () -> Unit)
             LessonUi.Loading -> LoadingView()
             is LessonUi.NotFound -> Column(Modifier.fillMaxSize()) {
                 EmptyView("Урок «${state.lessonId}» скоро появится", Modifier.weight(1f))
-                PrimaryButton("Назад", onClose, Modifier.padding(SignoraTheme.spacing.md))
+                PrimaryButton("Назад", onClose, Modifier.padding(SignifyTheme.spacing.md))
             }
             is LessonUi.Playing -> Playing(state, vm, onExit = { confirmExit = true })
             is LessonUi.Finished -> ResultScreen(state, onReview = vm::reviewMistakes, onClose = onClose)
@@ -114,13 +124,14 @@ fun LessonScreen(container: AppContainer, lessonId: String, onClose: () -> Unit)
 private fun Playing(state: LessonUi.Playing, vm: LessonViewModel, onExit: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = SignoraTheme.spacing.sm),
+            Modifier.fillMaxWidth().padding(horizontal = SignifyTheme.spacing.sm),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = onExit) { Icon(Icons.Filled.Close, contentDescription = "Выйти из урока") }
-            LinearProgressIndicator(
-                progress = { (state.done + if (state.grade != null && !state.retryRound) 1 else 0).toFloat() / state.total },
-                modifier = Modifier.weight(1f).padding(horizontal = SignoraTheme.spacing.sm),
+            SignifyProgressBar(
+                (state.done + if (state.grade != null && !state.retryRound) 1 else 0).toFloat() / state.total,
+                Modifier.weight(1f).padding(horizontal = SignifyTheme.spacing.sm),
+                height = 14.dp,
             )
             if (state.lesson.mock) MockBadge()
         }
@@ -128,8 +139,8 @@ private fun Playing(state: LessonUi.Playing, vm: LessonViewModel, onExit: () -> 
             Text(
                 "Исправляем ошибки",
                 style = MaterialTheme.typography.labelLarge,
-                color = SignoraTheme.colors.warning,
-                modifier = Modifier.padding(horizontal = SignoraTheme.spacing.md),
+                color = SignifyTheme.colors.warning,
+                modifier = Modifier.padding(horizontal = SignifyTheme.spacing.md),
             )
         }
         // Анимация между заданиями. ВАЖНО: в каждом слоте рисуем СВОЁ задание (shown),
@@ -143,10 +154,10 @@ private fun Playing(state: LessonUi.Playing, vm: LessonViewModel, onExit: () -> 
             modifier = Modifier.weight(1f),
         ) { shown ->
             Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(SignoraTheme.spacing.md),
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(SignifyTheme.spacing.md),
             ) {
                 ExerciseContent(shown, vm)
-                Spacer(Modifier.height(SignoraTheme.spacing.xl))
+                Spacer(Modifier.height(SignifyTheme.spacing.xl))
             }
         }
         AnimatedVisibility(
@@ -186,7 +197,7 @@ private fun ExerciseContent(state: LessonUi.Playing, vm: LessonViewModel) {
 /** Панель после ответа: верно/неверно, правильный ответ, объяснение. */
 @Composable
 private fun Feedback(exercise: Exercise, grade: Grade, onContinue: () -> Unit) {
-    val colors = SignoraTheme.colors
+    val colors = SignifyTheme.colors
     val (title, icon, container, content) = when {
         !exercise.graded -> Quad("Запомнили!", Icons.Filled.CheckCircle, colors.successContainer, colors.onSuccessContainer)
         grade.skipped -> Quad("Пропустили", Icons.Filled.SkipNext, MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant)
@@ -195,13 +206,18 @@ private fun Feedback(exercise: Exercise, grade: Grade, onContinue: () -> Unit) {
         grade.correct -> Quad("Верно!", Icons.Filled.CheckCircle, colors.successContainer, colors.onSuccessContainer)
         else -> Quad("Пока неверно", Icons.Filled.Cancel, colors.errorContainer, colors.onErrorContainer)
     }
-    Surface(color = container, contentColor = content, modifier = Modifier.fillMaxWidth()) {
+    Surface(
+        color = container,
+        contentColor = content,
+        shape = MaterialTheme.shapes.extraLarge.copy(bottomStart = CornerSize(0.dp), bottomEnd = CornerSize(0.dp)),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
         Column(
-            Modifier.padding(SignoraTheme.spacing.md).semantics { liveRegion = LiveRegionMode.Polite },
+            Modifier.padding(SignifyTheme.spacing.md).semantics { liveRegion = LiveRegionMode.Polite },
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(icon, null)
-                Spacer(Modifier.width(SignoraTheme.spacing.sm))
+                Spacer(Modifier.width(SignifyTheme.spacing.sm))
                 Text(title, style = MaterialTheme.typography.titleLarge)
             }
             if (exercise.graded && !grade.correct && !grade.skipped && grade.correctAnswer != null) {
@@ -218,7 +234,7 @@ private fun Feedback(exercise: Exercise, grade: Grade, onContinue: () -> Unit) {
             } else if (exercise.graded) {
                 exercise.explanation?.let { Text(it) }
             }
-            Spacer(Modifier.height(SignoraTheme.spacing.sm))
+            Spacer(Modifier.height(SignifyTheme.spacing.sm))
             PrimaryButton(
                 "Продолжить",
                 onContinue,
@@ -234,21 +250,25 @@ private data class Quad<A, B, C, D>(val a: A, val b: B, val c: C, val d: D)
 private fun ResultScreen(state: LessonUi.Finished, onReview: () -> Unit, onClose: () -> Unit) {
     val r = state.result
     val minutes = ((r.finishedAtMs - r.startedAtMs) / 60_000).coerceAtLeast(1)
+    Box(Modifier.fillMaxSize()) {
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(SignoraTheme.spacing.lg),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(SignifyTheme.spacing.lg),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(SignoraTheme.spacing.md),
+        verticalArrangement = Arrangement.spacedBy(SignifyTheme.spacing.md),
     ) {
-        Spacer(Modifier.height(SignoraTheme.spacing.lg))
-        Icon(Icons.Filled.EmojiEvents, null, Modifier.size(96.dp), tint = MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.height(SignifyTheme.spacing.md))
+        Mascot(MascotPose.Cheer, 200.dp)
         Text(
-            if (state.isReview) "Ошибки исправлены!" else "Урок пройден!",
+            if (state.isReview) "Ошибки исправлены!" else "Уровень пройден!",
             style = MaterialTheme.typography.headlineMedium,
             textAlign = TextAlign.Center,
         )
-        Text(state.lesson.title, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(horizontalArrangement = Arrangement.spacedBy(SignoraTheme.spacing.sm)) {
-            Stat("Опыт", "+${r.xp} XP", Modifier.weight(1f))
+        Text(state.lesson.title, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.titleMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(SignifyTheme.spacing.sm)) {
+            SignifyCard(Modifier.weight(1f)) {
+                Text("Опыт", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                AnimatedNumber(r.xp, MaterialTheme.typography.titleLarge, suffix = " XP", color = SignifyTheme.colors.reward)
+            }
             Stat("Точность", "${(r.accuracy * 100).toInt()}%", Modifier.weight(1f))
             Stat("Время", "$minutes мин", Modifier.weight(1f))
         }
@@ -265,16 +285,18 @@ private fun ResultScreen(state: LessonUi.Finished, onReview: () -> Unit, onClose
             }
         }
         Spacer(Modifier.weight(1f))
-        PrimaryButton("К урокам", onClose)
+        PrimaryButton("Продолжить", onClose)
         if (r.mistakes.isNotEmpty()) SecondaryButton("Повторить ошибки", onReview)
+    }
+    Confetti()
     }
 }
 
 @Composable
 private fun Stat(label: String, value: String, modifier: Modifier = Modifier) {
-    SectionCard(modifier) {
+    SignifyCard(modifier) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = MaterialTheme.typography.titleMedium)
+        Text(value, style = MaterialTheme.typography.titleLarge)
     }
 }
 

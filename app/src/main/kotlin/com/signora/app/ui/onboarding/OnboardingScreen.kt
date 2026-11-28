@@ -55,7 +55,11 @@ import com.signora.app.domain.profile.DailyGoal
 import com.signora.app.domain.profile.LearningGoal
 import com.signora.app.domain.profile.ReminderTime
 import com.signora.app.domain.profile.SelfLevel
+import com.signora.app.ui.designsystem.BrandWordmark
 import com.signora.app.ui.designsystem.ContentWidth
+import com.signora.app.ui.designsystem.Mascot
+import com.signora.app.ui.designsystem.MascotPose
+import com.signora.app.ui.designsystem.SignifyProgressBar
 import com.signora.app.ui.designsystem.ErrorView
 import com.signora.app.ui.designsystem.LoadingView
 import com.signora.app.ui.designsystem.MockBadge
@@ -67,7 +71,7 @@ import com.signora.app.ui.designsystem.SecondaryButton
 import com.signora.app.ui.designsystem.SectionCard
 import com.signora.app.ui.lesson.exercise.RecognizeExercise
 import com.signora.app.ui.simpleFactory
-import com.signora.app.ui.theme.SignoraTheme
+import com.signora.app.ui.theme.SignifyTheme
 
 /**
  * Онбординг: приветствие → цель → уровень → дневная цель → напоминания →
@@ -171,36 +175,29 @@ fun OnboardingScreen(
 @Composable
 private fun TopBar(progress: Float, onBack: () -> Unit, onSkip: (() -> Unit)?) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = SignoraTheme.spacing.sm, vertical = SignoraTheme.spacing.xs),
+        Modifier.fillMaxWidth().padding(horizontal = SignifyTheme.spacing.sm, vertical = SignifyTheme.spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад") }
-        LinearProgressIndicator(progress = { progress }, modifier = Modifier.weight(1f).padding(horizontal = 8.dp))
-        if (onSkip != null) QuietButton("Пропустить", onSkip) else Spacer(Modifier.width(SignoraTheme.spacing.touchTarget))
+        SignifyProgressBar(progress, Modifier.weight(1f).padding(horizontal = 8.dp), height = 10.dp)
+        if (onSkip != null) QuietButton("Пропустить", onSkip) else Spacer(Modifier.width(SignifyTheme.spacing.touchTarget))
     }
 }
 
 @Composable
 private fun Welcome(onStart: () -> Unit, onSignIn: () -> Unit) {
     Column(
-        Modifier.fillMaxSize().padding(SignoraTheme.spacing.lg),
+        Modifier.fillMaxSize().padding(SignifyTheme.spacing.lg),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Spacer(Modifier.weight(1f))
         Box(
-            Modifier.size(140.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
+            Modifier.size(260.dp).background(SignifyTheme.colors.illustrationBackdrop, CircleShape),
             contentAlignment = Alignment.Center,
-        ) {
-            Icon(Icons.Filled.PanTool, null, Modifier.size(72.dp), tint = MaterialTheme.colorScheme.primary)
-        }
-        Spacer(Modifier.height(SignoraTheme.spacing.xl))
-        Text(
-            "Signora",
-            style = MaterialTheme.typography.displaySmall,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.semantics { heading() },
-        )
-        Spacer(Modifier.height(SignoraTheme.spacing.sm))
+        ) { Mascot(MascotPose.Hello, 230.dp) }
+        Spacer(Modifier.height(SignifyTheme.spacing.xl))
+        BrandWordmark(56.dp, Modifier.semantics { heading() })
+        Spacer(Modifier.height(SignifyTheme.spacing.md))
         Text(
             "Учи русский жестовый язык короткими уроками: смотри, узнавай, повторяй перед камерой.",
             style = MaterialTheme.typography.bodyLarge,
@@ -209,7 +206,7 @@ private fun Welcome(onStart: () -> Unit, onSignIn: () -> Unit) {
         )
         Spacer(Modifier.weight(1f))
         PrimaryButton("Начать", onStart)
-        Spacer(Modifier.height(SignoraTheme.spacing.sm))
+        Spacer(Modifier.height(SignifyTheme.spacing.sm))
         QuietButton("У меня уже есть аккаунт", onSignIn)
     }
 }
@@ -223,18 +220,18 @@ private fun Choice(
     onContinue: () -> Unit,
     options: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(Modifier.fillMaxSize().padding(horizontal = SignoraTheme.spacing.md)) {
+    Column(Modifier.fillMaxSize().padding(horizontal = SignifyTheme.spacing.md)) {
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(SignoraTheme.spacing.sm),
+            verticalArrangement = Arrangement.spacedBy(SignifyTheme.spacing.sm),
         ) {
-            Spacer(Modifier.height(SignoraTheme.spacing.sm))
+            Spacer(Modifier.height(SignifyTheme.spacing.sm))
             Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
             Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(SignoraTheme.spacing.sm))
+            Spacer(Modifier.height(SignifyTheme.spacing.sm))
             options()
         }
-        PrimaryButton("Дальше", onContinue, enabled = canContinue, modifier = Modifier.padding(vertical = SignoraTheme.spacing.md))
+        PrimaryButton("Дальше", onContinue, enabled = canContinue, modifier = Modifier.padding(vertical = SignifyTheme.spacing.md))
     }
 }
 
@@ -279,9 +276,27 @@ private fun PlacementStep(state: OnboardingState, vm: OnboardingViewModel) {
     when {
         state.placementLoading -> LoadingView()
         state.error != null -> ErrorView(state.error, onRetry = vm::startPlacement)
-        ui == null -> Column(Modifier.fillMaxSize().padding(SignoraTheme.spacing.md)) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(SignoraTheme.spacing.sm)) {
-                Spacer(Modifier.height(SignoraTheme.spacing.sm))
+        state.placementUnavailable -> Column(
+            Modifier.fillMaxSize().padding(SignifyTheme.spacing.md),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Spacer(Modifier.weight(1f))
+            Mascot(MascotPose.Reading, 180.dp)
+            Spacer(Modifier.height(SignifyTheme.spacing.md))
+            Text("Тест уровня появится позже", style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(SignifyTheme.spacing.sm))
+            Text(
+                "Пока в курсе мало готовых уровней, и тест ничего не покажет. Начнём с первого уровня, а тест добавим вместе с новыми уроками.",
+                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.weight(1f))
+            PrimaryButton("Дальше", vm::skip)
+            Spacer(Modifier.height(SignifyTheme.spacing.md))
+        }
+        ui == null -> Column(Modifier.fillMaxSize().padding(SignifyTheme.spacing.md)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(SignifyTheme.spacing.sm)) {
+                Spacer(Modifier.height(SignifyTheme.spacing.sm))
                 Text("Короткий тест уровня", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
                 Text(
                     "До 8 вопросов, 2–3 минуты. По результату подберём, с какого урока начать.",
@@ -289,7 +304,7 @@ private fun PlacementStep(state: OnboardingState, vm: OnboardingViewModel) {
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     MockBadge()
-                    Spacer(Modifier.width(SignoraTheme.spacing.sm))
+                    Spacer(Modifier.width(SignifyTheme.spacing.sm))
                     Text(
                         "Пока вопросы демонстрационные",
                         style = MaterialTheme.typography.bodySmall,
@@ -298,20 +313,20 @@ private fun PlacementStep(state: OnboardingState, vm: OnboardingViewModel) {
                 }
             }
             PrimaryButton("Пройти тест", vm::startPlacement)
-            Spacer(Modifier.height(SignoraTheme.spacing.sm))
+            Spacer(Modifier.height(SignifyTheme.spacing.sm))
         }
         else -> {
             // После ответа тест уже сдвинулся вперёд, а на экране остаётся отвеченный вопрос.
             val shown = if (ui.revealed) ui.test.lastAsked else ui.test.current
             val number = if (ui.revealed) ui.test.position else ui.test.position + 1
-            Column(Modifier.fillMaxSize().padding(SignoraTheme.spacing.md)) {
+            Column(Modifier.fillMaxSize().padding(SignifyTheme.spacing.md)) {
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                     Text(
                         "Вопрос $number из ${ui.test.items.size}",
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Spacer(Modifier.height(SignoraTheme.spacing.sm))
+                    Spacer(Modifier.height(SignifyTheme.spacing.sm))
                     if (shown != null) {
                         RecognizeExercise(
                             exercise = shown.exercise,
@@ -326,7 +341,7 @@ private fun PlacementStep(state: OnboardingState, vm: OnboardingViewModel) {
                     "Дальше",
                     vm::continuePlacement,
                     enabled = ui.revealed,
-                    modifier = Modifier.padding(vertical = SignoraTheme.spacing.md),
+                    modifier = Modifier.padding(vertical = SignifyTheme.spacing.md),
                 )
             }
         }
@@ -347,17 +362,20 @@ private fun PlanStep(state: OnboardingState, onStart: () -> Unit, onAccount: () 
     }
     val profile = state.profile
     val nextTitle = course.modules.flatMap { it.lessons }.firstOrNull { it.id == plan.nextLessonId }?.title
-    Column(Modifier.fillMaxSize().padding(horizontal = SignoraTheme.spacing.md)) {
+    Column(Modifier.fillMaxSize().padding(horizontal = SignifyTheme.spacing.md)) {
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(SignoraTheme.spacing.sm),
+            verticalArrangement = Arrangement.spacedBy(SignifyTheme.spacing.sm),
         ) {
-            Spacer(Modifier.height(SignoraTheme.spacing.sm))
-            Text("Твой план", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
+            Spacer(Modifier.height(SignifyTheme.spacing.sm))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Твой план", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f).semantics { heading() })
+                Mascot(MascotPose.Reading, 110.dp)
+            }
             if (course.mock) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     MockBadge()
-                    Spacer(Modifier.width(SignoraTheme.spacing.sm))
+                    Spacer(Modifier.width(SignifyTheme.spacing.sm))
                     Text("Курс пока демонстрационный", style = MaterialTheme.typography.bodySmall)
                 }
             }
@@ -382,11 +400,11 @@ private fun PlanStep(state: OnboardingState, onStart: () -> Unit, onAccount: () 
                 }
             }
         }
-        Spacer(Modifier.height(SignoraTheme.spacing.sm))
+        Spacer(Modifier.height(SignifyTheme.spacing.sm))
         PrimaryButton("Начать обучение", onStart)
-        Spacer(Modifier.height(SignoraTheme.spacing.sm))
+        Spacer(Modifier.height(SignifyTheme.spacing.sm))
         SecondaryButton("Сохранить прогресс в аккаунте", onAccount)
-        Spacer(Modifier.height(SignoraTheme.spacing.md))
+        Spacer(Modifier.height(SignifyTheme.spacing.md))
     }
 }
 

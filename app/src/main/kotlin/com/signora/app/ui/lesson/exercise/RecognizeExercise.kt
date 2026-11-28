@@ -11,7 +11,7 @@ import com.signora.app.domain.model.Exercise
 import com.signora.app.ui.designsystem.OptionCard
 import com.signora.app.ui.designsystem.OptionState
 import com.signora.app.ui.designsystem.SignVideo
-import com.signora.app.ui.theme.SignoraTheme
+import com.signora.app.ui.theme.SignifyTheme
 import androidx.compose.ui.Modifier
 
 /** Recognition: видео жеста → выбери значение. */
@@ -23,14 +23,14 @@ fun RecognizeExercise(
     mock: Boolean,
     onPick: (String) -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(SignoraTheme.spacing.sm)) {
+    Column(verticalArrangement = Arrangement.spacedBy(SignifyTheme.spacing.sm)) {
         Text("Что означает этот жест?", style = MaterialTheme.typography.titleLarge)
-        Spacer(Modifier.height(SignoraTheme.spacing.xs))
+        Spacer(Modifier.height(SignifyTheme.spacing.xs))
         SignVideo(
             exercise.video, label = "загадка", mock = mock,
             noVideoHint = "Подсказка, пока нет видео: это «${exercise.answer}»",
         )
-        Spacer(Modifier.height(SignoraTheme.spacing.sm))
+        Spacer(Modifier.height(SignifyTheme.spacing.sm))
         exercise.options.forEach { option ->
             OptionCard(
                 title = option,

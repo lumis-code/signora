@@ -41,7 +41,7 @@ import com.signora.app.ui.designsystem.QuietButton
 import com.signora.app.ui.designsystem.SecondaryButton
 import com.signora.app.ui.designsystem.SectionCard
 import com.signora.app.ui.designsystem.SignVideo
-import com.signora.app.ui.theme.SignoraTheme
+import com.signora.app.ui.theme.SignifyTheme
 
 /*
  * Экраны шести типов заданий. Каждый показывает задание и отдаёт ответ через onAnswer.
@@ -56,14 +56,14 @@ private fun Title(text: String) {
 /** Watch and Learn: посмотри жест и запомни. */
 @Composable
 fun WatchLearnExercise(exercise: Exercise.WatchLearn, mock: Boolean, revealed: Boolean, onAnswer: (Answer) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(SignoraTheme.spacing.sm)) {
+    Column(verticalArrangement = Arrangement.spacedBy(SignifyTheme.spacing.sm)) {
         Title("Новый жест")
         SignVideo(exercise.video, exercise.meaning, mock = mock)
         SectionCard {
             Text("Значение", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(exercise.meaning, style = MaterialTheme.typography.headlineMedium)
             exercise.explanation?.let {
-                Spacer(Modifier.height(SignoraTheme.spacing.xs))
+                Spacer(Modifier.height(SignifyTheme.spacing.xs))
                 Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -75,13 +75,13 @@ fun WatchLearnExercise(exercise: Exercise.WatchLearn, mock: Boolean, revealed: B
 @Composable
 fun ChooseSignExercise(exercise: Exercise.ChooseSign, mock: Boolean, revealed: Boolean, onAnswer: (Answer) -> Unit) {
     var picked by remember { mutableStateOf<String?>(null) }
-    Column(verticalArrangement = Arrangement.spacedBy(SignoraTheme.spacing.sm)) {
+    Column(verticalArrangement = Arrangement.spacedBy(SignifyTheme.spacing.sm)) {
         Title("Какой жест означает «${exercise.prompt}»?")
         if (exercise.options.all { it.video == "placeholder" }) {
             val right = exercise.options.indexOfFirst { it.signId == exercise.answerSignId } + 1
             Text(
                 "Видео пока нет. Подсказка: верный — вариант $right",
-                color = SignoraTheme.colors.warning,
+                color = SignifyTheme.colors.warning,
                 style = MaterialTheme.typography.titleMedium,
             )
         }
@@ -94,7 +94,7 @@ fun ChooseSignExercise(exercise: Exercise.ChooseSign, mock: Boolean, revealed: B
             }
             Column {
                 SignVideo(option.video, "вариант ${i + 1}", mock = mock, height = 140.dp)
-                Spacer(Modifier.height(SignoraTheme.spacing.xs))
+                Spacer(Modifier.height(SignifyTheme.spacing.xs))
                 OptionCard(
                     title = "Вариант ${i + 1}",
                     state = state,
@@ -112,7 +112,7 @@ fun ChooseSignExercise(exercise: Exercise.ChooseSign, mock: Boolean, revealed: B
 @Composable
 fun RecallExercise(exercise: Exercise.Recall, mock: Boolean, revealed: Boolean, onAnswer: (Answer) -> Unit) {
     var shown by remember { mutableStateOf(false) }
-    Column(verticalArrangement = Arrangement.spacedBy(SignoraTheme.spacing.sm)) {
+    Column(verticalArrangement = Arrangement.spacedBy(SignifyTheme.spacing.sm)) {
         Title("Вспомни жест")
         SectionCard {
             Text("Покажи по памяти:", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -156,10 +156,10 @@ fun PracticeExercise(
     // «Я готов» доступна только когда камера реально показывает изображение.
     var cameraStatus by remember { mutableStateOf(CameraStatus.Starting) }
     val cameraReady = cameraStatus == CameraStatus.Streaming
-    Column(verticalArrangement = Arrangement.spacedBy(SignoraTheme.spacing.sm)) {
+    Column(verticalArrangement = Arrangement.spacedBy(SignifyTheme.spacing.sm)) {
         Title("Повтори жест")
         exercise.hint?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        SignVideo(exercise.video, exercise.signId, mock = mock, height = 160.dp)
+        SignVideo(exercise.video, exercise.signId, mock = mock, height = 120.dp)
         // Место интеграции распознавания: кадры уходят в LessonViewModel.onFrame → SignCheck → SignRecognizer.
         SignCameraView(
             analyzing = checking,
@@ -168,7 +168,7 @@ fun PracticeExercise(
             onSkip = if (revealed) null else onSkip,
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(3f / 4f)
+                .aspectRatio(1f)
                 .clip(MaterialTheme.shapes.large),
         )
         if (!revealed && !aiCheck) {
@@ -186,7 +186,7 @@ fun PracticeExercise(
             if (checking) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                    Spacer(Modifier.width(SignoraTheme.spacing.sm))
+                    Spacer(Modifier.width(SignifyTheme.spacing.sm))
                     Text("Смотрю на жест…", Modifier.weight(1f))
                     QuietButton("Пропустить", onSkip)
                 }
@@ -206,14 +206,14 @@ fun ConversationExercise(exercise: Exercise.Conversation, mock: Boolean, reveale
     var picked by remember { mutableStateOf<String?>(null) }
     val visible = exercise.turns.take(turn + 1)
 
-    Column(verticalArrangement = Arrangement.spacedBy(SignoraTheme.spacing.sm)) {
+    Column(verticalArrangement = Arrangement.spacedBy(SignifyTheme.spacing.sm)) {
         Title(exercise.title)
         visible.forEachIndexed { i, t ->
             when (t) {
                 is ConversationTurn.Partner -> {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Filled.Person, null, tint = MaterialTheme.colorScheme.primary)
-                        Spacer(Modifier.width(SignoraTheme.spacing.sm))
+                        Spacer(Modifier.width(SignifyTheme.spacing.sm))
                         Text(t.caption, style = MaterialTheme.typography.bodyLarge)
                     }
                     val nextAnswer = exercise.turns.drop(i + 1)
@@ -227,7 +227,7 @@ fun ConversationExercise(exercise: Exercise.Conversation, mock: Boolean, reveale
                 is ConversationTurn.LearnerChoice -> {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Filled.Chat, null, tint = MaterialTheme.colorScheme.primary)
-                        Spacer(Modifier.width(SignoraTheme.spacing.sm))
+                        Spacer(Modifier.width(SignifyTheme.spacing.sm))
                         Text(t.prompt, style = MaterialTheme.typography.titleMedium)
                     }
                     val active = i == turn && !revealed
