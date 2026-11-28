@@ -22,5 +22,11 @@
 - `video: "placeholder"` показывать серым блоком.
 - Тексты для ученика на русском, простые.
 
+## Дизайн
+- Эталон дизайна: дизайн-система Signify (Claude Design): https://claude.ai/artifact/D4L74DNv1sGLTg9FZaZRNG.
+  Перед любой правкой интерфейса прочитай её `project/README.md`.
+- В коде те же токены: `ui/theme/Theme.kt` и компоненты `ui/designsystem/`. Цвета руками не пишем.
+  Меняешь токен в коде — обнови и дизайн-систему (и наоборот).
+
 ## Ветки
 `app/<задача>`, например `app/lesson-screen`. PR в `main`. См. `docs/workflow.md`.
