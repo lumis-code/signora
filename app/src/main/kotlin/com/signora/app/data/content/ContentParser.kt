@@ -44,6 +44,7 @@ object ContentParser {
             language = root.str("language") ?: "rsl",
             title = root.str("title") ?: "",
             mock = root.bool("mock"),
+            demoLessonIds = root.strings("demoLessons"),
             modules = root.arr("modules").mapNotNull { m ->
                 val o = m as? JsonObject ?: return@mapNotNull null
                 CourseModule(
@@ -55,7 +56,7 @@ object ContentParser {
                     stub = o.bool("stub"),
                     lessons = o.arr("lessons").mapNotNull { l ->
                         val lo = l as? JsonObject ?: return@mapNotNull null
-                        LessonRef(lo.str("id") ?: return@mapNotNull null, lo.str("title") ?: "")
+                        LessonRef(lo.str("id") ?: return@mapNotNull null, lo.str("title") ?: "", lo.str("goal"))
                     },
                 )
             },

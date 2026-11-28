@@ -3,8 +3,9 @@ package com.signora.app.domain.model
 import com.signora.app.domain.profile.LearningGoal
 
 /**
- * Программа обучения одного языка: курс → модули → уроки.
- * Порядок и состав модулей задаёт файл курса, а не код.
+ * Программа обучения одного языка: курс → главы (modules) → уровни (lessons).
+ * Пример: Глава 1 «Алфавит» → Уровень 1 «Буква А» → урок с заданиями.
+ * Порядок и состав глав задаёт файл курса, а не код.
  */
 data class Course(
     val id: String,
@@ -13,6 +14,8 @@ data class Course(
     val modules: List<CourseModule>,
     /** MOCK DATA: структура курса демонстрационная, её утвердит Акбота. */
     val mock: Boolean,
+    /** Демо-уроки (MOCK DATA) вне курса: показываем только в Настройках. */
+    val demoLessonIds: List<String> = emptyList(),
 )
 
 data class CourseModule(
@@ -28,7 +31,8 @@ data class CourseModule(
     val stub: Boolean,
 )
 
-data class LessonRef(val id: String, val title: String)
+/** Уровень главы. Файла урока может ещё не быть: тогда уровень «В разработке». */
+data class LessonRef(val id: String, val title: String, val goal: String? = null)
 
 /** Урок, готовый к прохождению. */
 data class Lesson(

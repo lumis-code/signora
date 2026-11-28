@@ -18,6 +18,9 @@ class PlacementTest(private val course: Course, lessons: List<Lesson>, maxItems:
 
     val items: List<Item>
 
+    /** Меньше [MIN_ITEMS] вопросов — тест ничего не скажет, честнее его не проводить. */
+    val isMeaningful: Boolean get() = items.size >= MIN_ITEMS
+
     init {
         val byId = lessons.associateBy { it.id }
         val candidates = course.modules.filterNot { it.stub }.flatMap { module ->
@@ -56,6 +59,10 @@ class PlacementTest(private val course: Course, lessons: List<Lesson>, maxItems:
         }
         index++
         return ok
+    }
+
+    companion object {
+        const val MIN_ITEMS = 3
     }
 
     /** Старт: модуль и урок первого задания с ошибкой; без ошибок — последний модуль с уроками. */

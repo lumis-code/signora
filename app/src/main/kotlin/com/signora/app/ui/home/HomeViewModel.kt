@@ -23,7 +23,7 @@ import kotlinx.coroutines.flow.stateIn
 
 enum class LessonStatus { Done, Next, Available, ComingSoon }
 
-data class LessonItem(val id: String, val title: String, val status: LessonStatus)
+data class LessonItem(val id: String, val title: String, val status: LessonStatus, val goal: String? = null)
 
 data class ModuleItem(
     val id: String,
@@ -31,6 +31,9 @@ data class ModuleItem(
     val description: String,
     val stub: Boolean,
     val lessons: List<LessonItem>,
+    /** Номер главы (1, 2, …). */
+    val number: Int = 0,
+    val outcomes: List<String> = emptyList(),
 ) {
     val doneCount get() = lessons.count { it.status == LessonStatus.Done }
     val progress get() = if (lessons.isEmpty()) 0f else doneCount.toFloat() / lessons.size
@@ -47,6 +50,15 @@ data class LearningOverview(
 ) {
     val dailyProgress: Float get() = (summary.todayMinutes.toFloat() / profile.dailyGoal.minutes).coerceIn(0f, 1f)
     val dailyGoalReached: Boolean get() = summary.todayMinutes >= profile.dailyGoal.minutes
+
+    /** Текущая глава: где следующий уровень, иначе стартовая глава плана. */
+    val currentChapter: ModuleItem?
+        get() = modules.firstOrNull { m -> m.lessons.any { it.status == LessonStatus.Next } }
+            ?: modules.firstOrNull { it.id == plan.startModule.id }
+
+    /** Глава и номер уровня по id урока. */
+    fun locate(levelId: String): Pair<ModuleItem, Int>? =
+        modules.firstNotNullOfOrNull { m -> m.lessons.indexOfFirst { it.id == levelId }.takeIf { it >= 0 }?.let { m to it } }
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -81,16 +93,19 @@ class HomeViewModel(
         /** Чистая функция: курс + прогресс → то, что видит ученик. */
         fun overview(profile: UserProfile, course: Course, available: Set<String>, summary: ProgressSummary): LearningOverview {
             val plan = PlanGenerator.build(profile, course, available, summary.completedLessonIds)
-            val modules = course.modules.map { m ->
+            val modules = course.modules.mapIndexed { index, m ->
                 ModuleItem(
                     id = m.id,
                     title = m.title,
                     description = m.description,
                     stub = m.stub,
+                    number = index + 1,
+                    outcomes = m.outcomes,
                     lessons = m.lessons.map { ref ->
                         LessonItem(
                             id = ref.id,
                             title = ref.title,
+                            goal = ref.goal,
                             status = when {
                                 ref.id !in available -> LessonStatus.ComingSoon
                                 ref.id in summary.completedLessonIds -> LessonStatus.Done

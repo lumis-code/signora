@@ -1,22 +1,30 @@
 package com.signora.app.ui
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Insights
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Insights
+import androidx.compose.material.icons.outlined.Map
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -31,60 +39,78 @@ import com.signora.app.AppContainer
 import com.signora.app.data.auth.SessionState
 import com.signora.app.domain.profile.UserProfile
 import com.signora.app.ui.auth.AuthScreen
+import com.signora.app.ui.course.ChapterScreen
+import com.signora.app.ui.course.CourseScreen
+import com.signora.app.ui.course.LevelScreen
 import com.signora.app.ui.home.HomeScreen
 import com.signora.app.ui.lesson.LessonScreen
 import com.signora.app.ui.onboarding.OnboardingScreen
 import com.signora.app.ui.progress.ProgressScreen
+import com.signora.app.ui.settings.DemoLessonsScreen
+import com.signora.app.ui.settings.SettingsScreen
+import com.signora.app.ui.splash.BrandSplash
 import kotlinx.coroutines.launch
 
-/** Адреса экранов. */
+/** Адреса экранов. Учебная структура: курс → глава → уровень → урок. */
 object Routes {
     const val ONBOARDING = "onboarding"
     const val AUTH = "auth"
     const val SIGN_IN = "sign-in"
     const val HOME = "home"
+    const val COURSE = "course"
+    const val CHAPTER = "chapter/{chapterId}"
+    const val LEVEL = "level/{levelId}"
     const val PROGRESS = "progress"
+    const val SETTINGS = "settings"
+    const val DEMO = "demo"
     const val LESSON = "lesson/{lessonId}"
+    fun chapter(id: String) = "chapter/$id"
+    fun level(id: String) = "level/$id"
     fun lesson(id: String) = "lesson/$id"
 }
 
-private data class Tab(val route: String, val label: String, val icon: ImageVector)
+private data class Tab(val route: String, val label: String, val icon: ImageVector, val selectedIcon: ImageVector)
 
 private val tabs = listOf(
-    Tab(Routes.HOME, "Уроки", Icons.Filled.Home),
-    Tab(Routes.PROGRESS, "Прогресс", Icons.Filled.Insights),
+    Tab(Routes.HOME, "Главная", Icons.Outlined.Home, Icons.Filled.Home),
+    Tab(Routes.COURSE, "Курс", Icons.Outlined.Map, Icons.Filled.Map),
+    Tab(Routes.PROGRESS, "Прогресс", Icons.Outlined.Insights, Icons.Filled.Insights),
+    Tab(Routes.SETTINGS, "Настройки", Icons.Outlined.Settings, Icons.Filled.Settings),
 )
 
 @Composable
 fun SignoraNavHost(container: AppContainer) {
-    // null = ещё читаем сохранённое состояние с диска
-    val session: SessionState? by container.auth.session
-        .collectAsStateWithLifecycle(initialValue = null)
-    val profile: UserProfile? by container.profile.profile
-        .collectAsStateWithLifecycle(initialValue = null)
+    // null = ещё читаем сохранённое состояние с диска: показываем фирменный splash.
+    val session: SessionState? by container.auth.session.collectAsStateWithLifecycle(initialValue = null)
+    val profile: UserProfile? by container.profile.profile.collectAsStateWithLifecycle(initialValue = null)
     val current = session
     val currentProfile = profile
     if (current == null || currentProfile == null) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        BrandSplash()
         return
     }
 
     // Стартовый экран выбираем один раз, дальше переходы делает навигация.
-    // Онбординг показываем, пока профиль не заполнен; аккаунт необязателен (можно гостем).
     val start = remember { if (currentProfile.onboardingCompleted) Routes.HOME else Routes.ONBOARDING }
     val nav = rememberNavController()
     val scope = rememberCoroutineScope()
     val backStack by nav.currentBackStackEntryAsState()
     val route = backStack?.destination?.route
     val showTabs = route in tabs.map { it.route }
+    fun openLevel(id: String) = nav.navigate(Routes.level(id))
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         bottomBar = { if (showTabs) BottomTabs(nav, route) },
     ) { padding ->
         NavHost(
             navController = nav,
             startDestination = start,
             modifier = Modifier.padding(padding),
+            enterTransition = { fadeIn() + slideInHorizontally { it / 12 } },
+            exitTransition = { fadeOut() },
+            popEnterTransition = { fadeIn() },
+            popExitTransition = { fadeOut() + slideOutHorizontally { it / 12 } },
         ) {
             composable(Routes.ONBOARDING) {
                 OnboardingScreen(
@@ -111,35 +137,58 @@ fun SignoraNavHost(container: AppContainer) {
             composable(Routes.AUTH) {
                 AuthScreen(
                     auth = container.auth,
-                    onSignedIn = {
-                        nav.navigate(Routes.HOME) { popUpTo(Routes.AUTH) { inclusive = true } }
-                    },
+                    onSignedIn = { nav.navigate(Routes.HOME) { popUpTo(Routes.AUTH) { inclusive = true } } },
                 )
             }
             composable(Routes.HOME) {
                 HomeScreen(
                     container = container,
                     userName = current.user?.name,
-                    onOpenLesson = { nav.navigate(Routes.lesson(it)) },
+                    onOpenLevel = ::openLevel,
+                    onOpenChapter = { nav.navigate(Routes.chapter(it)) },
+                )
+            }
+            composable(Routes.COURSE) {
+                CourseScreen(container = container, onOpenChapter = { nav.navigate(Routes.chapter(it)) })
+            }
+            composable(Routes.CHAPTER, arguments = listOf(navArgument("chapterId") { type = NavType.StringType })) { e ->
+                ChapterScreen(
+                    container = container,
+                    chapterId = e.arguments?.getString("chapterId").orEmpty(),
+                    onOpenLevel = ::openLevel,
+                    onBack = { nav.popBackStack() },
+                )
+            }
+            composable(Routes.LEVEL, arguments = listOf(navArgument("levelId") { type = NavType.StringType })) { e ->
+                LevelScreen(
+                    container = container,
+                    levelId = e.arguments?.getString("levelId").orEmpty(),
+                    onStart = { nav.navigate(Routes.lesson(it)) },
+                    onBack = { nav.popBackStack() },
                 )
             }
             composable(Routes.PROGRESS) {
-                ProgressScreen(
+                ProgressScreen(container = container)
+            }
+            composable(Routes.SETTINGS) {
+                SettingsScreen(
                     container = container,
                     user = current.user,
+                    onOpenDemo = { nav.navigate(Routes.DEMO) },
+                    onSignIn = { nav.navigate(Routes.AUTH) },
                     onSignOut = {
                         scope.launch { container.auth.signOut() }
                         nav.navigate(Routes.AUTH) { popUpTo(0) }
                     },
                 )
             }
-            composable(
-                Routes.LESSON,
-                arguments = listOf(navArgument("lessonId") { type = NavType.StringType }),
-            ) { entry ->
+            composable(Routes.DEMO) {
+                DemoLessonsScreen(container = container, onOpenLesson = { nav.navigate(Routes.lesson(it)) }, onBack = { nav.popBackStack() })
+            }
+            composable(Routes.LESSON, arguments = listOf(navArgument("lessonId") { type = NavType.StringType })) { e ->
                 LessonScreen(
                     container = container,
-                    lessonId = entry.arguments?.getString("lessonId").orEmpty(),
+                    lessonId = e.arguments?.getString("lessonId").orEmpty(),
                     onClose = { nav.popBackStack() },
                 )
             }
@@ -149,12 +198,13 @@ fun SignoraNavHost(container: AppContainer) {
 
 @Composable
 private fun BottomTabs(nav: NavHostController, route: String?) {
-    NavigationBar {
+    NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer, tonalElevation = androidx.compose.ui.unit.Dp(0f)) {
         tabs.forEach { tab ->
+            val selected = route == tab.route
             NavigationBarItem(
-                selected = route == tab.route,
+                selected = selected,
                 onClick = {
-                    if (route != tab.route) {
+                    if (!selected) {
                         nav.navigate(tab.route) {
                             popUpTo(Routes.HOME) { saveState = true }
                             launchSingleTop = true
@@ -162,8 +212,15 @@ private fun BottomTabs(nav: NavHostController, route: String?) {
                         }
                     }
                 },
-                icon = { Icon(tab.icon, contentDescription = null) },
-                label = { Text(tab.label) },
+                icon = { Icon(if (selected) tab.selectedIcon else tab.icon, contentDescription = null) },
+                label = { Text(tab.label, style = MaterialTheme.typography.labelMedium) },
+                colors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = MaterialTheme.colorScheme.primary,
+                    selectedTextColor = MaterialTheme.colorScheme.primary,
+                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                ),
             )
         }
     }

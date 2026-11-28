@@ -39,6 +39,8 @@ data class OnboardingState(
     val profile: UserProfile = UserProfile(),
     val placement: PlacementUi? = null,
     val placementLoading: Boolean = false,
+    /** В курсе пока слишком мало уроков для теста уровня. */
+    val placementUnavailable: Boolean = false,
     val course: Course? = null,
     val plan: LearningPlan? = null,
     val error: String? = null,
@@ -106,8 +108,11 @@ class OnboardingViewModel(
             }
             val lessons = course.modules.flatMap { it.lessons }.mapNotNull { content.lesson(it.id) }
             val test = PlacementTest(course, lessons)
+            if (!test.isMeaningful) {
+                _state.update { it.copy(placementLoading = false, course = course, placementUnavailable = true) }
+                return@launch
+            }
             _state.update { it.copy(placementLoading = false, course = course, placement = PlacementUi(test)) }
-            if (test.items.isEmpty()) finishPlacement()
         }
     }
 

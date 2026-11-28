@@ -8,7 +8,8 @@
   их добавит носитель РЖЯ через уроки Акботы в content/lessons/.
 - Значения жестов здесь — только буквы русского алфавита (дактиль), без придуманных слов.
 - Настоящий урок из content/lessons/ с тем же id автоматически заменяет демо.
-- Модули 2–8 — заглушки ("stub": true): приложение показывает их как «скоро».
+- Главы 2–8 — заглушки ("stub": true): приложение показывает их как «Скоро».
+- Демо-уроки alphabet-02..09 не входят в курс (список demoLessons), их видно только в Настройках.
 """
 import json
 import pathlib
@@ -113,19 +114,27 @@ def review_lesson():
 
 def stub(mid, title, description, goals):
     return {"id": mid, "title": title, "description": description, "goals": goals, "stub": True,
-            "outcomes": [], "lessons": [{"id": f"{mid}-0{i}", "title": f"Урок {i}"} for i in (1, 2, 3)]}
+            "outcomes": [], "lessons": []}
 
 
 def course():
-    alphabet_lessons = [{"id": "alphabet-01", "title": "Буква А"}] + \
-        [{"id": i, "title": t} for i, t, _ in GROUPS] + [{"id": "alphabet-09", "title": "Повторение: весь алфавит"}]
+    # Глава 1 «Алфавит»: один уровень = одна буква дактиля.
+    # Уровень 1 «Буква А» = настоящий урок Акботы (content/lessons/alphabet-01.json).
+    # Уровни 2–33 без файлов: приложение показывает их как «В разработке».
+    # Учебный материал для них НЕ выдумываем — его добавит Акбота с носителем РЖЯ.
+    levels = [{"id": "alphabet-01", "title": "Буква А",
+               "goal": "Узнать букву А в дактиле и показать её перед камерой"}]
+    for i, (letter, _) in enumerate(LETTERS[1:], start=2):
+        levels.append({"id": f"alphabet-letter-{i:02d}", "title": f"Буква {letter}"})
     return {
         "id": "rsl-basics", "language": "rsl", "title": "Русский жестовый язык", "mock": True,
+        # Демо-уроки со всеми 6 типами заданий: не входят в курс, доступны из Настроек с пометкой ДЕМО.
+        "demoLessons": [lid for lid, _, _ in GROUPS] + ["alphabet-09"],
         "modules": [
-            {"id": "alphabet", "title": "Алфавит и основы", "description": "Дактиль: 33 буквы ручной азбуки",
+            {"id": "alphabet", "title": "Алфавит", "description": "Дактиль: ручная азбука из 33 букв",
              "goals": ["COMMUNICATION", "EDUCATION", "WORK", "PERSONAL"], "stub": False,
-             "outcomes": ["Узнавать буквы дактиля", "Показать своё имя дактилем"],
-             "lessons": alphabet_lessons},
+             "outcomes": ["Узнавать буквы дактиля", "Показывать буквы перед камерой"],
+             "lessons": levels},
             stub("greetings", "Приветствия и знакомство", "Привет, как дела, как тебя зовут", ["COMMUNICATION", "PERSONAL"]),
             stub("family", "Люди и семья", "Члены семьи, люди вокруг", ["COMMUNICATION"]),
             stub("numbers", "Числа и время", "Счёт, часы, дни недели", ["WORK", "EDUCATION"]),
