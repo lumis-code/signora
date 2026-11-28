@@ -76,8 +76,10 @@ class LessonViewModel(
     fun answer(answer: Answer) {
         val s = session ?: return
         if (s.isFinished || s.lastGrade != null) return
+        val exercise = s.current ?: return
         s.answer(answer)
-        publish()
+        // «Посмотри и запомни» не проверяется: сразу к следующему заданию, без панели ответа.
+        if (!exercise.graded) next() else publish()
     }
 
     fun next() {

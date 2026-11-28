@@ -2,67 +2,107 @@ package com.signora.app.ui.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.signora.app.data.course.Course
-import com.signora.app.data.course.CourseCatalog
-import com.signora.app.data.lesson.LessonRepository
-import com.signora.app.data.progress.ProgressRepository
+import com.signora.app.data.content.ContentRepository
+import com.signora.app.data.profile.ProfileRepository
+import com.signora.app.data.progress.AttemptLog
+import com.signora.app.domain.model.Course
+import com.signora.app.domain.plan.LearningPlan
+import com.signora.app.domain.plan.PlanGenerator
+import com.signora.app.domain.profile.UserProfile
+import com.signora.app.domain.progress.ProgressSummary
+import com.signora.app.ui.designsystem.UiState
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
 
-enum class LessonStatus { Available, Done, ComingSoon }
+enum class LessonStatus { Done, Next, Available, ComingSoon }
 
 data class LessonItem(val id: String, val title: String, val status: LessonStatus)
 
-data class ModuleItem(val id: String, val title: String, val description: String, val lessons: List<LessonItem>) {
+data class ModuleItem(
+    val id: String,
+    val title: String,
+    val description: String,
+    val stub: Boolean,
+    val lessons: List<LessonItem>,
+) {
     val doneCount get() = lessons.count { it.status == LessonStatus.Done }
+    val progress get() = if (lessons.isEmpty()) 0f else doneCount.toFloat() / lessons.size
 }
 
-data class HomeState(
-    val courseTitle: String = "",
-    val xp: Int = 0,
-    val modules: List<ModuleItem> = emptyList(),
-    val loading: Boolean = true,
-)
+/** Всё, что нужно главной и экрану прогресса. */
+data class LearningOverview(
+    val profile: UserProfile,
+    val course: Course,
+    val plan: LearningPlan,
+    val summary: ProgressSummary,
+    val modules: List<ModuleItem>,
+    val nextLesson: LessonItem?,
+) {
+    val dailyProgress: Float get() = (summary.todayMinutes.toFloat() / profile.dailyGoal.minutes).coerceIn(0f, 1f)
+    val dailyGoalReached: Boolean get() = summary.todayMinutes >= profile.dailyGoal.minutes
+}
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModel(
-    private val lessons: LessonRepository,
-    progress: ProgressRepository,
-    private val course: Course = CourseCatalog.courses.first(),
+    profiles: ProfileRepository,
+    private val content: ContentRepository,
+    log: AttemptLog,
 ) : ViewModel() {
 
-    /** Названия уроков, которые реально есть в приложении (id → title). */
-    private val lessonTitles = flow {
-        val ids = lessons.availableLessonIds()
-        emit(ids.associateWith { id -> lessons.lesson(id)?.title ?: id })
+    private val retry = MutableStateFlow(0)
+
+    val state: StateFlow<UiState<LearningOverview>> = retry.flatMapLatest {
+        profiles.profile.flatMapLatest { profile ->
+            val language = profile.languageCode
+            val static = flow {
+                val course = content.course(language) ?: error("Курс для языка $language не найден")
+                emit(course to content.availableLessonIds(language))
+            }
+            combine(static, log.summary(language)) { (course, available), summary ->
+                UiState.Ready(overview(profile, course, available, summary)) as UiState<LearningOverview>
+            }
+        }
+    }
+        .catch { emit(UiState.Error(it.message ?: "Не удалось загрузить уроки")) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState.Loading)
+
+    fun retry() {
+        retry.value++
     }
 
-    val state: StateFlow<HomeState> = combine(lessonTitles, progress.progress) { titles, prog ->
-        HomeState(
-            courseTitle = course.title,
-            xp = prog.xp,
-            loading = false,
-            modules = course.modules.map { module ->
+    companion object {
+        /** Чистая функция: курс + прогресс → то, что видит ученик. */
+        fun overview(profile: UserProfile, course: Course, available: Set<String>, summary: ProgressSummary): LearningOverview {
+            val plan = PlanGenerator.build(profile, course, available, summary.completedLessonIds)
+            val modules = course.modules.map { m ->
                 ModuleItem(
-                    id = module.id,
-                    title = module.title,
-                    description = module.description,
-                    lessons = module.lessonIds.mapIndexed { index, id ->
-                        val title = titles[id]
+                    id = m.id,
+                    title = m.title,
+                    description = m.description,
+                    stub = m.stub,
+                    lessons = m.lessons.map { ref ->
                         LessonItem(
-                            id = id,
-                            title = title ?: "Урок ${index + 1}",
+                            id = ref.id,
+                            title = ref.title,
                             status = when {
-                                title == null -> LessonStatus.ComingSoon
-                                id in prog.completedLessonIds -> LessonStatus.Done
+                                ref.id !in available -> LessonStatus.ComingSoon
+                                ref.id in summary.completedLessonIds -> LessonStatus.Done
+                                ref.id == plan.nextLessonId -> LessonStatus.Next
                                 else -> LessonStatus.Available
                             },
                         )
                     },
                 )
-            },
-        )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeState())
+            }
+            val next = modules.flatMap { it.lessons }.firstOrNull { it.status == LessonStatus.Next }
+            return LearningOverview(profile, course, plan, summary, modules, next)
+        }
+    }
 }

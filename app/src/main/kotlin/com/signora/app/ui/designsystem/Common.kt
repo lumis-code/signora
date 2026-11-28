@@ -49,7 +49,7 @@ fun MockBadge(modifier: Modifier = Modifier) {
         shape = MaterialTheme.shapes.small,
         modifier = modifier.semantics { contentDescription = "Демонстрационные данные, не настоящий жест" },
     ) {
-        Text("ДЕМО", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
+        Text("ДЕМО", style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
     }
 }
 

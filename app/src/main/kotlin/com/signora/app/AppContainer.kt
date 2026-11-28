@@ -7,13 +7,9 @@ import com.signora.app.data.auth.LocalAuthRepository
 import com.signora.app.data.content.AssetContentRepository
 import com.signora.app.data.content.ContentRepository
 import com.signora.app.data.db.SignoraDatabase
-import com.signora.app.data.lesson.AssetLessonRepository
-import com.signora.app.data.lesson.LessonRepository
 import com.signora.app.data.profile.DataStoreProfileRepository
 import com.signora.app.data.profile.ProfileRepository
 import com.signora.app.data.progress.AttemptLog
-import com.signora.app.data.progress.LocalProgressRepository
-import com.signora.app.data.progress.ProgressRepository
 import com.signora.app.data.progress.RoomAttemptLog
 import com.signora.app.data.reminder.Reminders
 
@@ -31,10 +27,10 @@ class AppContainer(context: Context) {
     val auth: AuthRepository = LocalAuthRepository(store)
     val profile: ProfileRepository = DataStoreProfileRepository(store)
     val content: ContentRepository = AssetContentRepository(app.assets)
-    val attemptLog: AttemptLog by lazy { RoomAttemptLog(db.progressDao(), store) }
+    private val roomLog by lazy { RoomAttemptLog(db.progressDao(), store) }
+    val attemptLog: AttemptLog get() = roomLog
     val reminders: Reminders = Reminders(app)
 
-    // Первая версия (уйдут, когда экраны перейдут на content/attemptLog):
-    val progress: ProgressRepository = LocalProgressRepository(store)
-    val lessons: LessonRepository = AssetLessonRepository(app.assets)
+    /** Один раз при запуске: перенести XP и уроки из первой версии приложения в журнал. */
+    suspend fun migrate() = roomLog.migrateLegacy()
 }
