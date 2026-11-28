@@ -37,6 +37,16 @@ MODEL_URLS = {
     "pose_heavy": f"{_MODELS_BASE}/pose_landmarker/pose_landmarker_heavy/float16/latest/pose_landmarker_heavy.task",
 }
 
+# Две кисти считаем одной, если их точки в среднем ближе 5% кадра друг к другу.
+DUPLICATE_HAND_GAP = 0.05
+
+# Сторону кисти берём по позе, если запястье позы видно (visibility >= 0.5)
+# и кисть от него не дальше половины ширины плеч.
+POSE_LEFT_SHOULDER, POSE_RIGHT_SHOULDER = 11, 12
+POSE_LEFT_WRIST, POSE_RIGHT_WRIST = 15, 16
+POSE_MIN_VISIBILITY = 0.5
+POSE_MATCH_RADIUS = 0.5
+
 VIDEO_EXTENSIONS = {".mp4", ".mov", ".avi", ".mkv", ".webm", ".m4v"}
 
 
@@ -72,39 +82,72 @@ def make_landmarkers(hand_model: Path, pose_model: Path):
     return hand, pose
 
 
-def _to_array(landmarks) -> np.ndarray:
+def _to_array(landmarks, visibility: bool = False) -> np.ndarray:
+    if visibility:
+        return np.array([[lm.x, lm.y, lm.z, lm.visibility or 0.0] for lm in landmarks], dtype=np.float64)
     return np.array([[lm.x, lm.y, lm.z] for lm in landmarks], dtype=np.float64)
 
 
-def assign_hands(result, source_mirrored: bool) -> tuple[Optional[np.ndarray], Optional[np.ndarray]]:
+def _side_from_pose(hand: np.ndarray, pose: np.ndarray, aspect: float) -> Optional[str]:
+    """Сторона кисти по позе: рядом с каким хорошо видимым запястьем позы она лежит."""
+    scale = np.array([aspect, 1.0])
+    shoulders = np.linalg.norm((pose[POSE_LEFT_SHOULDER, :2] - pose[POSE_RIGHT_SHOULDER, :2]) * scale)
+    if shoulders < 1e-6:
+        return None
+    wrist = hand[0, :2]
+    best, best_d = None, POSE_MATCH_RADIUS * shoulders
+    for index, side in ((POSE_LEFT_WRIST, "left"), (POSE_RIGHT_WRIST, "right")):
+        if pose[index, 3] < POSE_MIN_VISIBILITY:
+            continue
+        d = np.linalg.norm((wrist - pose[index, :2]) * scale)
+        if d <= best_d:
+            best, best_d = side, d
+    return best
+
+
+def assign_hands(
+    result, pose: Optional[np.ndarray] = None, aspect: float = 1.0
+) -> tuple[Optional[np.ndarray], Optional[np.ndarray]]:
     """Раскладывает найденные кисти по рукам человека: (левая, правая).
 
-    MediaPipe подписывает руку, считая, что картинка зеркальная (как селфи).
-    Для обычного видео (не зеркального) его "Left" это правая рука человека.
-    Если обе кисти получили одну подпись, решаем по положению в кадре.
+    Кадр должен быть обычным, не зеркальным (зеркальные видео разворачиваем заранее).
+    pose: точки позы (33, 4) с видимостью или None. aspect: ширина / высота кадра.
+
+    1. Метка MediaPipe. Проверено на видео (mediapipe 1.2): в обычном видео "Left"
+       это левая рука человека. Если у обеих кистей одна метка, решаем по положению:
+       правая рука человека левее на картинке.
+    2. Метка иногда ошибается (ладонь к камере, рука у края кадра). Поэтому если кисть
+       лежит рядом с хорошо видимым запястьем позы, сторону берём по позе.
     """
     hands = []
     for landmarks, handedness in zip(result.hand_landmarks, result.handedness):
         pts = _to_array(landmarks)
         if pts.shape != (HAND_POINTS, 3):
             continue
-        hands.append((pts, handedness[0].category_name))
+        hands.append((pts, handedness[0].category_name, handedness[0].score))
 
-    left_label = "Left" if source_mirrored else "Right"
-    if len(hands) == 2 and hands[0][1] == hands[1][1]:
-        # В обычном видео правая рука человека левее на картинке, в зеркальном правее.
-        a, b = sorted(hands, key=lambda h: h[0][0, 0])
-        right, left = (a, b) if not source_mirrored else (b, a)
-        return left[0], right[0]
+    # Иногда MediaPipe находит одну и ту же кисть дважды. Оставляем более уверенную.
+    if len(hands) == 2:
+        gap = np.linalg.norm(hands[0][0][:, :2] - hands[1][0][:, :2], axis=1).mean()
+        if gap < DUPLICATE_HAND_GAP:
+            hands = [max(hands, key=lambda h: h[2])]
+
+    sides = ["left" if label == "Left" else "right" for _, label, _ in hands]
+    if len(hands) == 2 and sides[0] == sides[1]:
+        right_first = hands[0][0][0, 0] < hands[1][0][0, 0]
+        sides = ["right", "left"] if right_first else ["left", "right"]
+
+    if pose is not None:
+        by_pose = [_side_from_pose(pts, pose, aspect) or side for (pts, _, _), side in zip(hands, sides)]
+        if len(by_pose) < 2 or by_pose[0] != by_pose[1]:
+            sides = by_pose
 
     left = right = None
-    for pts, label in hands:
-        if label == left_label and left is None:
+    for (pts, _, _), side in zip(hands, sides):
+        if side == "left":
             left = pts
-        elif right is None:
+        else:
             right = pts
-        elif left is None:
-            left = pts
     return left, right
 
 
@@ -144,7 +187,8 @@ def process_video(
                 while next_ms <= t_ms + 1e-6:
                     next_ms += period_ms
 
-            if mirror:
+            # Зеркальное видео разворачиваем в обычное. --mirror (левши) разворачивает ещё раз.
+            if mirror != source_mirrored:
                 frame = cv2.flip(frame, 1)
             if width == 0 or height == 0:
                 height, width = frame.shape[:2]
@@ -153,12 +197,12 @@ def process_video(
             ts = max(int(round(t_ms)), last_ts + 1)  # MediaPipe требует строго растущее время
             last_ts = ts
 
-            left, right = assign_hands(hand_lm.detect_for_video(image, ts), source_mirrored)
             pose_res = pose_lm.detect_for_video(image, ts)
-            pose = _to_array(pose_res.pose_landmarks[0]) if pose_res.pose_landmarks else None
+            pose = _to_array(pose_res.pose_landmarks[0], visibility=True) if pose_res.pose_landmarks else None
+            left, right = assign_hands(hand_lm.detect_for_video(image, ts), pose, aspect=width / height)
             lefts.append(left)
             rights.append(right)
-            poses.append(pose)
+            poses.append(pose[:, :3] if pose is not None else None)
     finally:
         cap.release()
         hand_lm.close()
