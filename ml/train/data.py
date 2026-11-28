@@ -169,18 +169,47 @@ def random_crop(x: np.ndarray, rng: np.random.Generator, min_keep: float = 0.8) 
     return x[start:start + keep]
 
 
-def augment(x: np.ndarray, rng: np.random.Generator) -> np.ndarray:
+def without_pose(x: np.ndarray) -> np.ndarray:
+    """Как будто плеч в кадре не было (камера близко): то, что получит телефон.
+
+    normalize.py без позы во всём окне нормализует каждую кисть от её запястья
+    (масштаб: запястье – основание среднего пальца по x, y). Из признаков v1 это
+    пересчитывается точно: нормализация от плеч — только сдвиг и общий масштаб.
+    """
+    out = np.zeros_like(x)
+    f = FLAGS.start
+    for sl, k in ((LEFT_HAND, 0), (RIGHT_HAND, 1)):
+        pts = x[:, sl].reshape(len(x), 21, 3).astype(np.float64)
+        present = x[:, f + k] > 0.5
+        wrist = pts[:, 0, :2]
+        scale = np.linalg.norm(pts[:, 9, :2] - wrist, axis=1)
+        ok = present & (scale > 1e-6)
+        if not ok.any():
+            continue
+        hand = pts[ok].copy()
+        hand[:, :, :2] = (hand[:, :, :2] - wrist[ok][:, None, :]) / scale[ok][:, None, None]
+        hand[:, :, 2] = hand[:, :, 2] / scale[ok][:, None]
+        out[np.flatnonzero(ok)[:, None], np.arange(sl.start, sl.stop)[None, :]] = hand.reshape(int(ok.sum()), -1)
+        out[ok, f + k] = 1.0
+    return out.astype(np.float32)
+
+
+def augment(x: np.ndarray, rng: np.random.Generator, pose_dropout: float = 0.0) -> np.ndarray:
     x = random_crop(x, rng)
     if rng.random() < 0.5:
         x = mirror(x)
-    return affine(
+    x = affine(
         x,
         scale=float(rng.uniform(0.9, 1.1)),
         angle=float(np.deg2rad(rng.uniform(-10, 10))),
         shift=rng.uniform(-0.1, 0.1, size=2),
     )
+    if pose_dropout > 0 and rng.random() < pose_dropout:
+        x = without_pose(x)
+    return x
 
 
-def make_batch(seqs: list[np.ndarray], frames: int, rng: Optional[np.random.Generator] = None) -> np.ndarray:
+def make_batch(seqs: list[np.ndarray], frames: int, rng: Optional[np.random.Generator] = None,
+               pose_dropout: float = 0.0) -> np.ndarray:
     """Пачка (B, frames, 204). С rng применяются аугментации."""
-    return np.stack([resample_nearest(augment(s, rng) if rng is not None else s, frames) for s in seqs])
+    return np.stack([resample_nearest(augment(s, rng, pose_dropout) if rng is not None else s, frames) for s in seqs])

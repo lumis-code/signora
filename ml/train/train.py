@@ -25,7 +25,7 @@ from typing import Optional
 import numpy as np
 
 from ml.landmarks.normalize import FEATURE_DIM, FORMAT_VERSION
-from ml.train.data import NO_EVENT, Dataset, load_dataset, make_batch, split_by_user
+from ml.train.data import NO_EVENT, Dataset, load_dataset, make_batch, split_by_user, without_pose
 from ml.train.metrics import confusion, per_class_accuracy, pick_threshold, verification_table
 
 
@@ -38,7 +38,7 @@ class BatchGenerator:
     """Каждую эпоху новые аугментации. Возвращает keras.utils.PyDataset."""
 
     @staticmethod
-    def create(data: Dataset, frames: int, batch_size: int, seed: int):
+    def create(data: Dataset, frames: int, batch_size: int, seed: int, pose_dropout: float = 0.0):
         keras = _keras()
 
         class _Gen(keras.utils.PyDataset):
@@ -53,7 +53,7 @@ class BatchGenerator:
 
             def __getitem__(self, i):
                 idx = self.order[i * batch_size:(i + 1) * batch_size]
-                x = make_batch([data.sequences[j] for j in idx], frames, self.rng)
+                x = make_batch([data.sequences[j] for j in idx], frames, self.rng, pose_dropout)
                 return x, data.labels[idx]
 
             def on_epoch_end(self):
@@ -128,6 +128,10 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--batch-size", type=int, default=64)
     parser.add_argument("--lr", type=float, default=2e-3)
     parser.add_argument("--width", type=int, default=128)
+    parser.add_argument("--arch", choices=["v1", "v2"], default="v2",
+                        help="v1: точки и скорости; v2: плюс форма кисти (углы пальцев, расстояния)")
+    parser.add_argument("--pose-dropout", type=float, default=0.3,
+                        help="доля примеров «без плеч в кадре» при обучении (камера близко)")
     parser.add_argument("--val-fraction", type=float, default=0.1, help="доля train-людей под валидацию")
     parser.add_argument("--max-false-accept", type=float, default=0.02,
                         help="для выбора порога: чужой жест в среднем проходит не чаще этого")
@@ -157,7 +161,7 @@ def main(argv: Optional[list[str]] = None) -> int:
 
     from ml.train.model import build_model  # тянет TensorFlow, поэтому импорт здесь
 
-    model = build_model(len(data.classes), frames=args.frames, width=args.width)
+    model = build_model(len(data.classes), frames=args.frames, width=args.width, arch=args.arch)
     steps = int(np.ceil(len(train) / args.batch_size)) * args.epochs
     schedule = keras.optimizers.schedules.CosineDecay(args.lr, decay_steps=steps, alpha=0.05)
     model.compile(
@@ -170,7 +174,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     x_val = make_batch(val.sequences, args.frames)
     started = time.time()
     history = model.fit(
-        BatchGenerator.create(train, args.frames, args.batch_size, args.seed),
+        BatchGenerator.create(train, args.frames, args.batch_size, args.seed, args.pose_dropout),
         validation_data=(x_val, val.labels),
         epochs=args.epochs,
         callbacks=[keras.callbacks.EarlyStopping("val_accuracy", patience=20, restore_best_weights=True,
@@ -183,9 +187,15 @@ def main(argv: Optional[list[str]] = None) -> int:
     eval_set = test if len(test) else val
     eval_name = "test" if len(test) else "val"
     probs = predict(model, eval_set, args.frames)
+    # Тот же тест, но как будто плеч в кадре не было (камера близко).
+    no_pose = Dataset([without_pose(x) for x in eval_set.sequences], eval_set.labels, eval_set.users,
+                      eval_set.is_train, eval_set.ids, eval_set.classes)
+    probs_no_pose = predict(model, no_pose, args.frames)
+    accuracy_no_pose = float((probs_no_pose.argmax(1) == eval_set.labels).mean())
     accuracy = float((probs.argmax(1) == eval_set.labels).mean())
     targets = [i for i, c in enumerate(data.classes) if c != NO_EVENT]
     table = verification_table(probs, eval_set.labels, targets, classes=data.classes)
+    table_no_pose = verification_table(probs_no_pose, eval_set.labels, targets, classes=data.classes)
     chosen = pick_threshold(table, args.max_false_accept, args.max_pair_false_accept)
 
     tflite_path = args.out / "model.tflite"
@@ -201,6 +211,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         "classes": data.classes,
         "no_event": NO_EVENT if NO_EVENT in data.classes else None,
         "threshold": chosen["threshold"],
+        "arch": args.arch,
     }
     (args.out / "labels.json").write_text(json.dumps(labels, ensure_ascii=False, indent=2), encoding="utf-8")
     metrics = {
@@ -214,6 +225,8 @@ def main(argv: Optional[list[str]] = None) -> int:
         "verification": table,
         "chosen_threshold": chosen,
         "per_class_accuracy": per_class_accuracy(probs, eval_set.labels, data.classes),
+        "accuracy_without_pose": accuracy_no_pose,
+        "verification_without_pose": table_no_pose,
         "tflite_bytes": size,
         "tflite_max_abs_diff": max_diff,
         "args": {k: str(v) for k, v in vars(args).items()},
@@ -229,6 +242,9 @@ def main(argv: Optional[list[str]] = None) -> int:
               f"{r['worst_pair']:4.0%} {r['worst_pair_name']}{mark}")
     worst = sorted(metrics["per_class_accuracy"].items(), key=lambda kv: kv[1])[:5]
     print("Хуже всего:", ", ".join(f"{c} {a:.0%}" for c, a in worst))
+    no_pose_row = next(r for r in table_no_pose if r["threshold"] == chosen["threshold"])
+    print(f"Без плеч в кадре: точность {accuracy_no_pose:.1%}, при пороге {chosen['threshold']} "
+          f"засчитано своих {no_pose_row['accept']:.1%}, худшая пара {no_pose_row['worst_pair']:.0%}")
     print(f"TFLite: {size / 1024:.0f} КБ, расхождение с Keras {max_diff:.2e}")
     print(f"Сохранено в {args.out}")
     return 0
