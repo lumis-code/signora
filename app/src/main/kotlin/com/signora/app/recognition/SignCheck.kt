@@ -15,6 +15,13 @@ import com.signora.recognition.SignResult
  * в [CheckResult.criteria] здесь, а экраны не изменятся.
  */
 class SignCheck(private val recognizer: SignRecognizer) {
+    /**
+     * Подключена ли настоящая проверка жеста. Пока стоит заглушка FakeSignRecognizer,
+     * приложение НЕ показывает результат «верно/неверно», а честно пишет,
+     * что ИИ-проверка ещё не подключена.
+     */
+    val aiConnected: Boolean = recognizer !is com.signora.recognition.FakeSignRecognizer
+
     @Volatile private var active = false
 
     fun start(signId: String) {

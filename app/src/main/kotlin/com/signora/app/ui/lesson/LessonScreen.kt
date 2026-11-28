@@ -176,6 +176,7 @@ private fun ExerciseContent(state: LessonUi.Playing, vm: LessonViewModel) {
         is Exercise.Recall -> RecallExercise(ex, mock, revealed, vm::answer)
         is Exercise.Practice -> PracticeExercise(
             exercise = ex, mock = mock, revealed = revealed, checking = state.checking,
+            aiCheck = state.aiCheck, onPracticed = vm::practiced,
             onStart = vm::startCheck, onSkip = vm::skipCheck, onFrame = vm::onFrame,
         )
         is Exercise.Conversation -> ConversationExercise(ex, mock, revealed, vm::answer)
@@ -189,6 +190,7 @@ private fun Feedback(exercise: Exercise, grade: Grade, onContinue: () -> Unit) {
     val (title, icon, container, content) = when {
         !exercise.graded -> Quad("Запомнили!", Icons.Filled.CheckCircle, colors.successContainer, colors.onSuccessContainer)
         grade.skipped -> Quad("Пропустили", Icons.Filled.SkipNext, MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant)
+        grade.unchecked -> Quad("Тренировка засчитана", Icons.Filled.CheckCircle, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
         grade.correct -> Quad("Верно!", Icons.Filled.CheckCircle, colors.successContainer, colors.onSuccessContainer)
         else -> Quad("Пока неверно", Icons.Filled.Cancel, colors.errorContainer, colors.onErrorContainer)
     }
@@ -207,7 +209,11 @@ private fun Feedback(exercise: Exercise, grade: Grade, onContinue: () -> Unit) {
             if (exercise.graded && !grade.correct && !grade.skipped) {
                 Text("Вернёмся к этому заданию в конце урока.")
             }
-            if (exercise.graded) exercise.explanation?.let { Text(it) }
+            if (grade.unchecked) {
+                Text("Жест не проверялся: ИИ-проверка появится позже. Сравни себя с эталоном сам.")
+            } else if (exercise.graded) {
+                exercise.explanation?.let { Text(it) }
+            }
             Spacer(Modifier.height(SignoraTheme.spacing.sm))
             PrimaryButton(
                 "Продолжить",

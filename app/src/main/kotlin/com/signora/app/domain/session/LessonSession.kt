@@ -22,6 +22,8 @@ class LessonSession(
 
     private val queue = ArrayDeque(lesson.exercises.indices.map { Item(it, 1) })
     private val wrongOnce = linkedSetOf<Int>()
+    /** Задания, которые реально проверялись (для точности). */
+    private val checked = linkedSetOf<Int>()
     private var correctFirstTry = 0
     private var xp = 0
     private val startedAt = clock()
@@ -48,7 +50,8 @@ class LessonSession(
         val grade = Grader.grade(exercise, answer)
         lastGrade = grade
         xp += XpRules.forAnswer(exercise, grade, item.attempt)
-        if (exercise.graded && !grade.skipped) {
+        if (exercise.graded && !grade.skipped && !grade.unchecked) {
+            checked += item.index
             if (grade.correct && item.attempt == 1) correctFirstTry++
             if (!grade.correct) wrongOnce += item.index
         }
@@ -78,7 +81,8 @@ class LessonSession(
     /** Итог. Бонусы начисляются один раз, когда урок закончен. */
     fun result(): LessonResult {
         check(isFinished) { "Урок ещё не закончен" }
-        val graded = lesson.exercises.count { it.graded }
+        // Точность считаем только по проверенным заданиям (без пропусков и тренировок без ИИ).
+        val graded = checked.size
         val perfect = wrongOnce.isEmpty()
         val bonus = XpRules.LESSON_BONUS + if (perfect) XpRules.PERFECT_BONUS else 0
         return LessonResult(

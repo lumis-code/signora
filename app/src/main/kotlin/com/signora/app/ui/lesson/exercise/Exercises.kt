@@ -135,6 +135,9 @@ fun PracticeExercise(
     mock: Boolean,
     revealed: Boolean,
     checking: Boolean,
+    /** Подключена ли ИИ-проверка. Если нет — честный режим тренировки. */
+    aiCheck: Boolean,
+    onPracticed: () -> Unit,
     onStart: () -> Unit,
     onSkip: () -> Unit,
     onFrame: (Bitmap, Long) -> Unit,
@@ -156,7 +159,18 @@ fun PracticeExercise(
                 .aspectRatio(3f / 4f)
                 .clip(MaterialTheme.shapes.large),
         )
-        if (!revealed) {
+        if (!revealed && !aiCheck) {
+            // Заглушка вместо ИИ: не делаем вид, что жест проверен.
+            SectionCard {
+                Text("ИИ-проверка жестов пока не подключена", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Покажи жест перед камерой и сравни себя с эталоном. Скоро приложение будет проверять жест само.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            PrimaryButton("Я потренировался", onPracticed, enabled = cameraReady)
+            QuietButton("Не могу сейчас", onSkip)
+        } else if (!revealed) {
             if (checking) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)

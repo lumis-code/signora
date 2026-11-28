@@ -91,6 +91,27 @@ class LessonSessionTest {
     }
 
     @Test
+    fun `тренировка без ИИ не считается проверенным ответом`() {
+        val s = LessonSession(lesson(recognize, practice))
+        s.answer(Answer.Option("Б")); s.next()
+        val g = s.answer(Answer.Practiced)
+        assertTrue(g.unchecked)
+        assertTrue(g.correct)
+        s.next()
+        assertTrue(s.isFinished)
+        val r = s.result()
+        assertEquals(1, r.graded)
+        assertEquals(1f, r.accuracy)
+        assertEquals(10 + XpRules.PRACTICE_UNCHECKED + XpRules.LESSON_BONUS + XpRules.PERFECT_BONUS, r.xp)
+    }
+
+    @Test
+    fun `заглушка распознавания не считается ИИ-проверкой`() {
+        val check = com.signora.app.recognition.SignCheck(com.signora.recognition.FakeSignRecognizer())
+        assertFalse(check.aiConnected)
+    }
+
+    @Test
     fun `диалог с ошибкой повторяется`() {
         val s = LessonSession(lesson(dialog))
         assertFalse(s.answer(Answer.Dialog(mistakes = 1)).correct)

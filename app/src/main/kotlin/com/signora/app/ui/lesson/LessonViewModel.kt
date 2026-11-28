@@ -34,6 +34,8 @@ sealed interface LessonUi {
         val grade: Grade?,
         /** Камера ждёт жест (только для Practice). */
         val checking: Boolean,
+        /** Подключена ли ИИ-проверка жеста (иначе Practice — только тренировка). */
+        val aiCheck: Boolean,
         val xp: Int,
     ) : LessonUi
 
@@ -106,6 +108,11 @@ class LessonViewModel(
         viewModelScope.launch { answer(Answer.Camera(result)) }
     }
 
+    /** Тренировка без ИИ-проверки: «Я потренировался». */
+    fun practiced() {
+        answer(Answer.Practiced)
+    }
+
     fun skipCheck() {
         signCheck.stop()
         checking = false
@@ -153,6 +160,7 @@ class LessonViewModel(
             retryRound = s.isRetryRound,
             grade = s.lastGrade,
             checking = checking,
+            aiCheck = signCheck.aiConnected,
             xp = s.earnedXp,
         )
     }
