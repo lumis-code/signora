@@ -65,6 +65,7 @@ class MediaPipeSignRecognizer(
         lastFrameInfo = "${frame.bitmap.width}x${frame.bitmap.height} rot=${frame.rotationDegrees} " +
             "кисти=${detection.frame.hands.map { it.label }} поза=${detection.frame.pose != null}"
         session?.onFrame(frame.timestampMs, detection.frame, detection.aspect)
+        logSpeed(frame.timestampMs, detection)
     }
 
     @Synchronized
@@ -103,6 +104,28 @@ class MediaPipeSignRecognizer(
                     e.streak, lastDetectMs, lastFrameInfo))
         }
         Log.i(TAG, "проверяем $target -> «${labels.classes[index]}», порог ${labels.threshold}")
+    }
+
+    private var statFrom = 0L
+    private var statFrames = 0
+    private var statHands = 0
+    private var statPose = 0
+    private var statDetectMs = 0L
+
+    /** Раз в 2 секунды: сколько кадров успеваем, сколько мс на кадр, как часто видны рука и плечи. */
+    private fun logSpeed(timestampMs: Long, d: LandmarkDetector.Detection) {
+        if (statFrames == 0) statFrom = timestampMs
+        statFrames++
+        if (d.frame.hasHands) statHands++
+        if (d.frame.pose != null) statPose++
+        statDetectMs += lastDetectMs
+        val span = timestampMs - statFrom
+        if (span >= 2000) {
+            Log.d(TAG, "скорость: %.1f кадр/с, MediaPipe %d мс, рука %d%%, плечи %d%% | %s".format(
+                statFrames * 1000f / span, statDetectMs / statFrames, 100 * statHands / statFrames,
+                100 * statPose / statFrames, lastFrameInfo))
+            statFrames = 0; statHands = 0; statPose = 0; statDetectMs = 0
+        }
     }
 
     private fun ensureModels(labels: ModelLabels): Boolean {
