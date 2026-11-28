@@ -378,7 +378,7 @@ private fun PlanStep(state: OnboardingState, onStart: () -> Unit, onAccount: () 
             SectionCard {
                 Text("В приоритете для тебя", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 plan.focusModules.take(3).forEach { m ->
-                    Text(if (m.stub) "${m.title} (скоро)" else m.title, style = MaterialTheme.typography.bodyLarge)
+                    Text(if (m.stub) "${m.title} (Скоро)" else m.title, style = MaterialTheme.typography.bodyLarge)
                 }
             }
         }

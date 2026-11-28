@@ -71,7 +71,7 @@ fun ProgressScreen(container: AppContainer, user: User?, onSignOut: () -> Unit) 
                     SectionCard {
                         Text(module.title, style = MaterialTheme.typography.titleMedium)
                         if (module.stub) {
-                            Text("скоро", color = MaterialTheme.colorScheme.outline)
+                            Text("Скоро", color = MaterialTheme.colorScheme.outline)
                         } else {
                             Spacer(Modifier.height(SignoraTheme.spacing.sm))
                             LinearProgressIndicator(progress = { module.progress }, modifier = Modifier.fillMaxWidth())

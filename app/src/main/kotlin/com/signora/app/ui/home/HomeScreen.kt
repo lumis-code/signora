@@ -151,7 +151,7 @@ private fun ModuleCard(module: ModuleItem, initiallyOpen: Boolean, onOpenLesson:
                     Text(module.description, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (module.stub) {
-                    Text("скоро", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.outline)
+                    Text("Скоро", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.outline)
                 } else {
                     Icon(
                         if (open) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
@@ -210,7 +210,7 @@ private fun LessonRow(lesson: LessonItem, onOpenLesson: (String) -> Unit) {
             color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline,
         )
         if (lesson.status == LessonStatus.ComingSoon) {
-            Text("скоро", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.outline)
+            Text("Скоро", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.outline)
         }
     }
 }
