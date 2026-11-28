@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import com.signora.app.domain.model.ConversationTurn
 import com.signora.app.domain.model.Exercise
 import com.signora.app.domain.session.Answer
+import com.signora.app.ui.camera.CameraStatus
 import com.signora.app.ui.camera.SignCameraView
 import com.signora.app.ui.designsystem.OptionCard
 import com.signora.app.ui.designsystem.OptionState
@@ -138,7 +139,9 @@ fun PracticeExercise(
     onSkip: () -> Unit,
     onFrame: (Bitmap, Long) -> Unit,
 ) {
-    var cameraReady by remember { mutableStateOf(false) }
+    // «Я готов» доступна только когда камера реально показывает изображение.
+    var cameraStatus by remember { mutableStateOf(CameraStatus.Starting) }
+    val cameraReady = cameraStatus == CameraStatus.Streaming
     Column(verticalArrangement = Arrangement.spacedBy(SignoraTheme.spacing.sm)) {
         Title("Повтори жест")
         exercise.hint?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -147,7 +150,7 @@ fun PracticeExercise(
         SignCameraView(
             analyzing = checking,
             onFrame = onFrame,
-            onPermissionChange = { cameraReady = it },
+            onStatusChange = { cameraStatus = it },
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(3f / 4f)

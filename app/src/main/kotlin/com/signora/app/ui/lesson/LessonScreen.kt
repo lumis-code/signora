@@ -132,16 +132,20 @@ private fun Playing(state: LessonUi.Playing, vm: LessonViewModel, onExit: () -> 
                 modifier = Modifier.padding(horizontal = SignoraTheme.spacing.md),
             )
         }
+        // Анимация между заданиями. ВАЖНО: в каждом слоте рисуем СВОЁ задание (shown),
+        // а не текущее state. Иначе во время перехода экран с камерой появлялся дважды,
+        // две копии камеры мешали друг другу и превью оставалось чёрным (баг 0.2.0).
         AnimatedContent(
-            targetState = state.step,
+            targetState = state,
+            contentKey = { it.step },
             transitionSpec = { fadeIn() togetherWith fadeOut() },
             label = "exercise",
             modifier = Modifier.weight(1f),
-        ) { _ ->
+        ) { shown ->
             Column(
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(SignoraTheme.spacing.md),
             ) {
-                ExerciseContent(state, vm)
+                ExerciseContent(shown, vm)
                 Spacer(Modifier.height(SignoraTheme.spacing.xl))
             }
         }
