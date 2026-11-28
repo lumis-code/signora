@@ -5,7 +5,7 @@
 Код: [`core/recognition-api/src/main/kotlin/com/signora/recognition/`](../../core/recognition-api/src/main/kotlin/com/signora/recognition/)
 
 ```kotlin
-data class FrameInput(val timestampMs: Long, val bitmap: Bitmap)
+data class FrameInput(val timestampMs: Long, val bitmap: Bitmap, val rotationDegrees: Int = 0)
 data class SignResult(val score: Float, val passed: Boolean, val hint: String? = null)
 
 interface SignRecognizer {
@@ -19,7 +19,8 @@ interface SignRecognizer {
 ## Как пользуется приложение
 
 1. Экран упражнения `repeat_on_camera` вызывает `start(signId)`.
-2. Каждый кадр с камеры отдаёт в `submit(frame)`.
+2. Каждый кадр с камеры отдаёт в `submit(frame)`. Кадр как есть, без поворота и отражения,
+   плюс `rotationDegrees` из CameraX (`imageProxy.imageInfo.rotationDegrees`).
 3. Периодически спрашивает `result()`. Пока `null`, ученик продолжает показывать жест.
 4. Когда пришёл результат или ученик нажал «пропустить», вызывает `stop()`.
 
@@ -31,6 +32,9 @@ interface SignRecognizer {
 - `hint`: короткая подсказка на русском для ученика (форма кисти, положение, движение).
 - Кадры не уходят с телефона.
 - Распознаватель сам учитывает зеркальность фронтальной камеры и левшей.
+- Распознаватель сам поворачивает кадр на `rotationDegrees`. Без поворота на телефоне
+  в портретном режиме человек на кадре лежит на боку, и MediaPipe находит его плохо.
+  `rotationDegrees = 0` по умолчанию, поэтому старый код приложения собирается без изменений.
 - `FakeSignRecognizer` засчитывает жест после 30 кадров. На нём приложение
   разрабатывается, пока настоящего распознавателя нет.
 - Какая реализация используется, решается в одном месте: `RecognizerProvider` в `app/`.
