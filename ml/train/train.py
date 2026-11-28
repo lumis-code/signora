@@ -1,0 +1,235 @@
+"""Обучение классификатора жестов на .npy из ml/landmarks и экспорт в TFLite.
+
+Запуск из корня репозитория:
+
+    python -m ml.train.train --landmarks ml/data/landmarks/bukva \
+        --annotations ml/data/raw/bukva/annotations.tsv --out ml/runs/bukva-v1
+
+В --out появятся:
+    model.keras         модель Keras (продолжить обучение, проверить)
+    model.tflite        модель для телефона (float32)
+    labels.json         классы, число кадров, рекомендуемый порог
+    metrics.json        точность и таблица «засчитано / чужой прошёл» по порогам
+    confusion.png       какие буквы путаются
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+from pathlib import Path
+from typing import Optional
+
+import numpy as np
+
+from ml.landmarks.normalize import FEATURE_DIM, FORMAT_VERSION
+from ml.train.data import NO_EVENT, Dataset, load_dataset, make_batch, split_by_user
+from ml.train.metrics import confusion, per_class_accuracy, pick_threshold, verification_table
+
+
+def _keras():
+    import keras  # импорт здесь, чтобы --help работал без TensorFlow
+    return keras
+
+
+class BatchGenerator:
+    """Каждую эпоху новые аугментации. Возвращает keras.utils.PyDataset."""
+
+    @staticmethod
+    def create(data: Dataset, frames: int, batch_size: int, seed: int):
+        keras = _keras()
+
+        class _Gen(keras.utils.PyDataset):
+            def __init__(self):
+                super().__init__()
+                self.rng = np.random.default_rng(seed)
+                self.order = np.arange(len(data))
+                self.on_epoch_end()
+
+            def __len__(self):
+                return int(np.ceil(len(data) / batch_size))
+
+            def __getitem__(self, i):
+                idx = self.order[i * batch_size:(i + 1) * batch_size]
+                x = make_batch([data.sequences[j] for j in idx], frames, self.rng)
+                return x, data.labels[idx]
+
+            def on_epoch_end(self):
+                self.rng.shuffle(self.order)
+
+        return _Gen()
+
+
+def predict(model, data: Dataset, frames: int) -> np.ndarray:
+    x = make_batch(data.sequences, frames)
+    return model.predict(x, batch_size=256, verbose=0)
+
+
+def export_tflite(model, path: Path) -> int:
+    import tensorflow as tf
+
+    converter = tf.lite.TFLiteConverter.from_keras_model(model)
+    blob = converter.convert()
+    path.write_bytes(blob)
+    return len(blob)
+
+
+def check_tflite(path: Path, x: np.ndarray, expected: np.ndarray) -> float:
+    """Модель для телефона должна давать те же вероятности, что и Keras."""
+    import tensorflow as tf
+
+    interp = tf.lite.Interpreter(model_path=str(path))
+    interp.allocate_tensors()
+    inp, out = interp.get_input_details()[0], interp.get_output_details()[0]
+    diffs = []
+    for i in range(len(x)):
+        interp.set_tensor(inp["index"], x[i:i + 1].astype(np.float32))
+        interp.invoke()
+        diffs.append(np.abs(interp.get_tensor(out["index"])[0] - expected[i]).max())
+    return float(max(diffs)) if diffs else 0.0
+
+
+def save_confusion_png(matrix: np.ndarray, classes: list[str], path: Path) -> None:
+    try:
+        import matplotlib
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+    except ImportError:
+        return
+    norm = matrix / np.maximum(matrix.sum(1, keepdims=True), 1)
+    fig, ax = plt.subplots(figsize=(10, 9))
+    ax.imshow(norm, cmap="Blues", vmin=0, vmax=1)
+    ax.set_xticks(range(len(classes)), classes, fontsize=7, rotation=90)
+    ax.set_yticks(range(len(classes)), classes, fontsize=7)
+    ax.set_xlabel("предсказано")
+    ax.set_ylabel("на самом деле")
+    for i in range(len(classes)):
+        for j in range(len(classes)):
+            if matrix[i, j] and i != j:
+                ax.text(j, i, matrix[i, j], ha="center", va="center", fontsize=6, color="crimson")
+    fig.tight_layout()
+    fig.savefig(path, dpi=110)
+    plt.close(fig)
+
+
+def main(argv: Optional[list[str]] = None) -> int:
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+
+    parser = argparse.ArgumentParser(description="Обучить классификатор жестов и сохранить TFLite")
+    parser.add_argument("--landmarks", type=Path, required=True, help="папка с .npy от ml.landmarks.extract")
+    parser.add_argument("--annotations", type=Path, required=True, help="annotations.tsv / .csv датасета")
+    parser.add_argument("--out", type=Path, required=True, help="папка для модели и метрик")
+    parser.add_argument("--frames", type=int, default=32, help="длина входа модели в кадрах")
+    parser.add_argument("--epochs", type=int, default=80)
+    parser.add_argument("--batch-size", type=int, default=64)
+    parser.add_argument("--lr", type=float, default=2e-3)
+    parser.add_argument("--width", type=int, default=128)
+    parser.add_argument("--val-fraction", type=float, default=0.1, help="доля train-людей под валидацию")
+    parser.add_argument("--max-false-accept", type=float, default=0.02,
+                        help="для выбора порога: чужой жест проходит не чаще этого")
+    parser.add_argument("--limit", type=int, default=None, help="взять только первые N видео (для проверки)")
+    parser.add_argument("--seed", type=int, default=0)
+    args = parser.parse_args(argv)
+
+    keras = _keras()
+    keras.utils.set_random_seed(args.seed)
+    args.out.mkdir(parents=True, exist_ok=True)
+
+    data = load_dataset(args.landmarks, args.annotations, limit=args.limit)
+    print(f"Видео: {len(data)}, классов: {len(data.classes)}. Пропущено: {data.skipped}")
+    if len(data) == 0:
+        print("Нет данных: проверьте --landmarks и --annotations", file=sys.stderr)
+        return 1
+
+    train_all, test = data.subset(data.is_train), data.subset(~data.is_train)
+    val_mask = split_by_user(train_all.users, args.val_fraction, args.seed)
+    train, val = train_all.subset(~val_mask), train_all.subset(val_mask)
+    print(f"train {len(train)}, val {len(val)}, test {len(test)} (деление по людям)")
+    if len(train) == 0 or len(val) == 0:
+        print("Слишком мало данных для train/val", file=sys.stderr)
+        return 1
+
+    from ml.train.model import build_model  # тянет TensorFlow, поэтому импорт здесь
+
+    model = build_model(len(data.classes), frames=args.frames, width=args.width)
+    steps = int(np.ceil(len(train) / args.batch_size)) * args.epochs
+    schedule = keras.optimizers.schedules.CosineDecay(args.lr, decay_steps=steps, alpha=0.05)
+    model.compile(
+        optimizer=keras.optimizers.AdamW(schedule, weight_decay=1e-4),
+        loss=keras.losses.SparseCategoricalCrossentropy(),
+        metrics=["accuracy"],
+    )
+    model.summary(print_fn=lambda s, **_: print(s))
+
+    x_val = make_batch(val.sequences, args.frames)
+    started = time.time()
+    history = model.fit(
+        BatchGenerator.create(train, args.frames, args.batch_size, args.seed),
+        validation_data=(x_val, val.labels),
+        epochs=args.epochs,
+        callbacks=[keras.callbacks.EarlyStopping("val_accuracy", patience=20, restore_best_weights=True,
+                                                 mode="max")],
+        verbose=2,
+    )
+    minutes = (time.time() - started) / 60
+
+    model.save(args.out / "model.keras")
+    eval_set = test if len(test) else val
+    eval_name = "test" if len(test) else "val"
+    probs = predict(model, eval_set, args.frames)
+    accuracy = float((probs.argmax(1) == eval_set.labels).mean())
+    targets = [i for i, c in enumerate(data.classes) if c != NO_EVENT]
+    table = verification_table(probs, eval_set.labels, targets)
+    chosen = pick_threshold(table, args.max_false_accept)
+
+    tflite_path = args.out / "model.tflite"
+    size = export_tflite(model, tflite_path)
+    sample = make_batch(eval_set.sequences[:32], args.frames)
+    max_diff = check_tflite(tflite_path, sample, probs[:len(sample)])
+
+    labels = {
+        "format_version": FORMAT_VERSION,
+        "feature_dim": FEATURE_DIM,
+        "frames": args.frames,
+        "resample": "nearest",
+        "classes": data.classes,
+        "no_event": NO_EVENT if NO_EVENT in data.classes else None,
+        "threshold": chosen["threshold"],
+    }
+    (args.out / "labels.json").write_text(json.dumps(labels, ensure_ascii=False, indent=2), encoding="utf-8")
+    metrics = {
+        "eval_set": eval_name,
+        "videos": {"train": len(train), "val": len(val), "test": len(test)},
+        "skipped": data.skipped,
+        "accuracy": accuracy,
+        "best_val_accuracy": float(max(history.history["val_accuracy"])),
+        "epochs_run": len(history.history["loss"]),
+        "train_minutes": round(minutes, 1),
+        "verification": table,
+        "chosen_threshold": chosen,
+        "per_class_accuracy": per_class_accuracy(probs, eval_set.labels, data.classes),
+        "tflite_bytes": size,
+        "tflite_max_abs_diff": max_diff,
+        "args": {k: str(v) for k, v in vars(args).items()},
+    }
+    (args.out / "metrics.json").write_text(json.dumps(metrics, ensure_ascii=False, indent=2), encoding="utf-8")
+    save_confusion_png(confusion(probs, eval_set.labels, len(data.classes)), data.classes, args.out / "confusion.png")
+
+    print(f"\nТочность на {eval_name}: {accuracy:.1%}  (обучение {minutes:.1f} мин, эпох {metrics['epochs_run']})")
+    print("Порог | засчитано своих | прошло чужих")
+    for r in table:
+        mark = "  <- выбран" if r is chosen else ""
+        print(f"{r['threshold']:5.2f} | {r['accept']:15.1%} | {r['false_accept']:12.2%}{mark}")
+    worst = sorted(metrics["per_class_accuracy"].items(), key=lambda kv: kv[1])[:5]
+    print("Хуже всего:", ", ".join(f"{c} {a:.0%}" for c, a in worst))
+    print(f"TFLite: {size / 1024:.0f} КБ, расхождение с Keras {max_diff:.2e}")
+    print(f"Сохранено в {args.out}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
