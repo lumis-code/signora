@@ -35,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -49,10 +50,11 @@ import com.signora.app.ui.theme.SuccessColor
 
 @Composable
 fun LessonScreen(container: AppContainer, lessonId: String, onClose: () -> Unit) {
+    val appContext = LocalContext.current.applicationContext
     val vm: LessonViewModel = viewModel(
         key = "lesson-$lessonId",
         factory = simpleFactory {
-            LessonViewModel(lessonId, container.lessons, container.progress, RecognizerProvider.create())
+            LessonViewModel(lessonId, container.lessons, container.progress, RecognizerProvider.create(appContext))
         },
     )
     val state by vm.state.collectAsStateWithLifecycle()
