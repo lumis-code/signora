@@ -93,6 +93,15 @@ class RecognitionSessionTest {
     }
 
     @Test
+    fun poseOptionalModelIsAskedWithoutShoulders() {
+        val handOnly = RawFrame(frameWithHand().hands, null)
+        val s = RecognitionSession(0, classes, 0.3f, { floatArrayOf(0.8f, 0.1f, 0.05f, 0.05f) },
+            SessionConfig(poseOptional = true))
+        run(s, handOnly, 3.0)
+        assertTrue(s.result()!!.passed)
+    }
+
+    @Test
     fun noResultBeforeDecision() {
         val s = RecognitionSession(0, classes, 0.3f, { floatArrayOf(0.1f, 0.6f, 0.2f, 0.1f) })
         run(s, frameWithHand(), 1.0)

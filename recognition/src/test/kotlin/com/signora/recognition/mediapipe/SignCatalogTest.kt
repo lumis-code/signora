@@ -34,6 +34,7 @@ class SignCatalogTest {
         val catalog = SignCatalog.parseCsv(File(root, "content/signs.csv").readText())
         val real = ModelLabels.parse(File(root, "recognition/src/main/assets/models/alphabet_v1.labels.json").readText())
         assertEquals(34, real.classes.size)
+        assertEquals("старые labels.json без поля читаются как false", false, labels.pose_optional)
         assertEquals(real.classes.indexOf("А"), catalog.classIndex("letter_a", real))
     }
 }

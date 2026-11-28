@@ -23,6 +23,8 @@ data class SessionConfig(
      * виден по пояс; без плеч признаки другие, и ответы модели случайны.
      */
     val minPoseFrames: Int = 3,
+    /** Модель умеет работать без плеч (labels.json: pose_optional): тогда позу не требуем. */
+    val poseOptional: Boolean = false,
     /** Сколько проверок подряд score должен быть >= порога. */
     val passStreak: Int = 2,
     /** Через сколько миллисекунд без успеха вернуть passed=false. */
@@ -86,7 +88,7 @@ class RecognitionSession(
 
         val dueForEval = lastEvalMs.let { it == null || timestampMs - it >= config.evalEveryMs }
         val enoughHands = window.count { it.frame.hasHands } >= config.minHandFrames
-        val enoughPose = window.count { it.frame.pose != null } >= config.minPoseFrames
+        val enoughPose = config.poseOptional || window.count { it.frame.pose != null } >= config.minPoseFrames
         if (dueForEval && enoughHands && enoughPose) {
             lastEvalMs = timestampMs
             evaluate()
@@ -124,7 +126,7 @@ class RecognitionSession(
         if (framesSeen == 0 || handSeen < framesSeen / 4) {
             return "Руку почти не видно. Поднимите руку в кадр, чтобы была видна вся кисть."
         }
-        if (poseSeen < framesSeen / 4) {
+        if (!config.poseOptional && poseSeen < framesSeen / 4) {
             return "Отодвиньтесь от камеры: в кадре должны быть лицо, плечи и рука."
         }
         val probs = lastProbs ?: return "Покажите жест чуть медленнее, держите руку в кадре."

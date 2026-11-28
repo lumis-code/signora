@@ -13,6 +13,8 @@ data class ModelLabels(
     val classes: List<String>,
     val no_event: String? = null,
     val threshold: Float,
+    /** Модель обучена работать без плеч в кадре (камера близко). У старых моделей поля нет. */
+    val pose_optional: Boolean = false,
 ) {
     companion object {
         private val json = Json { ignoreUnknownKeys = true }
