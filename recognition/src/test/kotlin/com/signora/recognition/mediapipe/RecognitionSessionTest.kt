@@ -80,6 +80,19 @@ class RecognitionSessionTest {
     }
 
     @Test
+    fun withoutShouldersModelIsNotAskedAndHintSaysMoveBack() {
+        var asked = false
+        val f = frameWithHand()
+        val handOnly = RawFrame(f.hands, null) // рука крупно, плеч в кадре нет
+        val s = RecognitionSession(0, classes, 0.3f, { asked = true; floatArrayOf(1f, 0f, 0f, 0f) }, SessionConfig(timeoutMs = 2_000))
+        run(s, handOnly, 3.0)
+        val r = s.result()!!
+        assertFalse("без плеч модель не спрашиваем", asked)
+        assertFalse(r.passed)
+        assertTrue(r.hint!!, r.hint!!.contains("Отодвиньтесь"))
+    }
+
+    @Test
     fun noResultBeforeDecision() {
         val s = RecognitionSession(0, classes, 0.3f, { floatArrayOf(0.1f, 0.6f, 0.2f, 0.1f) })
         run(s, frameWithHand(), 1.0)

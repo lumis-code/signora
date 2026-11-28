@@ -15,6 +15,11 @@ data class SessionConfig(
     val evalEveryMs: Long = 200,
     /** Минимум кадров с рукой в окне, чтобы спрашивать модель. */
     val minHandFrames: Int = 6,
+    /**
+     * Минимум кадров с позой (плечами) в окне. Модель училась только на видео, где человек
+     * виден по пояс; без плеч признаки другие, и ответы модели случайны.
+     */
+    val minPoseFrames: Int = 3,
     /** Сколько проверок подряд score должен быть >= порога. */
     val passStreak: Int = 2,
     /** Через сколько миллисекунд без успеха вернуть passed=false. */
@@ -59,6 +64,7 @@ class RecognitionSession(
     private var streak = 0
     private var bestScore = 0f
     private var handSeen = 0
+    private var poseSeen = 0
     private var framesSeen = 0
     private var lastProbs: FloatArray? = null
     private var result: SignResult? = null
@@ -70,12 +76,15 @@ class RecognitionSession(
         val start = startedMs ?: timestampMs.also { startedMs = it }
         framesSeen++
         if (frame.hasHands) handSeen++
+        if (frame.pose != null) poseSeen++
 
         window.addLast(Item(timestampMs, frame, aspect))
         while (window.isNotEmpty() && timestampMs - window.first().timestampMs > config.windowMs) window.removeFirst()
 
         val dueForEval = lastEvalMs.let { it == null || timestampMs - it >= config.evalEveryMs }
-        if (dueForEval && window.count { it.frame.hasHands } >= config.minHandFrames) {
+        val enoughHands = window.count { it.frame.hasHands } >= config.minHandFrames
+        val enoughPose = window.count { it.frame.pose != null } >= config.minPoseFrames
+        if (dueForEval && enoughHands && enoughPose) {
             lastEvalMs = timestampMs
             evaluate()
         }
@@ -111,6 +120,9 @@ class RecognitionSession(
     private fun failureHint(): String {
         if (framesSeen == 0 || handSeen < framesSeen / 4) {
             return "Руку почти не видно. Поднимите руку в кадр, чтобы была видна вся кисть."
+        }
+        if (poseSeen < framesSeen / 4) {
+            return "Отодвиньтесь от камеры: в кадре должны быть лицо, плечи и рука."
         }
         val probs = lastProbs ?: return "Покажите жест чуть медленнее, держите руку в кадре."
         val top = probs.indices.maxBy { probs[it] }
