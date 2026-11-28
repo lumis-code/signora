@@ -14,24 +14,27 @@ class OverviewTest {
         "alphabet-01").toSet()
 
     @Test
-    fun `статусы уроков пройден следующий доступен скоро`() {
-        val o = HomeViewModel.overview(
-            UserProfile(), course, available,
-            ProgressSummary(totalXp = 30, completedLessonIds = setOf("alphabet-01"), todayMinutes = 5),
-        )
+    fun `статусы уровней следующий и в разработке`() {
+        val o = HomeViewModel.overview(UserProfile(), course, available, ProgressSummary(todayMinutes = 5))
         val alphabet = o.modules.first().lessons
-        assertEquals(LessonStatus.Done, alphabet[0].status)
-        assertEquals(LessonStatus.Next, alphabet[1].status)
-        assertEquals(LessonStatus.Available, alphabet[2].status)
-        assertEquals("alphabet-02", o.nextLesson?.id)
-        assertTrue(o.modules.drop(1).all { m -> m.lessons.all { it.status == LessonStatus.ComingSoon } })
+        assertEquals(LessonStatus.Next, alphabet[0].status)
+        assertTrue(alphabet.drop(1).all { it.status == LessonStatus.ComingSoon })
+        assertEquals("alphabet-01", o.nextLesson?.id)
+        assertTrue(o.modules.drop(1).all { it.stub })
         assertEquals(0.5f, o.dailyProgress)
+    }
+
+    @Test
+    fun `пройденная буква А отмечена`() {
+        val o = HomeViewModel.overview(UserProfile(), course, available, ProgressSummary(completedLessonIds = setOf("alphabet-01")))
+        assertEquals(LessonStatus.Done, o.modules.first().lessons[0].status)
+        assertEquals(null, o.nextLesson)
     }
 
     @Test
     fun `всё пройдено - следующего урока нет`() {
         val o = HomeViewModel.overview(UserProfile(), course, available, ProgressSummary(completedLessonIds = available))
         assertEquals(null, o.nextLesson)
-        assertEquals(1f, o.modules.first().progress)
+        assertEquals(1, o.modules.first().doneCount)
     }
 }

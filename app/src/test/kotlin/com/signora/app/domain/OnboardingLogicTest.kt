@@ -34,16 +34,27 @@ class OnboardingLogicTest {
     }
 
     @Test
-    fun `пройденные уроки пропускаются`() {
-        val plan = PlanGenerator.build(UserProfile(), course, available, setOf("alphabet-01", "alphabet-02"))
-        assertEquals("alphabet-03", plan.nextLessonId)
+    fun `после буквы А доступных уровней пока нет`() {
+        val plan = PlanGenerator.build(UserProfile(), course, available, setOf("alphabet-01"))
+        assertEquals(null, plan.nextLessonId)
     }
 
     @Test
-    fun `тест уровня задаёт урок старта`() {
+    fun `глава Алфавит это 33 уровня по одной букве`() {
+        val alphabet = course.modules.first()
+        assertEquals("Алфавит", alphabet.title)
+        assertEquals(33, alphabet.lessons.size)
+        assertEquals("Буква А", alphabet.lessons.first().title)
+        assertEquals("Буква Я", alphabet.lessons.last().title)
+        // Демо-уроки не входят в курс.
+        assertTrue(course.demoLessonIds.none { id -> alphabet.lessons.any { it.id == id } })
+    }
+
+    @Test
+    fun `урок старта из старого теста уровня без файла не ломает план`() {
         val profile = UserProfile(placement = PlacementResult("alphabet", "alphabet-05", 4, 5, 0))
         val plan = PlanGenerator.build(profile, course, available, emptySet())
-        assertEquals("alphabet-05", plan.nextLessonId)
+        assertEquals("alphabet-01", plan.nextLessonId)
     }
 
     @Test
@@ -61,9 +72,19 @@ class OnboardingLogicTest {
     }
 
     @Test
+    fun `с одним настоящим уровнем тест уровня не проводится`() {
+        assertTrue(!PlacementTest(course, lessons).isMeaningful)
+    }
+
+    /** Курс, где все демо-уроки стоят уровнями: для проверки логики самого теста. */
+    private val demoCourse = course.copy(
+        modules = listOf(course.modules.first().copy(lessons = lessons.map { com.signora.app.domain.model.LessonRef(it.id, it.title) })),
+    )
+
+    @Test
     fun `тест уровня останавливается после двух ошибок подряд`() {
-        val test = PlacementTest(course, lessons)
-        assertTrue(test.items.size in 2..8)
+        val test = PlacementTest(demoCourse, lessons)
+        assertTrue(test.items.size in 3..8)
         test.answer("нет такого")
         test.answer("и такого")
         assertTrue(test.isFinished)
@@ -74,7 +95,7 @@ class OnboardingLogicTest {
 
     @Test
     fun `тест уровня без ошибок ставит в конец доступного`() {
-        val test = PlacementTest(course, lessons)
+        val test = PlacementTest(demoCourse, lessons)
         while (!test.isFinished) test.answer(test.current!!.exercise.answer)
         assertEquals(test.items.size, test.result(0).correct)
         assertEquals(test.items.last().lessonId, test.result(0).startLessonId)
