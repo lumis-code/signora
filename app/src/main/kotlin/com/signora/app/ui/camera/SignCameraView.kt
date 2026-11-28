@@ -20,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,6 +47,8 @@ fun SignCameraView(
     analyzing: Boolean,
     onFrame: (Bitmap, Long) -> Unit,
     modifier: Modifier = Modifier,
+    /** Сообщает, есть ли разрешение на камеру (без него проверку не начинаем). */
+    onPermissionChange: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
     var granted by remember {
@@ -54,6 +57,8 @@ fun SignCameraView(
         )
     }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
+    val currentOnPermission by rememberUpdatedState(onPermissionChange)
+    LaunchedEffect(granted) { currentOnPermission(granted) }
 
     if (!granted) {
         Column(

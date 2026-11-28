@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -24,6 +25,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.signora.app.ui.theme.SignoraTheme
 
@@ -56,11 +58,18 @@ fun MockBadge(modifier: Modifier = Modifier) {
  * Позже здесь будет плеер Media3, остальные экраны не изменятся.
  */
 @Composable
-fun SignVideo(video: String, label: String, modifier: Modifier = Modifier, mock: Boolean = false) {
+fun SignVideo(
+    video: String,
+    label: String,
+    modifier: Modifier = Modifier,
+    mock: Boolean = false,
+    /** Фиксированная высота (для маленьких превью); иначе пропорции 4:3. */
+    height: Dp? = null,
+) {
     Box(
         modifier
             .fillMaxWidth()
-            .aspectRatio(4f / 3f)
+            .then(if (height != null) Modifier.height(height) else Modifier.aspectRatio(4f / 3f))
             .clip(MaterialTheme.shapes.large)
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .semantics { contentDescription = "Видео жеста: $label" },

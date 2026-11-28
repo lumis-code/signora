@@ -1,0 +1,233 @@
+package com.signora.app.ui.lesson.exercise
+
+import android.graphics.Bitmap
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Chat
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.signora.app.domain.model.ConversationTurn
+import com.signora.app.domain.model.Exercise
+import com.signora.app.domain.session.Answer
+import com.signora.app.ui.camera.SignCameraView
+import com.signora.app.ui.designsystem.OptionCard
+import com.signora.app.ui.designsystem.OptionState
+import com.signora.app.ui.designsystem.PrimaryButton
+import com.signora.app.ui.designsystem.QuietButton
+import com.signora.app.ui.designsystem.SecondaryButton
+import com.signora.app.ui.designsystem.SectionCard
+import com.signora.app.ui.designsystem.SignVideo
+import com.signora.app.ui.theme.SignoraTheme
+
+/*
+ * Экраны шести типов заданий. Каждый показывает задание и отдаёт ответ через onAnswer.
+ * Проверка ответа — в domain (Grader), не здесь. revealed = ответ уже проверен.
+ */
+
+@Composable
+private fun Title(text: String) {
+    Text(text, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+}
+
+/** Watch and Learn: посмотри жест и запомни. */
+@Composable
+fun WatchLearnExercise(exercise: Exercise.WatchLearn, mock: Boolean, revealed: Boolean, onAnswer: (Answer) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(SignoraTheme.spacing.sm)) {
+        Title("Новый жест")
+        SignVideo(exercise.video, exercise.meaning, mock = mock)
+        SectionCard {
+            Text("Значение", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(exercise.meaning, style = MaterialTheme.typography.headlineMedium)
+            exercise.explanation?.let {
+                Spacer(Modifier.height(SignoraTheme.spacing.xs))
+                Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        if (!revealed) PrimaryButton("Понятно", { onAnswer(Answer.Acknowledge) })
+    }
+}
+
+/** Multiple Choice: значение → выбери верный жест. */
+@Composable
+fun ChooseSignExercise(exercise: Exercise.ChooseSign, mock: Boolean, revealed: Boolean, onAnswer: (Answer) -> Unit) {
+    var picked by remember { mutableStateOf<String?>(null) }
+    Column(verticalArrangement = Arrangement.spacedBy(SignoraTheme.spacing.sm)) {
+        Title("Какой жест означает «${exercise.prompt}»?")
+        exercise.options.forEachIndexed { i, option ->
+            val state = when {
+                !revealed -> if (picked == option.signId) OptionState.Selected else OptionState.Idle
+                option.signId == exercise.answerSignId -> OptionState.Correct
+                option.signId == picked -> OptionState.Wrong
+                else -> OptionState.Disabled
+            }
+            Column {
+                SignVideo(option.video, "вариант ${i + 1}", mock = mock, height = 140.dp)
+                Spacer(Modifier.height(SignoraTheme.spacing.xs))
+                OptionCard(
+                    title = "Вариант ${i + 1}",
+                    state = state,
+                    onClick = {
+                        picked = option.signId
+                        onAnswer(Answer.Sign(option.signId))
+                    },
+                )
+            }
+        }
+    }
+}
+
+/** Recall: покажи жест по памяти, потом сравни с эталоном и оцени себя. */
+@Composable
+fun RecallExercise(exercise: Exercise.Recall, mock: Boolean, revealed: Boolean, onAnswer: (Answer) -> Unit) {
+    var shown by remember { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(SignoraTheme.spacing.sm)) {
+        Title("Вспомни жест")
+        SectionCard {
+            Text("Покажи по памяти:", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(exercise.prompt, style = MaterialTheme.typography.headlineMedium)
+        }
+        if (shown || revealed) {
+            Text("Эталон", style = MaterialTheme.typography.labelLarge)
+            SignVideo(exercise.video, exercise.prompt, mock = mock)
+            if (!revealed) {
+                Text("Получилось так же?", style = MaterialTheme.typography.titleMedium)
+                PrimaryButton("Да, получилось", { onAnswer(Answer.SelfReport(true)) })
+                SecondaryButton("Нет, ошибся", { onAnswer(Answer.SelfReport(false)) })
+            }
+        } else {
+            Text(
+                "Покажи жест, затем открой эталон и сравни.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            PrimaryButton("Показать эталон", { shown = true })
+        }
+    }
+}
+
+/** Practice: повтори жест перед камерой. Проверяет SignCheck (сейчас заглушка Алихана). */
+@Composable
+fun PracticeExercise(
+    exercise: Exercise.Practice,
+    mock: Boolean,
+    revealed: Boolean,
+    checking: Boolean,
+    onStart: () -> Unit,
+    onSkip: () -> Unit,
+    onFrame: (Bitmap, Long) -> Unit,
+) {
+    var cameraReady by remember { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(SignoraTheme.spacing.sm)) {
+        Title("Повтори жест")
+        exercise.hint?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        SignVideo(exercise.video, exercise.signId, mock = mock, height = 160.dp)
+        // Место интеграции распознавания: кадры уходят в LessonViewModel.onFrame → SignCheck → SignRecognizer.
+        SignCameraView(
+            analyzing = checking,
+            onFrame = onFrame,
+            onPermissionChange = { cameraReady = it },
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(3f / 4f)
+                .clip(MaterialTheme.shapes.large),
+        )
+        if (!revealed) {
+            if (checking) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                    Spacer(Modifier.width(SignoraTheme.spacing.sm))
+                    Text("Смотрю на жест…", Modifier.weight(1f))
+                    QuietButton("Пропустить", onSkip)
+                }
+            } else {
+                PrimaryButton("Я готов", onStart, enabled = cameraReady)
+                QuietButton("Не могу сейчас", onSkip)
+            }
+        }
+    }
+}
+
+/** Conversation: реплики собеседника и ходы ученика по очереди. */
+@Composable
+fun ConversationExercise(exercise: Exercise.Conversation, mock: Boolean, revealed: Boolean, onAnswer: (Answer) -> Unit) {
+    var turn by remember { mutableIntStateOf(0) }
+    var mistakes by remember { mutableIntStateOf(0) }
+    var picked by remember { mutableStateOf<String?>(null) }
+    val visible = exercise.turns.take(turn + 1)
+
+    Column(verticalArrangement = Arrangement.spacedBy(SignoraTheme.spacing.sm)) {
+        Title(exercise.title)
+        visible.forEachIndexed { i, t ->
+            when (t) {
+                is ConversationTurn.Partner -> {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.Person, null, tint = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.width(SignoraTheme.spacing.sm))
+                        Text(t.caption, style = MaterialTheme.typography.bodyLarge)
+                    }
+                    SignVideo(t.video, t.caption, mock = mock, height = 160.dp)
+                    if (i == turn && !revealed) PrimaryButton("Дальше", { turn++ })
+                }
+                is ConversationTurn.LearnerChoice -> {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.Chat, null, tint = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.width(SignoraTheme.spacing.sm))
+                        Text(t.prompt, style = MaterialTheme.typography.titleMedium)
+                    }
+                    val active = i == turn && !revealed
+                    t.options.forEach { option ->
+                        val state = when {
+                            active && picked == null -> OptionState.Idle
+                            option == t.answer && (!active || picked == t.answer) -> OptionState.Correct
+                            active && option == picked -> OptionState.Wrong
+                            else -> OptionState.Disabled
+                        }
+                        OptionCard(
+                            title = option,
+                            state = state,
+                            onClick = {
+                                if (option == t.answer) {
+                                    picked = null
+                                    if (turn == exercise.turns.lastIndex) onAnswer(Answer.Dialog(mistakes)) else turn++
+                                } else {
+                                    mistakes++
+                                    picked = option
+                                }
+                            },
+                        )
+                    }
+                    if (active && picked != null) {
+                        Text("Неверно. Попробуй ещё раз.", color = MaterialTheme.colorScheme.error)
+                        QuietButton("Ещё раз", { picked = null })
+                    }
+                }
+            }
+        }
+        // Диалог закончился репликой собеседника: засчитываем.
+        if (!revealed && turn == exercise.turns.lastIndex && exercise.turns.last() is ConversationTurn.Partner) {
+            PrimaryButton("Завершить диалог", { onAnswer(Answer.Dialog(mistakes)) })
+        }
+    }
+}

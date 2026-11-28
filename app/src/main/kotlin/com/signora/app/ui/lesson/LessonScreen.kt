@@ -1,52 +1,77 @@
 package com.signora.app.ui.lesson
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Cancel
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.EmojiEvents
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.signora.app.AppContainer
-import com.signora.app.data.lesson.Exercise
-import com.signora.app.data.lesson.hasVideo
+import com.signora.app.domain.model.Exercise
+import com.signora.app.domain.session.Grade
 import com.signora.app.recognition.RecognizerProvider
-import com.signora.app.ui.camera.SignCameraView
+import com.signora.app.recognition.SignCheck
+import com.signora.app.ui.designsystem.ContentWidth
+import com.signora.app.ui.designsystem.EmptyView
+import com.signora.app.ui.designsystem.LoadingView
+import com.signora.app.ui.designsystem.MockBadge
+import com.signora.app.ui.designsystem.PrimaryButton
+import com.signora.app.ui.designsystem.SecondaryButton
+import com.signora.app.ui.designsystem.SectionCard
+import com.signora.app.ui.lesson.exercise.ChooseSignExercise
+import com.signora.app.ui.lesson.exercise.ConversationExercise
+import com.signora.app.ui.lesson.exercise.PracticeExercise
+import com.signora.app.ui.lesson.exercise.RecallExercise
+import com.signora.app.ui.lesson.exercise.RecognizeExercise
+import com.signora.app.ui.lesson.exercise.WatchLearnExercise
 import com.signora.app.ui.simpleFactory
-import com.signora.app.ui.theme.SuccessColor
+import com.signora.app.ui.theme.SignoraTheme
+import com.signora.app.domain.session.Answer
 
 @Composable
 fun LessonScreen(container: AppContainer, lessonId: String, onClose: () -> Unit) {
@@ -54,165 +79,188 @@ fun LessonScreen(container: AppContainer, lessonId: String, onClose: () -> Unit)
     val vm: LessonViewModel = viewModel(
         key = "lesson-$lessonId",
         factory = simpleFactory {
-            LessonViewModel(lessonId, container.lessons, container.progress, RecognizerProvider.create(appContext))
+            LessonViewModel(lessonId, container.content, container.attemptLog, SignCheck(RecognizerProvider.create(appContext)))
         },
     )
-    val state by vm.state.collectAsStateWithLifecycle()
+    val ui by vm.ui.collectAsStateWithLifecycle()
+    var confirmExit by rememberSaveable { mutableStateOf(false) }
 
-    Column(Modifier.fillMaxSize().padding(16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onClose) { Icon(Icons.Filled.Close, contentDescription = "Закрыть") }
+    BackHandler(enabled = ui is LessonUi.Playing) { confirmExit = true }
+
+    if (confirmExit) {
+        AlertDialog(
+            onDismissRequest = { confirmExit = false },
+            title = { Text("Выйти из урока?") },
+            text = { Text("Ответы сохранятся, но урок не засчитается.") },
+            confirmButton = { TextButton(onClick = onClose) { Text("Выйти") } },
+            dismissButton = { TextButton(onClick = { confirmExit = false }) { Text("Продолжить урок") } },
+        )
+    }
+
+    ContentWidth {
+        when (val state = ui) {
+            LessonUi.Loading -> LoadingView()
+            is LessonUi.NotFound -> Column(Modifier.fillMaxSize()) {
+                EmptyView("Урок «${state.lessonId}» скоро появится", Modifier.weight(1f))
+                PrimaryButton("Назад", onClose, Modifier.padding(SignoraTheme.spacing.md))
+            }
+            is LessonUi.Playing -> Playing(state, vm, onExit = { confirmExit = true })
+            is LessonUi.Finished -> ResultScreen(state, onReview = vm::reviewMistakes, onClose = onClose)
+        }
+    }
+}
+
+@Composable
+private fun Playing(state: LessonUi.Playing, vm: LessonViewModel, onExit: () -> Unit) {
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = SignoraTheme.spacing.sm),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onExit) { Icon(Icons.Filled.Close, contentDescription = "Выйти из урока") }
             LinearProgressIndicator(
-                progress = {
-                    if (state.total == 0) 0f
-                    else (state.index + if (state.canContinue || state.finished) 1 else 0).toFloat() / state.total
-                },
-                modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+                progress = { (state.done + if (state.grade != null && !state.retryRound) 1 else 0).toFloat() / state.total },
+                modifier = Modifier.weight(1f).padding(horizontal = SignoraTheme.spacing.sm),
+            )
+            if (state.lesson.mock) MockBadge()
+        }
+        if (state.retryRound) {
+            Text(
+                "Исправляем ошибки",
+                style = MaterialTheme.typography.labelLarge,
+                color = SignoraTheme.colors.warning,
+                modifier = Modifier.padding(horizontal = SignoraTheme.spacing.md),
             )
         }
-        Spacer(Modifier.height(16.dp))
-
-        when {
-            state.loading -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
-            state.lesson == null -> Message("Урок не найден", onClose)
-            state.finished -> Finished(state, onClose)
-            else -> {
-                Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                    when (val ex = state.exercise) {
-                        is Exercise.WatchAndPick -> WatchAndPick(ex, state.answer, vm::pick)
-                        is Exercise.RepeatOnCamera -> RepeatOnCamera(ex, state.answer, vm)
-                        null -> Unit
-                    }
-                }
-                Feedback(state.answer)
-                Button(
-                    onClick = vm::next,
-                    enabled = state.canContinue,
-                    modifier = Modifier.fillMaxWidth().height(52.dp),
-                ) { Text("Продолжить") }
+        AnimatedContent(
+            targetState = state.step,
+            transitionSpec = { fadeIn() togetherWith fadeOut() },
+            label = "exercise",
+            modifier = Modifier.weight(1f),
+        ) { _ ->
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(SignoraTheme.spacing.md),
+            ) {
+                ExerciseContent(state, vm)
+                Spacer(Modifier.height(SignoraTheme.spacing.xl))
             }
         }
+        AnimatedVisibility(
+            visible = state.grade != null,
+            enter = slideInVertically { it } + fadeIn(),
+            exit = slideOutVertically { it } + fadeOut(),
+        ) {
+            state.grade?.let { Feedback(state.exercise, it, onContinue = vm::next) }
+        }
     }
 }
 
-/** Видео жеста. Пока видео нет ("placeholder"), показываем серый блок. */
 @Composable
-private fun SignVideo(exercise: Exercise) {
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .aspectRatio(16f / 10f)
-            .clip(RoundedCornerShape(16.dp))
-            .background(Color(0xFFDDDDDD)),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(Icons.Filled.PlayArrow, null, Modifier.size(48.dp), tint = Color.Gray)
-            Text(
-                if (exercise.hasVideo) "Видео: ${exercise.video}" else "Видео жеста скоро появится",
-                color = Color.DarkGray,
+private fun ExerciseContent(state: LessonUi.Playing, vm: LessonViewModel) {
+    val revealed = state.grade != null
+    val mock = state.lesson.mock
+    when (val ex = state.exercise) {
+        is Exercise.WatchLearn -> WatchLearnExercise(ex, mock, revealed, vm::answer)
+        is Exercise.Recognize -> {
+            var picked by remember(state.step) { mutableStateOf<String?>(null) }
+            RecognizeExercise(ex, picked, revealed, mock) { option ->
+                picked = option
+                vm.answer(Answer.Option(option))
+            }
+        }
+        is Exercise.ChooseSign -> ChooseSignExercise(ex, mock, revealed, vm::answer)
+        is Exercise.Recall -> RecallExercise(ex, mock, revealed, vm::answer)
+        is Exercise.Practice -> PracticeExercise(
+            exercise = ex, mock = mock, revealed = revealed, checking = state.checking,
+            onStart = vm::startCheck, onSkip = vm::skipCheck, onFrame = vm::onFrame,
+        )
+        is Exercise.Conversation -> ConversationExercise(ex, mock, revealed, vm::answer)
+    }
+}
+
+/** Панель после ответа: верно/неверно, правильный ответ, объяснение. */
+@Composable
+private fun Feedback(exercise: Exercise, grade: Grade, onContinue: () -> Unit) {
+    val colors = SignoraTheme.colors
+    val (title, icon, container, content) = when {
+        !exercise.graded -> Quad("Запомнили!", Icons.Filled.CheckCircle, colors.successContainer, colors.onSuccessContainer)
+        grade.skipped -> Quad("Пропустили", Icons.Filled.SkipNext, MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant)
+        grade.correct -> Quad("Верно!", Icons.Filled.CheckCircle, colors.successContainer, colors.onSuccessContainer)
+        else -> Quad("Пока неверно", Icons.Filled.Cancel, colors.errorContainer, colors.onErrorContainer)
+    }
+    Surface(color = container, contentColor = content, modifier = Modifier.fillMaxWidth()) {
+        Column(
+            Modifier.padding(SignoraTheme.spacing.md).semantics { liveRegion = LiveRegionMode.Polite },
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(icon, null)
+                Spacer(Modifier.width(SignoraTheme.spacing.sm))
+                Text(title, style = MaterialTheme.typography.titleLarge)
+            }
+            if (exercise.graded && !grade.correct && !grade.skipped && grade.correctAnswer != null) {
+                Text("Правильный ответ: ${grade.correctAnswer}", style = MaterialTheme.typography.titleMedium)
+            }
+            if (exercise.graded && !grade.correct && !grade.skipped) {
+                Text("Вернёмся к этому заданию в конце урока.")
+            }
+            if (exercise.graded) exercise.explanation?.let { Text(it) }
+            Spacer(Modifier.height(SignoraTheme.spacing.sm))
+            PrimaryButton(
+                "Продолжить",
+                onContinue,
+                containerColor = if (grade.correct || grade.skipped || !exercise.graded) colors.success else MaterialTheme.colorScheme.error,
             )
         }
     }
 }
 
-@Composable
-private fun WatchAndPick(ex: Exercise.WatchAndPick, answer: Answer, onPick: (String) -> Unit) {
-    Text("Какой это жест?", style = MaterialTheme.typography.titleLarge)
-    Spacer(Modifier.height(12.dp))
-    SignVideo(ex)
-    Spacer(Modifier.height(16.dp))
-    val picked = (answer as? Answer.Picked)?.option
-    ex.options.forEach { option ->
-        val border = when {
-            picked == null -> null
-            option == ex.answer -> BorderStroke(2.dp, SuccessColor)
-            option == picked -> BorderStroke(2.dp, MaterialTheme.colorScheme.error)
-            else -> null
-        }
-        OutlinedButton(
-            onClick = { onPick(option) },
-            enabled = picked == null,
-            border = border ?: BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).height(56.dp),
-        ) { Text(option, style = MaterialTheme.typography.titleMedium) }
-    }
-}
+private data class Quad<A, B, C, D>(val a: A, val b: B, val c: C, val d: D)
 
 @Composable
-private fun RepeatOnCamera(ex: Exercise.RepeatOnCamera, answer: Answer, vm: LessonViewModel) {
-    Text("Повтори жест", style = MaterialTheme.typography.titleLarge)
-    ex.mascotHint?.let {
-        Spacer(Modifier.height(4.dp))
-        Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-    Spacer(Modifier.height(12.dp))
-    SignVideo(ex)
-    Spacer(Modifier.height(12.dp))
-    // Место интеграции распознавания: камера отдаёт кадры, LessonViewModel передаёт их в SignRecognizer.
-    SignCameraView(
-        analyzing = answer == Answer.Recognizing,
-        onFrame = vm::onFrame,
-        modifier = Modifier
-            .fillMaxWidth()
-            .aspectRatio(3f / 4f)
-            .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant),
-    )
-    Spacer(Modifier.height(12.dp))
-    when (answer) {
-        Answer.None -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = vm::startRecognition, modifier = Modifier.weight(1f)) { Text("Я готов") }
-            TextButton(onClick = vm::skip) { Text("Не могу сейчас") }
-        }
-        Answer.Recognizing -> Row(verticalAlignment = Alignment.CenterVertically) {
-            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-            Spacer(Modifier.size(8.dp))
-            Text("Смотрю на жест…", Modifier.weight(1f))
-            TextButton(onClick = vm::skip) { Text("Пропустить") }
-        }
-        else -> Unit
-    }
-}
-
-@Composable
-private fun Feedback(answer: Answer) {
-    val (text, color) = when (answer) {
-        is Answer.Picked -> if (answer.correct) "Верно!" to SuccessColor else "Почти! Правильный ответ отмечен зелёным" to MaterialTheme.colorScheme.error
-        is Answer.Recognized -> if (answer.passed) "Отлично, жест засчитан!" to SuccessColor
-            else (answer.hint ?: "Попробуй ещё раз позже") to MaterialTheme.colorScheme.error
-        Answer.Skipped -> "Пропустили. Вернёмся к этому жесту позже" to MaterialTheme.colorScheme.onSurfaceVariant
-        else -> return
-    }
-    Text(text, color = color, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(vertical = 12.dp))
-}
-
-@Composable
-private fun Finished(state: LessonState, onClose: () -> Unit) {
+private fun ResultScreen(state: LessonUi.Finished, onReview: () -> Unit, onClose: () -> Unit) {
+    val r = state.result
+    val minutes = ((r.finishedAtMs - r.startedAtMs) / 60_000).coerceAtLeast(1)
     Column(
-        Modifier.fillMaxSize(),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(SignoraTheme.spacing.lg),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
+        verticalArrangement = Arrangement.spacedBy(SignoraTheme.spacing.md),
     ) {
+        Spacer(Modifier.height(SignoraTheme.spacing.lg))
         Icon(Icons.Filled.EmojiEvents, null, Modifier.size(96.dp), tint = MaterialTheme.colorScheme.primary)
-        Spacer(Modifier.height(16.dp))
-        Text("Урок пройден!", style = MaterialTheme.typography.headlineMedium)
-        Spacer(Modifier.height(8.dp))
         Text(
-            "Верно: ${state.correctCount} из ${state.total}\n+${state.earnedXp} XP",
+            if (state.isReview) "Ошибки исправлены!" else "Урок пройден!",
+            style = MaterialTheme.typography.headlineMedium,
             textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.titleMedium,
         )
-        Spacer(Modifier.height(24.dp))
-        Button(onClick = onClose, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("К урокам") }
+        Text(state.lesson.title, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(horizontalArrangement = Arrangement.spacedBy(SignoraTheme.spacing.sm)) {
+            Stat("Опыт", "+${r.xp} XP", Modifier.weight(1f))
+            Stat("Точность", "${(r.accuracy * 100).toInt()}%", Modifier.weight(1f))
+            Stat("Время", "$minutes мин", Modifier.weight(1f))
+        }
+        if (r.newSignIds.isNotEmpty()) {
+            Text("Новых жестов: ${r.newSignIds.size}", style = MaterialTheme.typography.titleMedium)
+        }
+        if (r.mistakes.isNotEmpty()) {
+            SectionCard {
+                Text("Где были ошибки: ${r.mistakes.size}", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Короткое повторение поможет запомнить их лучше.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        Spacer(Modifier.weight(1f))
+        PrimaryButton("К урокам", onClose)
+        if (r.mistakes.isNotEmpty()) SecondaryButton("Повторить ошибки", onReview)
     }
 }
 
 @Composable
-private fun Message(text: String, onClose: () -> Unit) {
-    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Text(text, style = MaterialTheme.typography.titleMedium)
-        Spacer(Modifier.height(16.dp))
-        Button(onClick = onClose) { Text("Назад") }
+private fun Stat(label: String, value: String, modifier: Modifier = Modifier) {
+    SectionCard(modifier) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.titleMedium)
     }
 }
+
