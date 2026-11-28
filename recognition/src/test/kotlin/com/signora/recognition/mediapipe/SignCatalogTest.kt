@@ -32,8 +32,9 @@ class SignCatalogTest {
         // Настоящие файлы репозитория: content/signs.csv и labels.json модели в assets.
         val root = generateSequence(File("").absoluteFile) { it.parentFile }.first { File(it, "content/signs.csv").exists() }
         val catalog = SignCatalog.parseCsv(File(root, "content/signs.csv").readText())
-        val real = ModelLabels.parse(File(root, "recognition/src/main/assets/models/alphabet_v1.labels.json").readText())
+        val real = ModelLabels.parse(File(root, "recognition/src/main/assets/models/alphabet_v2.labels.json").readText())
         assertEquals(34, real.classes.size)
+        assertEquals(true, real.pose_optional)
         assertEquals("старые labels.json без поля читаются как false", false, labels.pose_optional)
         assertEquals(real.classes.indexOf("А"), catalog.classIndex("letter_a", real))
     }

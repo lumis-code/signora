@@ -18,8 +18,8 @@ import com.signora.recognition.SignResult
  */
 class MediaPipeSignRecognizer(
     context: Context,
-    private val modelAsset: String = "models/alphabet_v1.tflite",
-    private val labelsAsset: String = "models/alphabet_v1.labels.json",
+    private val modelAsset: String = "models/alphabet_v2.tflite",
+    private val labelsAsset: String = "models/alphabet_v2.labels.json",
     private val config: SessionConfig = SessionConfig(),
 ) : SignRecognizer {
     private val appContext = context.applicationContext
