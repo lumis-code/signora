@@ -165,6 +165,7 @@ fun PracticeExercise(
             analyzing = checking,
             onFrame = onFrame,
             onStatusChange = { cameraStatus = it },
+            onSkip = if (revealed) null else onSkip,
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(3f / 4f)

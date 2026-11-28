@@ -75,6 +75,11 @@ fun SignCameraView(
     modifier: Modifier = Modifier,
     /** Сообщает текущее состояние камеры. */
     onStatusChange: (CameraStatus) -> Unit = {},
+    /**
+     * «Пропустить задание» прямо в блоке камеры, когда она недоступна:
+     * иначе кнопка оказывалась ниже края экрана и человек упирался в тупик.
+     */
+    onSkip: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -113,6 +118,7 @@ fun SignCameraView(
             else "Чтобы повторять жесты перед камерой, разреши доступ к ней. Видео остаётся на телефоне.",
             primary = if (blocked) "Открыть настройки" to { context.openAppSettings() }
             else "Разрешить камеру" to { launcher.launch(Manifest.permission.CAMERA) },
+            secondary = onSkip?.let { "Пропустить задание" to it },
         )
         return
     }
@@ -198,6 +204,7 @@ fun SignCameraView(
                 text = "Камера не запустилась. Возможно, она занята другим приложением. " +
                     "Закрой его и нажми «Повторить».",
                 primary = "Повторить" to { attempt++ },
+                secondary = onSkip?.let { "Пропустить задание" to it },
             )
             else -> Unit
         }
@@ -214,7 +221,10 @@ private fun CameraMessage(modifier: Modifier, text: String, primary: Pair<String
         Text(text, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
         Spacer(Modifier.height(12.dp))
         Button(onClick = primary.second) { Text(primary.first) }
-        secondary?.let { OutlinedButton(onClick = it.second) { Text(it.first) } }
+        secondary?.let {
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(onClick = it.second) { Text(it.first) }
+        }
     }
 }
 
