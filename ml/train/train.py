@@ -212,6 +212,9 @@ def main(argv: Optional[list[str]] = None) -> int:
         "no_event": NO_EVENT if NO_EVENT in data.classes else None,
         "threshold": chosen["threshold"],
         "arch": args.arch,
+        # Обучена ли модель работать без плеч в кадре (камера близко). Распознаватель
+        # тогда может спрашивать модель и без позы, иначе просит отодвинуться.
+        "pose_optional": args.pose_dropout > 0,
     }
     (args.out / "labels.json").write_text(json.dumps(labels, ensure_ascii=False, indent=2), encoding="utf-8")
     metrics = {
