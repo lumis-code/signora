@@ -15,6 +15,7 @@ import com.signora.app.data.progress.AttemptLog
 import com.signora.app.data.progress.LocalProgressRepository
 import com.signora.app.data.progress.ProgressRepository
 import com.signora.app.data.progress.RoomAttemptLog
+import com.signora.app.data.reminder.Reminders
 
 private val Context.dataStore by preferencesDataStore(name = "signora")
 
@@ -31,6 +32,7 @@ class AppContainer(context: Context) {
     val profile: ProfileRepository = DataStoreProfileRepository(store)
     val content: ContentRepository = AssetContentRepository(app.assets)
     val attemptLog: AttemptLog by lazy { RoomAttemptLog(db.progressDao(), store) }
+    val reminders: Reminders = Reminders(app)
 
     // Первая версия (уйдут, когда экраны перейдут на content/attemptLog):
     val progress: ProgressRepository = LocalProgressRepository(store)

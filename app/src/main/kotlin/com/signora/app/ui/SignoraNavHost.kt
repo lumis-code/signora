@@ -29,6 +29,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.signora.app.AppContainer
 import com.signora.app.data.auth.SessionState
+import com.signora.app.domain.profile.UserProfile
 import com.signora.app.ui.auth.AuthScreen
 import com.signora.app.ui.home.HomeScreen
 import com.signora.app.ui.lesson.LessonScreen
@@ -40,6 +41,7 @@ import kotlinx.coroutines.launch
 object Routes {
     const val ONBOARDING = "onboarding"
     const val AUTH = "auth"
+    const val SIGN_IN = "sign-in"
     const val HOME = "home"
     const val PROGRESS = "progress"
     const val LESSON = "lesson/{lessonId}"
@@ -58,20 +60,18 @@ fun SignoraNavHost(container: AppContainer) {
     // null = ещё читаем сохранённое состояние с диска
     val session: SessionState? by container.auth.session
         .collectAsStateWithLifecycle(initialValue = null)
+    val profile: UserProfile? by container.profile.profile
+        .collectAsStateWithLifecycle(initialValue = null)
     val current = session
-    if (current == null) {
+    val currentProfile = profile
+    if (current == null || currentProfile == null) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         return
     }
 
     // Стартовый экран выбираем один раз, дальше переходы делает навигация.
-    val start = remember {
-        when {
-            !current.onboardingDone -> Routes.ONBOARDING
-            current.user == null -> Routes.AUTH
-            else -> Routes.HOME
-        }
-    }
+    // Онбординг показываем, пока профиль не заполнен; аккаунт необязателен (можно гостем).
+    val start = remember { if (currentProfile.onboardingCompleted) Routes.HOME else Routes.ONBOARDING }
     val nav = rememberNavController()
     val scope = rememberCoroutineScope()
     val backStack by nav.currentBackStackEntryAsState()
@@ -87,10 +87,26 @@ fun SignoraNavHost(container: AppContainer) {
             modifier = Modifier.padding(padding),
         ) {
             composable(Routes.ONBOARDING) {
-                OnboardingScreen(onFinish = {
-                    scope.launch { container.auth.finishOnboarding() }
-                    nav.navigate(Routes.AUTH) { popUpTo(Routes.ONBOARDING) { inclusive = true } }
-                })
+                OnboardingScreen(
+                    container = container,
+                    onFinished = { toAccount ->
+                        nav.navigate(if (toAccount) Routes.AUTH else Routes.HOME) {
+                            popUpTo(Routes.ONBOARDING) { inclusive = true }
+                        }
+                    },
+                    onSignIn = { nav.navigate(Routes.SIGN_IN) },
+                )
+            }
+            composable(Routes.SIGN_IN) {
+                AuthScreen(
+                    auth = container.auth,
+                    startInSignIn = true,
+                    onSignedIn = {
+                        // Вернувшийся ученик: план уже был, онбординг не повторяем.
+                        scope.launch { container.profile.update { it.copy(onboardingCompleted = true) } }
+                        nav.navigate(Routes.HOME) { popUpTo(0) }
+                    },
+                )
             }
             composable(Routes.AUTH) {
                 AuthScreen(

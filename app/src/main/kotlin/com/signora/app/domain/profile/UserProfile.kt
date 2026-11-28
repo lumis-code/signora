@@ -33,6 +33,8 @@ enum class DailyGoal(val minutes: Int, val title: String) {
 data class PlacementResult(
     /** С какого модуля начинать. */
     val startModuleId: String,
+    /** С какого урока внутри модуля (null = с первого). */
+    val startLessonId: String? = null,
     val correct: Int,
     val total: Int,
     val takenAtMs: Long,

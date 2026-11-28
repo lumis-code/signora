@@ -1,0 +1,76 @@
+package com.signora.app.domain.session
+
+import com.signora.app.domain.check.CheckResult
+import com.signora.app.domain.model.Exercise
+
+/** Ответ ученика на задание. Каждый тип задания принимает свой вид ответа. */
+sealed interface Answer {
+    /** Watch and Learn: «Понятно». */
+    data object Acknowledge : Answer
+    /** Recognize: выбранное значение. */
+    data class Option(val text: String) : Answer
+    /** ChooseSign: выбранный жест. */
+    data class Sign(val signId: String) : Answer
+    /** Recall: самооценка «получилось / нет». */
+    data class SelfReport(val success: Boolean) : Answer
+    /** Practice: результат проверки камерой. */
+    data class Camera(val result: CheckResult) : Answer
+    /** Practice: «Не могу сейчас» (нет камеры и т.п.). Не ошибка, без XP. */
+    data object Skip : Answer
+    /** Conversation: сколько ходов ученик ответил неверно. */
+    data class Dialog(val mistakes: Int) : Answer
+}
+
+data class Grade(
+    val correct: Boolean,
+    val skipped: Boolean = false,
+    val score: Float? = null,
+    /** Правильный ответ словами (для экрана «неверно»). */
+    val correctAnswer: String? = null,
+)
+
+/** Проверяет ответ. Чистая функция, отдельно от экранов. */
+object Grader {
+    fun grade(exercise: Exercise, answer: Answer): Grade = when (exercise) {
+        is Exercise.WatchLearn -> Grade(correct = true)
+        is Exercise.Recognize -> {
+            val picked = (answer as? Answer.Option)?.text
+            Grade(correct = picked == exercise.answer, correctAnswer = exercise.answer)
+        }
+        is Exercise.ChooseSign -> {
+            val picked = (answer as? Answer.Sign)?.signId
+            Grade(correct = picked == exercise.answerSignId, correctAnswer = exercise.prompt)
+        }
+        is Exercise.Recall -> {
+            val ok = (answer as? Answer.SelfReport)?.success == true
+            Grade(correct = ok, score = if (ok) 1f else 0f, correctAnswer = exercise.prompt)
+        }
+        is Exercise.Practice -> when (answer) {
+            is Answer.Camera -> Grade(correct = answer.result.recognized, score = answer.result.confidence)
+            else -> Grade(correct = false, skipped = true)
+        }
+        is Exercise.Conversation -> {
+            val mistakes = (answer as? Answer.Dialog)?.mistakes ?: Int.MAX_VALUE
+            Grade(correct = mistakes == 0)
+        }
+    }
+}
+
+/** Правила начисления XP. */
+object XpRules {
+    const val LESSON_BONUS = 10
+    const val PERFECT_BONUS = 5
+
+    fun base(exercise: Exercise): Int = when (exercise) {
+        is Exercise.WatchLearn -> 2
+        is Exercise.Practice -> 15
+        else -> 10
+    }
+
+    /** Со второй попытки — половина XP. Пропуск — 0. */
+    fun forAnswer(exercise: Exercise, grade: Grade, attemptNumber: Int): Int = when {
+        grade.skipped || !grade.correct -> 0
+        attemptNumber == 1 -> base(exercise)
+        else -> (base(exercise) / 2).coerceAtLeast(1)
+    }
+}

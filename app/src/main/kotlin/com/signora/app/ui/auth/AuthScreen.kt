@@ -37,8 +37,8 @@ import kotlinx.coroutines.launch
  * без сервера. Подключение Supabase не потребует менять этот экран.
  */
 @Composable
-fun AuthScreen(auth: AuthRepository, onSignedIn: () -> Unit) {
-    var isSignUp by rememberSaveable { mutableStateOf(true) }
+fun AuthScreen(auth: AuthRepository, onSignedIn: () -> Unit, startInSignIn: Boolean = false) {
+    var isSignUp by rememberSaveable { mutableStateOf(!startInSignIn) }
     var name by rememberSaveable { mutableStateOf("") }
     var email by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }

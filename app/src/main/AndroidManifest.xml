@@ -4,6 +4,8 @@
     <!-- Камера нужна для упражнений «повтори жест». Видео не уходит с телефона. -->
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Ежедневные напоминания (необязательно, спрашиваем в онбординге). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:name=".SignoraApp"
