@@ -15,7 +15,13 @@ import com.signora.app.domain.economy.Slot
 import com.signora.app.domain.economy.StreakFreezeRules
 import com.signora.app.domain.economy.Wallet
 import com.signora.app.domain.progress.ProgressMath
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
@@ -54,6 +60,12 @@ class EconomyRepository(
             equipped = equipped.mapNotNull { e -> Slot.entries.firstOrNull { it.name == e.slot }?.let { it to e.itemId } }.toMap(),
         )
     }
+
+    /**
+     * Кошелёк, который всегда уже прочитан: экраны берут текущее значение сразу,
+     * без мигания «0 XP» → «396 XP» при каждом открытии.
+     */
+    val walletState: StateFlow<Wallet> = wallet.stateIn(CoroutineScope(SupervisorJob() + Dispatchers.Default), SharingStarted.Eagerly, Wallet())
 
     /** Дни, закрытые заморозкой (для подсчёта серии). */
     val frozenDays: Flow<Set<LocalDate>> = dao.freezeUses().map { list -> list.map { LocalDate.parse(it.day) }.toSet() }

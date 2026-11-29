@@ -80,7 +80,7 @@ fun HomeScreen(
         HomeViewModel(container.profile, container.content, container.attemptLog)
     })
     val state by vm.state.collectAsStateWithLifecycle()
-    val wallet by container.economy.wallet.collectAsStateWithLifecycle(initialValue = Wallet())
+    val wallet by container.economy.walletState.collectAsStateWithLifecycle()
     val usedFreezes by container.economy.unnoticedFreezes.collectAsStateWithLifecycle(initialValue = emptyList())
     val scope = rememberCoroutineScope()
 

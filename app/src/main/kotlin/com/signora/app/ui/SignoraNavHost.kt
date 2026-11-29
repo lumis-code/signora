@@ -52,6 +52,8 @@ import com.signora.app.ui.splash.BrandSplash
 import com.signora.app.ui.shop.ShopScreen
 import com.signora.app.ui.theme.SignifyMotion
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.activity.BackEventCompat
 import androidx.lifecycle.Lifecycle
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
@@ -136,7 +138,7 @@ fun SignoraNavHost(container: AppContainer) {
         bottomBar = {
             AnimatedVisibility(
                 visible = showTabs,
-                enter = slideInVertically(tween(SignifyMotion.STANDARD_MS)) { it },
+                enter = slideInVertically(tween(NAV_MS)) { it },
                 exit = slideOutVertically(tween(SignifyMotion.QUICK_MS)) { it },
             ) { BottomTabs(nav, route) }
         },
@@ -147,14 +149,24 @@ fun SignoraNavHost(container: AppContainer) {
             // Нижний отступ задаёт каждый экран сам (tab/page), иначе при появлении
             // и скрытии нижней панели содержимое прыгало во время перехода.
             modifier = Modifier.padding(top = padding.calculateTopPadding()),
-            // Короткие переходы. Между вкладками — только растворение, без сдвига.
+            // Короткие переходы (~200 мс), без «сжатия» экрана.
+            // Длительности fade и сдвига совпадают: экран не висит невидимым, пока
+            // навигация дожидается конца более длинной части анимации.
             enterTransition = {
-                if (initialState.destination.route in tabRoutes && targetState.destination.route in tabRoutes) fadeIn(tween(SignifyMotion.QUICK_MS))
-                else fadeIn(tween(SignifyMotion.STANDARD_MS)) + slideInHorizontally(tween(SignifyMotion.STANDARD_MS)) { it / 16 }
+                if (initialState.destination.route in tabRoutes && targetState.destination.route in tabRoutes) fadeIn(tween(NAV_FAST_MS))
+                else fadeIn(tween(NAV_MS)) + slideInHorizontally(tween(NAV_MS, easing = FastOutSlowInEasing)) { it / 12 }
             },
-            exitTransition = { fadeOut(tween(SignifyMotion.QUICK_MS)) },
-            popEnterTransition = { fadeIn(tween(SignifyMotion.QUICK_MS)) },
-            popExitTransition = { fadeOut(tween(SignifyMotion.QUICK_MS)) + slideOutHorizontally(tween(SignifyMotion.STANDARD_MS)) { it / 16 } },
+            exitTransition = { fadeOut(tween(NAV_FAST_MS)) },
+            popEnterTransition = { fadeIn(tween(NAV_MS)) + slideInHorizontally(tween(NAV_MS, easing = FastOutSlowInEasing)) { -it / 24 } },
+            popExitTransition = { fadeOut(tween(NAV_MS)) + slideOutHorizontally(tween(NAV_MS, easing = FastOutSlowInEasing)) { it / 12 } },
+            // Системный жест «Назад» (predictive back, Android 14+). По умолчанию Navigation
+            // уменьшает экран до 70% пружиной: экран медленно сжимался, замирал и только потом
+            // исчезал. Теперь экран уезжает к краю и гаснет — с той же скоростью, что и кнопка «Назад».
+            predictivePopEnterTransition = { _ -> fadeIn(tween(NAV_MS)) + slideInHorizontally(tween(NAV_MS)) { -it / 24 } },
+            predictivePopExitTransition = { edge ->
+                val dir = if (edge == BackEventCompat.EDGE_RIGHT) -1 else 1
+                fadeOut(tween(NAV_MS)) + slideOutHorizontally(tween(NAV_MS)) { dir * it / 8 }
+            },
         ) {
             page(Routes.ONBOARDING) { _ ->
                 OnboardingScreen(
@@ -194,7 +206,7 @@ fun SignoraNavHost(container: AppContainer) {
                 )
             }
             tab(Routes.COURSE) { e ->
-                CourseScreen(container = container, onOpenChapter = { e.go(Routes.chapter(it)) })
+                CourseScreen(container = container, onOpenLevel = { e.go(Routes.level(it)) })
             }
             page(Routes.CHAPTER, arguments = listOf(navArgument("chapterId") { type = NavType.StringType })) { e ->
                 ChapterScreen(
@@ -243,6 +255,10 @@ fun SignoraNavHost(container: AppContainer) {
         }
     }
 }
+
+/** Длительности переходов между экранами. */
+private const val NAV_MS = 220
+private const val NAV_FAST_MS = 150
 
 /** Высота нижней панели вкладок (Material 3) без системной полосы. */
 private val TabBarHeight = 80.dp
