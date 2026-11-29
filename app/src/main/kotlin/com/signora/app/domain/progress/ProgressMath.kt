@@ -7,17 +7,23 @@ import java.time.ZoneId
 /** Подсчёты прогресса из журнала. Чистые функции, покрыты тестами. */
 object ProgressMath {
 
-    /** Сколько дней подряд (включая сегодня или вчера) ученик проходил хотя бы один урок. */
-    fun streakDays(runFinishTimes: List<Long>, today: LocalDate, zone: ZoneId): Int {
-        val days = runFinishTimes.map { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() }.toSet()
-        var day = if (today in days) today else today.minusDays(1)
+    /**
+     * Сколько дней подряд (включая сегодня или вчера) ученик проходил хотя бы один урок.
+     * Дни из [frozenDays] (заморозка серии) не рвут цепочку, но и не прибавляют к серии.
+     */
+    fun streakDays(runFinishTimes: List<Long>, today: LocalDate, zone: ZoneId, frozenDays: Set<LocalDate> = emptySet()): Int {
+        val active = runFinishTimes.map { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() }.toSet()
+        val covered = active + frozenDays
+        var day = if (today in covered) today else today.minusDays(1)
         var count = 0
-        while (day in days) {
-            count++
+        while (day in covered) {
+            if (day in active) count++
             day = day.minusDays(1)
         }
         return count
     }
+
+    fun day(ms: Long, zone: ZoneId): LocalDate = Instant.ofEpochMilli(ms).atZone(zone).toLocalDate()
 
     /** Минуты обучения за сегодня (по длительности уроков, минимум 1 минута за урок). */
     fun todayMinutes(runs: List<LessonRun>, today: LocalDate, zone: ZoneId): Int =

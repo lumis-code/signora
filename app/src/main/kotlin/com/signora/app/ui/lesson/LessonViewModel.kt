@@ -84,8 +84,13 @@ class LessonViewModel(
         if (!exercise.graded) next() else publish()
     }
 
+    /**
+     * Следующее задание. Быстрое двойное нажатие «Продолжить» раньше пропускало задание,
+     * а в конце урока записывало его дважды (двойное XP). Теперь второй вызов ничего не делает.
+     */
     fun next() {
         val s = session ?: return
+        if (s.isFinished || s.lastGrade == null) return
         s.next()
         step++
         if (s.isFinished) finish(s) else publish()
@@ -125,11 +130,16 @@ class LessonViewModel(
     fun reviewMistakes() {
         val finished = _ui.value as? LessonUi.Finished ?: return
         val review = finished.result.mistakesLesson(finished.lesson) ?: return
+        if (session?.lesson?.id == review.id && session?.isFinished == false) return
         step++
         begin(review)
     }
 
+    private var finishedSession: LessonSession? = null
+
     private fun finish(s: LessonSession) {
+        if (finishedSession === s) return
+        finishedSession = s
         val result = s.result()
         val isReview = s.lesson.id.endsWith(LessonResult.REVIEW_SUFFIX)
         viewModelScope.launch {

@@ -42,6 +42,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
@@ -132,14 +133,14 @@ private fun ChapterCard(chapter: ModuleItem, onOpenChapter: (String) -> Unit) {
                 Modifier.size(52.dp).background(if (chapter.stub) scheme.surfaceContainerHighest else scheme.primary, MaterialTheme.shapes.medium),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("${chapter.number}", style = MaterialTheme.typography.titleLarge, color = if (chapter.stub) scheme.outline else scheme.onPrimary)
+                Text("${chapter.number}", style = MaterialTheme.typography.titleLarge, color = if (chapter.stub) scheme.onSurfaceVariant else scheme.onPrimary)
             }
             Spacer(Modifier.width(SignifyTheme.spacing.md))
             Column(Modifier.weight(1f)) {
-                Text(chapter.title, style = MaterialTheme.typography.titleLarge, color = if (chapter.stub) scheme.outline else Color.Unspecified)
+                Text(chapter.title, style = MaterialTheme.typography.titleLarge, color = if (chapter.stub) scheme.onSurfaceVariant else Color.Unspecified)
                 Text(chapter.description, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
             }
-            if (chapter.stub) StatusBadge("Скоро", scheme.outline)
+            if (chapter.stub) StatusBadge("Скоро", scheme.onSurfaceVariant)
             else Icon(Icons.Filled.ChevronRight, null, tint = scheme.primary)
         }
         if (!chapter.stub) {
@@ -182,7 +183,7 @@ private fun ChapterHeader(chapter: ModuleItem) {
     SignifyCard(Modifier.padding(bottom = SignifyTheme.spacing.lg)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Глава ${chapter.number}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                Text("Глава ${chapter.number}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(chapter.title, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
                 Text(chapter.description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -205,7 +206,7 @@ private fun LevelNode(index: Int, level: LessonItem, onOpenLevel: (String) -> Un
     val (bg, fg) = when (level.status) {
         LessonStatus.Done -> c.success to Color.White
         LessonStatus.Next, LessonStatus.Available -> scheme.primary to scheme.onPrimary
-        LessonStatus.ComingSoon -> scheme.surfaceContainerHighest to scheme.outline
+        LessonStatus.ComingSoon -> scheme.surfaceContainerHighest to scheme.onSurfaceVariant
     }
     val statusText = when (level.status) {
         LessonStatus.Done -> "пройден"
@@ -215,8 +216,8 @@ private fun LevelNode(index: Int, level: LessonItem, onOpenLevel: (String) -> Un
     }
     val pulse = if (level.status == LessonStatus.Next) {
         val t = rememberInfiniteTransition(label = "pulse")
-        t.animateFloat(1f, 1.08f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "s").value
-    } else 1f
+        t.animateFloat(1f, 1.04f, infiniteRepeatable(tween(1400), RepeatMode.Reverse), label = "s")
+    } else null
     Column(
         Modifier.fillMaxWidth().padding(vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -225,7 +226,7 @@ private fun LevelNode(index: Int, level: LessonItem, onOpenLevel: (String) -> Un
             Modifier
                 .offset(x = shift)
                 .size(76.dp)
-                .scale(pulse)
+                .graphicsLayer { val k = pulse?.value ?: 1f; scaleX = k; scaleY = k }
                 .softShadow(CircleShape, if (level.status == LessonStatus.ComingSoon) 0.dp else 6.dp)
                 .background(bg, CircleShape)
                 .then(if (level.status == LessonStatus.Next) Modifier.border(4.dp, scheme.primaryContainer, CircleShape) else Modifier)
@@ -243,7 +244,7 @@ private fun LevelNode(index: Int, level: LessonItem, onOpenLevel: (String) -> Un
         Text(
             "${index + 1}. ${level.title}",
             style = MaterialTheme.typography.labelLarge,
-            color = if (level.status == LessonStatus.ComingSoon) scheme.outline else scheme.onSurface,
+            color = if (level.status == LessonStatus.ComingSoon) scheme.onSurfaceVariant else scheme.onSurface,
             modifier = Modifier.offset(x = shift),
         )
     }
@@ -305,13 +306,13 @@ private fun LevelContent(index: Int, level: LessonItem, lesson: Lesson?, loaded:
                 done -> MascotPose.Cheer
                 else -> MascotPose.Hello
             },
-            if (comingSoon) 160.dp else 180.dp,
+            if (comingSoon) 200.dp else 140.dp,
         )
-        Text("Уровень ${index + 1}", style = MaterialTheme.typography.labelLarge, color = scheme.primary)
+        Text("Уровень ${index + 1}", style = MaterialTheme.typography.labelLarge, color = scheme.onSurfaceVariant)
         Text(level.title, style = MaterialTheme.typography.displaySmall, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
         when {
             comingSoon -> {
-                StatusBadge("В разработке", scheme.outline)
+                StatusBadge("В разработке", scheme.onSurfaceVariant)
                 Text(
                     "Этот уровень ещё готовим вместе с носителями русского жестового языка. Он откроется, как только будет готов.",
                     style = MaterialTheme.typography.bodyLarge,

@@ -152,7 +152,7 @@ private fun Section(title: String) {
     Text(
         title,
         style = MaterialTheme.typography.titleMedium,
-        color = MaterialTheme.colorScheme.primary,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(top = SignifyTheme.spacing.md, bottom = 2.dp),
     )
 }

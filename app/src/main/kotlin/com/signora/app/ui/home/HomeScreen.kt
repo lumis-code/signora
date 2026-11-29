@@ -44,6 +44,25 @@ import com.signora.app.ui.designsystem.StateContent
 import com.signora.app.ui.designsystem.softShadow
 import com.signora.app.ui.simpleFactory
 import com.signora.app.ui.theme.SignifyTheme
+import com.signora.app.domain.economy.Wallet
+import com.signora.app.ui.designsystem.SignifyDialog
+import com.signora.app.ui.shop.FreezePill
+import com.signora.app.ui.shop.daysWord
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /**
  * Главная: логотип, приветствие, большая карточка «Продолжить», прогресс главы и дневная цель.
@@ -55,11 +74,19 @@ fun HomeScreen(
     userName: String?,
     onOpenLevel: (String) -> Unit,
     onOpenChapter: (String) -> Unit,
+    onOpenShop: () -> Unit,
 ) {
     val vm: HomeViewModel = viewModel(factory = simpleFactory {
         HomeViewModel(container.profile, container.content, container.attemptLog)
     })
     val state by vm.state.collectAsStateWithLifecycle()
+    val wallet by container.economy.wallet.collectAsStateWithLifecycle(initialValue = Wallet())
+    val usedFreezes by container.economy.unnoticedFreezes.collectAsStateWithLifecycle(initialValue = emptyList())
+    val scope = rememberCoroutineScope()
+
+    if (usedFreezes.isNotEmpty()) {
+        FreezeUsedDialog(usedFreezes, wallet.freezes) { scope.launch { container.economy.markFreezesNoticed() } }
+    }
 
     ContentWidth {
         StateContent(state, onRetry = vm::retry) { data ->
@@ -68,26 +95,31 @@ fun HomeScreen(
                 contentPadding = PaddingValues(SignifyTheme.spacing.md),
                 verticalArrangement = Arrangement.spacedBy(SignifyTheme.spacing.md),
             ) {
-                item { TopBar(data) }
-                item { Greeting(userName, data) }
-                item { HeroCard(data, onOpenLevel, onOpenChapter) }
-                item { StatsRow(data, onOpenChapter) }
+                item(key = "top") { TopBar(data, wallet, onOpenShop) }
+                item(key = "hello") { Greeting(userName, data) }
+                item(key = "hero") { HeroCard(data, onOpenLevel, onOpenChapter) }
+                item(key = "stats") { StatsRow(data, wallet, onOpenShop) }
             }
         }
     }
 }
 
 @Composable
-private fun TopBar(data: LearningOverview) {
+private fun TopBar(data: LearningOverview, wallet: Wallet, onOpenShop: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         BrandLogo(height = 34.dp)
         Spacer(Modifier.weight(1f))
         StatChip(
             Icons.Filled.LocalFireDepartment, "${data.summary.streakDays}", SignifyTheme.colors.reward,
-            "Серия: ${data.summary.streakDays} дней подряд",
+            "Серия: ${data.summary.streakDays} ${daysWord(data.summary.streakDays)} подряд",
         )
         Spacer(Modifier.width(SignifyTheme.spacing.sm))
-        StatChip(Icons.Filled.Star, "${data.summary.totalXp}", SignifyTheme.colors.reward, "Опыт: ${data.summary.totalXp} XP")
+        // Баланс XP ведёт в магазин.
+        StatChip(
+            Icons.Filled.Star, "${wallet.balance}", SignifyTheme.colors.reward,
+            "Можно потратить ${wallet.balance} XP. Открыть магазин",
+            Modifier.clip(CircleShape).clickable(role = Role.Button, onClick = onOpenShop),
+        )
     }
 }
 
@@ -149,16 +181,16 @@ private fun HeroCard(data: LearningOverview, onOpenLevel: (String) -> Unit, onOp
         }
         Mascot(
             if (next != null) MascotPose.Reading else MascotPose.Sleeping,
-            if (next != null) 150.dp else 130.dp,
+            if (next != null) 150.dp else 150.dp,
             Modifier.align(Alignment.TopEnd).offset(x = 8.dp, y = (-6).dp),
         )
     }
 }
 
 @Composable
-private fun StatsRow(data: LearningOverview, onOpenChapter: (String) -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(SignifyTheme.spacing.md)) {
-        SignifyCard(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+private fun StatsRow(data: LearningOverview, wallet: Wallet, onOpenShop: () -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(SignifyTheme.spacing.md), modifier = Modifier.height(IntrinsicSize.Min)) {
+        SignifyCard(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
             Text("Цель на сегодня", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(SignifyTheme.spacing.sm))
             ProgressRing(data.dailyProgress, 72.dp, color = SignifyTheme.colors.success) {
@@ -170,15 +202,38 @@ private fun StatsRow(data: LearningOverview, onOpenChapter: (String) -> Unit) {
                 style = MaterialTheme.typography.bodyMedium,
             )
         }
-        val chapter = data.currentChapter
-        SignifyCard(Modifier.weight(1f), onClick = chapter?.let { { onOpenChapter(it.id) } }, horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("Глава", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // Серия и заморозки: прогресс главы уже есть в большой карточке, не повторяем его.
+        val days = data.summary.streakDays
+        SignifyCard(Modifier.weight(1f).fillMaxHeight(), onClick = onOpenShop, horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("Серия", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(SignifyTheme.spacing.sm))
-            ProgressRing(chapter?.progress ?: 0f, 72.dp) {
-                Text("${chapter?.doneCount ?: 0}", style = MaterialTheme.typography.titleLarge)
+            Box(Modifier.size(72.dp).background(SignifyTheme.colors.reward.copy(alpha = 0.15f), CircleShape), contentAlignment = Alignment.Center) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.LocalFireDepartment, null, tint = SignifyTheme.colors.reward, modifier = Modifier.size(24.dp))
+                    Text("$days", style = MaterialTheme.typography.titleLarge)
+                }
             }
             Spacer(Modifier.height(SignifyTheme.spacing.sm))
-            Text(chapter?.let { "из ${it.lessons.size} · ${it.title}" } ?: "—", style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+            FreezePill(wallet.freezes)
         }
     }
+}
+
+/** Сказать, что заморозка спасла серию. Показывается один раз. */
+@Composable
+private fun FreezeUsedDialog(days: List<LocalDate>, left: Int, onOk: () -> Unit) {
+    val fmt = remember { DateTimeFormatter.ofPattern("d MMMM", Locale.forLanguageTag("ru")) }
+    SignifyDialog(
+        title = "Серия спасена!",
+        text = buildString {
+            append(if (days.size == 1) "${days.first().format(fmt).replaceFirstChar { it.uppercase() }} занятий не было, но заморозка сохранила серию."
+                else "Заморозки закрыли пропущенные дни: ${days.joinToString { it.format(fmt) }}.")
+            append(if (left == 0) " Заморозок больше нет: их можно купить в магазине." else " В запасе осталось: $left.")
+        },
+        confirm = "",
+        onConfirm = onOk,
+        dismiss = "Отлично",
+        onDismiss = onOk,
+        pose = MascotPose.Cheer,
+    )
 }

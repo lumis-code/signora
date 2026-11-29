@@ -1,5 +1,7 @@
 package com.signora.app.ui.lesson
 
+import com.signora.app.ui.theme.SignifyMotion
+import androidx.compose.animation.core.tween
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -149,7 +151,7 @@ private fun Playing(state: LessonUi.Playing, vm: LessonViewModel, onExit: () -> 
         AnimatedContent(
             targetState = state,
             contentKey = { it.step },
-            transitionSpec = { fadeIn() togetherWith fadeOut() },
+            transitionSpec = { fadeIn(tween(SignifyMotion.STANDARD_MS)) togetherWith fadeOut(tween(SignifyMotion.QUICK_MS)) },
             label = "exercise",
             modifier = Modifier.weight(1f),
         ) { shown ->
@@ -160,12 +162,16 @@ private fun Playing(state: LessonUi.Playing, vm: LessonViewModel, onExit: () -> 
                 Spacer(Modifier.height(SignifyTheme.spacing.xl))
             }
         }
+        // Пока панель уезжает вниз, показываем в ней прошлый ответ. Раньше она в этот момент
+        // становилась пустой и «схлопывалась» рывком.
+        var shownFeedback by remember { mutableStateOf<Pair<Exercise, Grade>?>(null) }
+        state.grade?.let { shownFeedback = state.exercise to it }
         AnimatedVisibility(
             visible = state.grade != null,
-            enter = slideInVertically { it } + fadeIn(),
-            exit = slideOutVertically { it } + fadeOut(),
+            enter = slideInVertically(tween(SignifyMotion.STANDARD_MS)) { it } + fadeIn(tween(SignifyMotion.QUICK_MS)),
+            exit = slideOutVertically(tween(SignifyMotion.QUICK_MS)) { it } + fadeOut(tween(SignifyMotion.QUICK_MS)),
         ) {
-            state.grade?.let { Feedback(state.exercise, it, onContinue = vm::next) }
+            shownFeedback?.let { (ex, g) -> Feedback(ex, g, onContinue = vm::next) }
         }
     }
 }
@@ -235,10 +241,12 @@ private fun Feedback(exercise: Exercise, grade: Grade, onContinue: () -> Unit) {
                 exercise.explanation?.let { Text(it) }
             }
             Spacer(Modifier.height(SignifyTheme.spacing.sm))
+            val good = grade.correct || grade.skipped || !exercise.graded
             PrimaryButton(
                 "Продолжить",
                 onContinue,
-                containerColor = if (grade.correct || grade.skipped || !exercise.graded) colors.success else MaterialTheme.colorScheme.error,
+                containerColor = if (good) colors.success else MaterialTheme.colorScheme.error,
+                contentColor = if (good) colors.onSuccess else MaterialTheme.colorScheme.onError,
             )
         }
     }

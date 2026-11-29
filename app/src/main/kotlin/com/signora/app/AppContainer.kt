@@ -7,6 +7,7 @@ import com.signora.app.data.auth.LocalAuthRepository
 import com.signora.app.data.content.AssetContentRepository
 import com.signora.app.data.content.ContentRepository
 import com.signora.app.data.db.SignoraDatabase
+import com.signora.app.data.economy.EconomyRepository
 import com.signora.app.data.profile.DataStoreProfileRepository
 import com.signora.app.data.profile.ProfileRepository
 import com.signora.app.data.progress.AttemptLog
@@ -29,7 +30,9 @@ class AppContainer(context: Context) {
     val auth: AuthRepository = LocalAuthRepository(store)
     val profile: ProfileRepository = DataStoreProfileRepository(store)
     val content: ContentRepository = AssetContentRepository(app.assets)
-    private val roomLog by lazy { RoomAttemptLog(db.progressDao(), store) }
+    /** Магазин, инвентарь, заморозки серии. Баланс XP считается из того же журнала уроков. */
+    val economy: EconomyRepository by lazy { EconomyRepository(db) }
+    private val roomLog by lazy { RoomAttemptLog(db.progressDao(), store, frozenDays = economy.frozenDays) }
     val attemptLog: AttemptLog get() = roomLog
     val reminders: Reminders = Reminders(app)
     val settings: SettingsRepository = DataStoreSettingsRepository(store)

@@ -45,14 +45,18 @@ import com.signora.app.ui.designsystem.StatusBadge
 import com.signora.app.ui.home.HomeViewModel
 import com.signora.app.ui.simpleFactory
 import com.signora.app.ui.theme.SignifyTheme
+import com.signora.app.domain.economy.Wallet
+import com.signora.app.ui.shop.ProfileCard
+import androidx.compose.foundation.layout.width
 
 /** Статистика: XP, серия, уровни, минуты за сегодня, прогресс глав. Всё из журнала попыток. */
 @Composable
-fun ProgressScreen(container: AppContainer) {
+fun ProgressScreen(container: AppContainer, userName: String?, onOpenShop: () -> Unit) {
     val vm: HomeViewModel = viewModel(factory = simpleFactory {
         HomeViewModel(container.profile, container.content, container.attemptLog)
     })
     val state by vm.state.collectAsStateWithLifecycle()
+    val wallet by container.economy.wallet.collectAsStateWithLifecycle(initialValue = Wallet())
     val c = SignifyTheme.colors
 
     ContentWidth {
@@ -64,21 +68,25 @@ fun ProgressScreen(container: AppContainer) {
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(SignifyTheme.spacing.md),
                 verticalArrangement = Arrangement.spacedBy(SignifyTheme.spacing.md),
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Прогресс", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
+                Text("Прогресс", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
+                ProfileCard(
+                    name = userName?.takeIf { it.isNotBlank() } ?: "Гость",
+                    streakDays = s.streakDays,
+                    wallet = wallet,
+                    onOpenShop = onOpenShop,
+                )
+                if (s.totalXp == 0) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Mascot(MascotPose.Sleeping, 120.dp)
+                        Spacer(Modifier.width(SignifyTheme.spacing.sm))
                         Text(
-                            if (s.totalXp == 0) "Пройди первый уровень, и здесь появится статистика" else "Так держать!",
+                            "Пройди первый уровень, и здесь появится статистика",
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
                         )
                     }
-                    Mascot(if (s.totalXp == 0) MascotPose.Sleeping else MascotPose.Cheer, 96.dp)
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(SignifyTheme.spacing.md)) {
-                    Stat(Icons.Filled.Star, c.reward, "Опыт", s.totalXp, " XP", Modifier.weight(1f))
-                    Stat(Icons.Filled.LocalFireDepartment, c.reward, "Серия", s.streakDays, " дн.", Modifier.weight(1f))
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(SignifyTheme.spacing.md)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(SignifyTheme.spacing.sm)) {
                     Stat(Icons.Filled.EmojiEvents, c.success, "Уровни", done, "", Modifier.weight(1f))
                     Stat(Icons.Filled.Schedule, MaterialTheme.colorScheme.primary, "Сегодня", s.todayMinutes, " мин", Modifier.weight(1f))
                 }
@@ -103,7 +111,7 @@ fun ProgressScreen(container: AppContainer) {
                     }
                 }
                 Text("Главы", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = SignifyTheme.spacing.sm))
-                data.modules.forEach { m ->
+                data.modules.filterNot { it.stub }.forEach { m ->
                     SignifyCard {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("${m.number}. ${m.title}", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
@@ -116,6 +124,14 @@ fun ProgressScreen(container: AppContainer) {
                         }
                     }
                 }
+                val soon = data.modules.count { it.stub }
+                if (soon > 0) {
+                    Text(
+                        "Ещё $soon ${if (soon % 10 in 2..4 && soon % 100 !in 12..14) "главы" else if (soon % 10 == 1 && soon % 100 != 11) "глава" else "глав"} в работе — они появятся во вкладке «Курс».",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
     }
@@ -124,12 +140,15 @@ fun ProgressScreen(container: AppContainer) {
 @Composable
 private fun Stat(icon: ImageVector, tint: Color, label: String, value: Int, suffix: String, modifier: Modifier = Modifier) {
     SignifyCard(modifier.semantics(mergeDescendants = true) { contentDescription = "$label: $value$suffix" }) {
-        Box(Modifier.size(40.dp).background(tint.copy(alpha = 0.15f), CircleShape), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = tint, modifier = Modifier.size(22.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(40.dp).background(tint.copy(alpha = 0.15f), CircleShape), contentAlignment = Alignment.Center) {
+                Icon(icon, null, tint = tint, modifier = Modifier.size(22.dp))
+            }
+            Spacer(Modifier.width(SignifyTheme.spacing.sm))
+            Column {
+                AnimatedNumber(value, MaterialTheme.typography.titleLarge, suffix = suffix)
+                Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
-        Spacer(Modifier.height(SignifyTheme.spacing.sm))
-        AnimatedNumber(value, MaterialTheme.typography.headlineSmall, suffix = suffix)
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
-

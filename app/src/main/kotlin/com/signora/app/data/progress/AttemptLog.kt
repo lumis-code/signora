@@ -33,6 +33,8 @@ class RoomAttemptLog(
     private val legacyStore: DataStore<Preferences>,
     private val zone: () -> ZoneId = { ZoneId.systemDefault() },
     private val today: () -> LocalDate = { LocalDate.now() },
+    /** Дни, закрытые заморозкой серии (из магазина). */
+    private val frozenDays: Flow<Set<LocalDate>> = kotlinx.coroutines.flow.flowOf(emptySet()),
 ) : AttemptLog {
 
     override suspend fun record(attempt: Attempt) = dao.insertAttempt(
@@ -48,7 +50,8 @@ class RoomAttemptLog(
         ),
     )
 
-    override suspend fun finishLesson(run: LessonRun) = dao.insertRun(
+    override suspend fun finishLesson(run: LessonRun) {
+        dao.insertRun(
         LessonRunEntity(
             lessonId = run.lessonId,
             language = run.language,
@@ -58,10 +61,11 @@ class RoomAttemptLog(
             correctFirstTry = run.correctFirstTry,
             graded = run.graded,
         ),
-    )
+        )
+    }
 
     override fun summary(language: String): Flow<ProgressSummary> =
-        combine(dao.runs(), dao.weakSigns(language, limit = 20)) { runs, weak ->
+        combine(dao.runs(), dao.weakSigns(language, limit = 20), frozenDays) { runs, weak, frozen ->
             val mine = runs.filter { it.language == language }.map {
                 LessonRun(it.lessonId, it.language, it.startedAtMs, it.finishedAtMs, it.xp, it.correctFirstTry, it.graded)
             }
@@ -69,7 +73,7 @@ class RoomAttemptLog(
                 totalXp = mine.sumOf { it.xp },
                 completedLessonIds = mine.map { it.lessonId }.toSet(),
                 todayMinutes = ProgressMath.todayMinutes(mine, today(), zone()),
-                streakDays = ProgressMath.streakDays(mine.map { it.finishedAtMs }, today(), zone()),
+                streakDays = ProgressMath.streakDays(mine.map { it.finishedAtMs }, today(), zone(), frozen),
                 weakSignIds = weak.map { it.signId },
             )
         }

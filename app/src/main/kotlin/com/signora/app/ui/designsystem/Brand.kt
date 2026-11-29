@@ -25,25 +25,31 @@ import com.signora.app.R
  */
 
 /** Позы маскота и где их уместно показывать. */
-enum class MascotPose(@DrawableRes val res: Int, val description: String) {
+enum class MascotPose(@DrawableRes val res: Int, val description: String, /** ширина / высота картинки */ val aspect: Float) {
     /** Приветствие, онбординг, главная. */
-    Hello(R.drawable.mascot_hello, "Барс Signify машет лапой"),
+    Hello(R.drawable.mascot_hello, "Барс Signify машет лапой", 404f / 548f),
     /** Учёба, план, подсказки. */
-    Reading(R.drawable.mascot_reading, "Барс Signify читает книгу"),
-    /** Пустые экраны, «скоро», ожидание. */
-    Sleeping(R.drawable.mascot_sleeping, "Барс Signify спит"),
+    Reading(R.drawable.mascot_reading, "Барс Signify читает книгу", 414f / 456f),
+    /** Пустые экраны, «скоро», ожидание. Картинка широкая (лежит). */
+    Sleeping(R.drawable.mascot_sleeping, "Барс Signify спит", 646f / 290f),
     /** Успех: урок пройден. */
-    Cheer(R.drawable.mascot_cheer, "Барс Signify радуется"),
+    Cheer(R.drawable.mascot_cheer, "Барс Signify радуется", 404f / 540f),
 }
 
-/** Маскот. Дополняет интерфейс, поэтому по умолчанию спокойно «дышит». */
+/**
+ * Маскот. [size] — большая сторона картинки. Рамка повторяет пропорции картинки,
+ * поэтому ничего не обрезается и нет пустых полей (раньше широкий «спящий» барс
+ * ужимался в квадрат и выглядел крошечным). По умолчанию спокойно «дышит».
+ */
 @Composable
 fun Mascot(pose: MascotPose, size: Dp, modifier: Modifier = Modifier, animated: Boolean = true) {
+    val w = if (pose.aspect >= 1f) size else size * pose.aspect
+    val h = if (pose.aspect >= 1f) size / pose.aspect else size
     Image(
         painter = painterResource(pose.res),
         contentDescription = pose.description,
         contentScale = ContentScale.Fit,
-        modifier = modifier.size(size).gentleFloat(animated),
+        modifier = modifier.size(w, h).gentleFloat(animated),
     )
 }
 
@@ -53,7 +59,8 @@ fun BrandLogoTile(size: Dp, modifier: Modifier = Modifier) {
     Image(
         painter = painterResource(R.drawable.brand_logo_tile),
         contentDescription = null,
-        modifier = modifier.size(size),
+        contentScale = ContentScale.Fit,
+        modifier = modifier.size(size * 296f / 302f, size),
     )
 }
 

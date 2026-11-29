@@ -120,6 +120,8 @@ private val DarkColors = darkColorScheme(
 @Immutable
 data class SignifyColors(
     val success: Color,
+    /** Текст на success (кнопка «Продолжить» после верного ответа). */
+    val onSuccess: Color,
     val successContainer: Color,
     val onSuccessContainer: Color,
     val errorContainer: Color,
@@ -134,11 +136,16 @@ data class SignifyColors(
     /** Насыщенная «геройская» карточка (продолжить урок). */
     val hero: Color,
     val onHero: Color,
+    /** Заморозка серии: «лёд». */
+    val freeze: Color,
+    val freezeContainer: Color,
     val isDark: Boolean,
 )
 
 private val LightSignifyColors = SignifyColors(
-    success = SignifyPalette.Leaf,
+    // Чуть темнее Leaf, чтобы белый текст на кнопке читался (4.65:1).
+    success = Color(0xFF23845A),
+    onSuccess = SignifyPalette.White,
     successContainer = Color(0xFFDDF4E8),
     onSuccessContainer = Color(0xFF0E4A30),
     errorContainer = Color(0xFFFFE1DD),
@@ -149,11 +156,14 @@ private val LightSignifyColors = SignifyColors(
     shadow = Color(0xFF9D4641),
     hero = SignifyPalette.CoralRed,
     onHero = SignifyPalette.DarkBrown,
+    freeze = Color(0xFF2B6A8E),
+    freezeContainer = Color(0xFFDCEFFA),
     isDark = false,
 )
 
 private val DarkSignifyColors = SignifyColors(
     success = SignifyPalette.LeafLight,
+    onSuccess = Color(0xFF0E3A26),
     successContainer = Color(0xFF173A2A),
     onSuccessContainer = Color(0xFFCFF3E0),
     errorContainer = Color(0xFF5C1C17),
@@ -164,6 +174,8 @@ private val DarkSignifyColors = SignifyColors(
     shadow = Color(0xFF000000),
     hero = SignifyPalette.CoralGlow,
     onHero = Color(0xFF3A0F0B),
+    freeze = Color(0xFF9FD3F0),
+    freezeContainer = Color(0xFF1E3442),
     isDark = true,
 )
 

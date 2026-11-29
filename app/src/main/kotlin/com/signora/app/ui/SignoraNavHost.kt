@@ -49,6 +49,24 @@ import com.signora.app.ui.progress.ProgressScreen
 import com.signora.app.ui.settings.DemoLessonsScreen
 import com.signora.app.ui.settings.SettingsScreen
 import com.signora.app.ui.splash.BrandSplash
+import com.signora.app.ui.shop.ShopScreen
+import com.signora.app.ui.theme.SignifyMotion
+import androidx.compose.animation.core.tween
+import androidx.lifecycle.Lifecycle
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavGraphBuilder
+import androidx.navigation.NamedNavArgument
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
 /** Адреса экранов. Учебная структура: курс → глава → уровень → урок. */
@@ -64,12 +82,15 @@ object Routes {
     const val SETTINGS = "settings"
     const val DEMO = "demo"
     const val LESSON = "lesson/{lessonId}"
+    const val SHOP = "shop"
     fun chapter(id: String) = "chapter/$id"
     fun level(id: String) = "level/$id"
     fun lesson(id: String) = "lesson/$id"
 }
 
 private data class Tab(val route: String, val label: String, val icon: ImageVector, val selectedIcon: ImageVector)
+
+private val tabRoutes = setOf(Routes.HOME, Routes.COURSE, Routes.PROGRESS, Routes.SETTINGS)
 
 private val tabs = listOf(
     Tab(Routes.HOME, "Главная", Icons.Outlined.Home, Icons.Filled.Home),
@@ -96,23 +117,46 @@ fun SignoraNavHost(container: AppContainer) {
     val scope = rememberCoroutineScope()
     val backStack by nav.currentBackStackEntryAsState()
     val route = backStack?.destination?.route
-    val showTabs = route in tabs.map { it.route }
-    fun openLevel(id: String) = nav.navigate(Routes.level(id))
+    val showTabs = route in tabRoutes
+
+    /**
+     * Переход только с экрана, который сейчас на переднем плане. Быстрое двойное нажатие
+     * раньше открывало экран дважды, а двойное «Назад» могло закрыть лишний экран.
+     */
+    fun NavBackStackEntry.go(to: String) {
+        if (lifecycle.currentState == Lifecycle.State.RESUMED) nav.navigate(to)
+    }
+    fun NavBackStackEntry.back() {
+        if (lifecycle.currentState == Lifecycle.State.RESUMED) nav.popBackStack()
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        bottomBar = { if (showTabs) BottomTabs(nav, route) },
+        contentWindowInsets = WindowInsets.statusBars,
+        bottomBar = {
+            AnimatedVisibility(
+                visible = showTabs,
+                enter = slideInVertically(tween(SignifyMotion.STANDARD_MS)) { it },
+                exit = slideOutVertically(tween(SignifyMotion.QUICK_MS)) { it },
+            ) { BottomTabs(nav, route) }
+        },
     ) { padding ->
         NavHost(
             navController = nav,
             startDestination = start,
-            modifier = Modifier.padding(padding),
-            enterTransition = { fadeIn() + slideInHorizontally { it / 12 } },
-            exitTransition = { fadeOut() },
-            popEnterTransition = { fadeIn() },
-            popExitTransition = { fadeOut() + slideOutHorizontally { it / 12 } },
+            // Нижний отступ задаёт каждый экран сам (tab/page), иначе при появлении
+            // и скрытии нижней панели содержимое прыгало во время перехода.
+            modifier = Modifier.padding(top = padding.calculateTopPadding()),
+            // Короткие переходы. Между вкладками — только растворение, без сдвига.
+            enterTransition = {
+                if (initialState.destination.route in tabRoutes && targetState.destination.route in tabRoutes) fadeIn(tween(SignifyMotion.QUICK_MS))
+                else fadeIn(tween(SignifyMotion.STANDARD_MS)) + slideInHorizontally(tween(SignifyMotion.STANDARD_MS)) { it / 16 }
+            },
+            exitTransition = { fadeOut(tween(SignifyMotion.QUICK_MS)) },
+            popEnterTransition = { fadeIn(tween(SignifyMotion.QUICK_MS)) },
+            popExitTransition = { fadeOut(tween(SignifyMotion.QUICK_MS)) + slideOutHorizontally(tween(SignifyMotion.STANDARD_MS)) { it / 16 } },
         ) {
-            composable(Routes.ONBOARDING) {
+            page(Routes.ONBOARDING) { _ ->
                 OnboardingScreen(
                     container = container,
                     onFinished = { toAccount ->
@@ -123,7 +167,7 @@ fun SignoraNavHost(container: AppContainer) {
                     onSignIn = { nav.navigate(Routes.SIGN_IN) },
                 )
             }
-            composable(Routes.SIGN_IN) {
+            page(Routes.SIGN_IN) { _ ->
                 AuthScreen(
                     auth = container.auth,
                     startInSignIn = true,
@@ -134,47 +178,51 @@ fun SignoraNavHost(container: AppContainer) {
                     },
                 )
             }
-            composable(Routes.AUTH) {
+            page(Routes.AUTH) { _ ->
                 AuthScreen(
                     auth = container.auth,
                     onSignedIn = { nav.navigate(Routes.HOME) { popUpTo(Routes.AUTH) { inclusive = true } } },
                 )
             }
-            composable(Routes.HOME) {
+            tab(Routes.HOME) { e ->
                 HomeScreen(
                     container = container,
                     userName = current.user?.name,
-                    onOpenLevel = ::openLevel,
-                    onOpenChapter = { nav.navigate(Routes.chapter(it)) },
+                    onOpenLevel = { e.go(Routes.level(it)) },
+                    onOpenChapter = { e.go(Routes.chapter(it)) },
+                    onOpenShop = { e.go(Routes.SHOP) },
                 )
             }
-            composable(Routes.COURSE) {
-                CourseScreen(container = container, onOpenChapter = { nav.navigate(Routes.chapter(it)) })
+            tab(Routes.COURSE) { e ->
+                CourseScreen(container = container, onOpenChapter = { e.go(Routes.chapter(it)) })
             }
-            composable(Routes.CHAPTER, arguments = listOf(navArgument("chapterId") { type = NavType.StringType })) { e ->
+            page(Routes.CHAPTER, arguments = listOf(navArgument("chapterId") { type = NavType.StringType })) { e ->
                 ChapterScreen(
                     container = container,
                     chapterId = e.arguments?.getString("chapterId").orEmpty(),
-                    onOpenLevel = ::openLevel,
-                    onBack = { nav.popBackStack() },
+                    onOpenLevel = { e.go(Routes.level(it)) },
+                    onBack = { e.back() },
                 )
             }
-            composable(Routes.LEVEL, arguments = listOf(navArgument("levelId") { type = NavType.StringType })) { e ->
+            page(Routes.LEVEL, arguments = listOf(navArgument("levelId") { type = NavType.StringType })) { e ->
                 LevelScreen(
                     container = container,
                     levelId = e.arguments?.getString("levelId").orEmpty(),
-                    onStart = { nav.navigate(Routes.lesson(it)) },
-                    onBack = { nav.popBackStack() },
+                    onStart = { e.go(Routes.lesson(it)) },
+                    onBack = { e.back() },
                 )
             }
-            composable(Routes.PROGRESS) {
-                ProgressScreen(container = container)
+            tab(Routes.PROGRESS) { e ->
+                ProgressScreen(container = container, userName = current.user?.name, onOpenShop = { e.go(Routes.SHOP) })
             }
-            composable(Routes.SETTINGS) {
+            page(Routes.SHOP) { e ->
+                ShopScreen(container = container, onBack = { e.back() })
+            }
+            tab(Routes.SETTINGS) { e ->
                 SettingsScreen(
                     container = container,
                     user = current.user,
-                    onOpenDemo = { nav.navigate(Routes.DEMO) },
+                    onOpenDemo = { e.go(Routes.DEMO) },
                     onSignIn = { nav.navigate(Routes.AUTH) },
                     onSignOut = {
                         scope.launch { container.auth.signOut() }
@@ -182,18 +230,37 @@ fun SignoraNavHost(container: AppContainer) {
                     },
                 )
             }
-            composable(Routes.DEMO) {
-                DemoLessonsScreen(container = container, onOpenLesson = { nav.navigate(Routes.lesson(it)) }, onBack = { nav.popBackStack() })
+            page(Routes.DEMO) { e ->
+                DemoLessonsScreen(container = container, onOpenLesson = { e.go(Routes.lesson(it)) }, onBack = { e.back() })
             }
-            composable(Routes.LESSON, arguments = listOf(navArgument("lessonId") { type = NavType.StringType })) { e ->
+            page(Routes.LESSON, arguments = listOf(navArgument("lessonId") { type = NavType.StringType })) { e ->
                 LessonScreen(
                     container = container,
                     lessonId = e.arguments?.getString("lessonId").orEmpty(),
-                    onClose = { nav.popBackStack() },
+                    onClose = { e.back() },
                 )
             }
         }
     }
+}
+
+/** Высота нижней панели вкладок (Material 3) без системной полосы. */
+private val TabBarHeight = 80.dp
+
+/** Экран-вкладка: снизу место под панель вкладок. */
+private fun NavGraphBuilder.tab(route: String, content: @Composable (NavBackStackEntry) -> Unit) =
+    composable(route) { e ->
+        val inset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        Box(Modifier.fillMaxSize().padding(bottom = TabBarHeight + inset)) { content(e) }
+    }
+
+/** Обычный экран без вкладок: снизу только системная полоса. */
+private fun NavGraphBuilder.page(
+    route: String,
+    arguments: List<NamedNavArgument> = emptyList(),
+    content: @Composable (NavBackStackEntry) -> Unit,
+) = composable(route, arguments = arguments) { e ->
+    Box(Modifier.fillMaxSize().navigationBarsPadding()) { content(e) }
 }
 
 @Composable

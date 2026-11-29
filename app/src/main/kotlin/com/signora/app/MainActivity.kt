@@ -13,6 +13,8 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -21,7 +23,9 @@ class MainActivity : ComponentActivity() {
         val container = (application as SignoraApp).container
         setContent {
             // Тема из настроек: «как в системе», светлая или тёмная. Сохраняется между запусками.
-            val mode by container.settings.themeMode.collectAsStateWithLifecycle(initialValue = ThemeMode.SYSTEM)
+            // Пока настройка не прочитана (доли секунды), ничего не рисуем: иначе экран мигает чужой темой.
+            val savedMode by container.settings.themeMode.collectAsStateWithLifecycle<ThemeMode?>(initialValue = null)
+            val mode = savedMode ?: return@setContent
             val dark = when (mode) {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
                 ThemeMode.LIGHT -> false
@@ -37,5 +41,12 @@ class MainActivity : ComponentActivity() {
                 SignoraNavHost(container)
             }
         }
+    }
+
+    /** При запуске и при возвращении в приложение: проверить пропущенные дни (заморозка серии). */
+    override fun onResume() {
+        super.onResume()
+        val container = (application as SignoraApp).container
+        lifecycleScope.launch { runCatching { container.economy.settleStreak() } }
     }
 }

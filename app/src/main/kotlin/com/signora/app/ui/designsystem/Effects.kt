@@ -56,8 +56,8 @@ fun Modifier.softShadow(shape: Shape, elevation: Dp = 6.dp): Modifier {
 @Composable
 fun Modifier.pressScale(interaction: MutableInteractionSource, pressed: Float = 0.96f): Modifier {
     val isPressed by interaction.collectIsPressedAsState()
-    val s by animateFloatAsState(if (isPressed) pressed else 1f, SignifyMotion.bouncy(), label = "press")
-    return this.scale(s)
+    val s = animateFloatAsState(if (isPressed) pressed else 1f, SignifyMotion.bouncy(), label = "press")
+    return this.graphicsLayer { scaleX = s.value; scaleY = s.value }
 }
 
 /** Плавное «покачивание» маскота: дышит, а не стоит картинкой. */
@@ -65,8 +65,10 @@ fun Modifier.pressScale(interaction: MutableInteractionSource, pressed: Float = 
 fun Modifier.gentleFloat(enabled: Boolean = true): Modifier {
     if (!enabled) return this
     val t = rememberInfiniteTransition(label = "float")
-    val dy by t.animateFloat(0f, -6f, infiniteRepeatable(tween(1800), RepeatMode.Reverse), label = "dy")
-    return this.graphicsLayer { translationY = dy * density }
+    val dy = t.animateFloat(0f, -5f, infiniteRepeatable(tween(2000), RepeatMode.Reverse), label = "dy")
+    // Значение читаем только внутри graphicsLayer: каждый кадр меняется слой, а не вся разметка
+    // (раньше покачивание вызывало перекомпоновку экрана 60 раз в секунду).
+    return this.graphicsLayer { translationY = dy.value * density }
 }
 
 /** Бегущий счётчик (XP, серия). Идея NumberTicker из Magic UI. */

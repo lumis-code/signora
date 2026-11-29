@@ -37,7 +37,7 @@ fun SignifyDialog(
                 Text(title, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
                 Text(text, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 PrimaryButton(dismiss, onDismiss, Modifier.padding(top = SignifyTheme.spacing.sm))
-                QuietButton(confirm, onConfirm)
+                if (confirm.isNotEmpty()) QuietButton(confirm, onConfirm)
             }
         }
     }

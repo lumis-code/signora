@@ -93,7 +93,7 @@ fun SignVideo(
             if (video == "placeholder" && noVideoHint != null) {
                 Text(
                     noVideoHint,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = MaterialTheme.colorScheme.onSurface,
                     style = MaterialTheme.typography.titleMedium,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(horizontal = SignifyTheme.spacing.md, vertical = SignifyTheme.spacing.xs),
