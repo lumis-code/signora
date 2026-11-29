@@ -102,6 +102,32 @@ def test_load_dataset(tmp_path):
     assert d.skipped == {"нет .npy": 1, "пустое": 0, "нет рук ни в одном кадре": 1}
 
 
+def test_without_pose_matches_normalizer_without_pose():
+    """without_pose из признаков с плечами == normalize_sequence, когда позы нет вовсе."""
+    from ml.landmarks.normalize import normalize_sequence
+    from ml.train.data import without_pose
+
+    rng = np.random.default_rng(3)
+    n, aspect = 6, 0.75
+    lefts = [rng.uniform(0.3, 0.7, size=(21, 3)) if t % 3 else None for t in range(n)]
+    rights = [rng.uniform(0.3, 0.7, size=(21, 3)) for _ in range(n)]
+    poses = []
+    for _ in range(n):
+        p = rng.uniform(0.3, 0.7, size=(33, 3))
+        p[11, :2], p[12, :2] = [0.6, 0.4], [0.4, 0.4]
+        poses.append(p)
+    with_body = normalize_sequence(lefts, rights, poses, aspect)
+    expected = normalize_sequence(lefts, rights, [None] * n, aspect)
+    np.testing.assert_allclose(without_pose(with_body), expected, atol=1e-5)
+
+
+def test_make_batch_pose_dropout_removes_pose():
+    seqs = [seq(10, s) for s in range(4)]
+    batch = make_batch(seqs, 8, np.random.default_rng(0), pose_dropout=1.0)
+    assert not batch[:, :, POSE].any()
+    assert not batch[:, :, FLAGS.start + 2].any()
+
+
 def test_verification_table():
     # 2 буквы + no_event. Показ 0 уверенно буква 0, показ 1 - no_event.
     probs = np.array([[0.9, 0.05, 0.05], [0.1, 0.2, 0.7]])
