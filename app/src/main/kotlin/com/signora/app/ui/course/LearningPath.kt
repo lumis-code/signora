@@ -1,5 +1,8 @@
 package com.signora.app.ui.course
 
+import com.signora.app.R
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -314,6 +317,8 @@ private fun ChapterBanner(chapter: ModuleItem) {
     val fg = if (active) c.onHero else scheme.onSurfaceVariant
     val shape = MaterialTheme.shapes.large
     val ridge = fg.copy(alpha = 0.12f)
+    val bannerCd = if (active) stringResource(R.string.path_chapter_cd_active, chapter.number, chapter.title, chapter.doneCount, chapter.lessons.size)
+        else stringResource(R.string.path_chapter_cd_soon, chapter.number, chapter.title)
     Surface(
         shape = shape,
         color = bg,
@@ -324,8 +329,7 @@ private fun ChapterBanner(chapter: ModuleItem) {
             .then(if (active) Modifier.softShadow(shape, 6.dp) else Modifier)
             .semantics(mergeDescendants = true) {
                 heading()
-                contentDescription = "Глава ${chapter.number}, ${chapter.title}" +
-                    if (active) ", пройдено ${chapter.doneCount} из ${chapter.lessons.size}" else ", скоро"
+                contentDescription = bannerCd
             },
     ) {
         Box(Modifier.drawBehind {
@@ -341,8 +345,8 @@ private fun ChapterBanner(chapter: ModuleItem) {
         }) {
             Column(Modifier.padding(SignifyTheme.spacing.md)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Глава ${chapter.number}", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-                    if (!active) StatusBadge("Скоро", fg)
+                    Text(stringResource(R.string.chapter_n, chapter.number), style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                    if (!active) StatusBadge(stringResource(R.string.soon), fg)
                 }
                 Text(chapter.title, style = MaterialTheme.typography.headlineSmall)
                 Text(chapter.description, style = MaterialTheme.typography.bodyMedium, color = fg.copy(alpha = 0.85f))
@@ -350,7 +354,7 @@ private fun ChapterBanner(chapter: ModuleItem) {
                     Spacer(Modifier.height(SignifyTheme.spacing.sm))
                     SignifyProgressBar(chapter.progress, height = 10.dp, color = fg, track = fg.copy(alpha = 0.18f))
                     Spacer(Modifier.height(4.dp))
-                    Text("${chapter.doneCount} из ${chapter.lessons.size} уровней", style = MaterialTheme.typography.bodySmall)
+                    Text(pluralStringResource(R.plurals.levels_done_of, chapter.lessons.size, chapter.doneCount, chapter.lessons.size), style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
@@ -370,7 +374,7 @@ private fun SoonBlock(chapter: ModuleItem) {
         ) { Icon(Icons.Filled.Lock, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp)) }
         Spacer(Modifier.width(SignifyTheme.spacing.sm))
         Text(
-            "Уровни этой главы готовим вместе с носителями жестового языка.",
+            stringResource(R.string.path_chapter_preparing),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -390,12 +394,15 @@ private fun LevelNode(e: PathEntry.Node, onOpenLevel: (String) -> Unit) {
         LessonStatus.ComingSoon -> scheme.surfaceContainerHighest to scheme.onSurfaceVariant
     }
     val ledge = lerp(face, Color.Black, if (c.isDark) 0.35f else 0.18f)
-    val statusText = when (level.status) {
-        LessonStatus.Done -> "пройден"
-        LessonStatus.Next -> "текущий"
-        LessonStatus.Available -> "доступен"
-        LessonStatus.ComingSoon -> "закрыт, готовится"
-    }
+    val statusText = stringResource(
+        when (level.status) {
+            LessonStatus.Done -> R.string.level_status_done
+            LessonStatus.Next -> R.string.level_status_current
+            LessonStatus.Available -> R.string.level_status_available
+            LessonStatus.ComingSoon -> R.string.level_status_locked
+        },
+    )
+    val nodeCd = stringResource(R.string.level_node_cd, e.index + 1, level.title, statusText)
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val sink by animateFloatAsState(if (pressed) 1f else 0f, tween(80), label = "sink")
@@ -413,7 +420,7 @@ private fun LevelNode(e: PathEntry.Node, onOpenLevel: (String) -> Unit) {
                 .size(size)
                 .background(face, CircleShape)
                 .clickable(interactionSource = interaction, indication = null, role = Role.Button) { onOpenLevel(level.id) }
-                .semantics(mergeDescendants = true) { contentDescription = "Уровень ${e.index + 1}, ${level.title}, $statusText" },
+                .semantics(mergeDescendants = true) { contentDescription = nodeCd },
             contentAlignment = Alignment.Center,
         ) {
             // Блик сверху.
@@ -448,7 +455,7 @@ private fun StartBubble() {
     val scheme = MaterialTheme.colorScheme
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Surface(shape = RoundedCornerShape(12.dp), color = scheme.surfaceContainer, contentColor = scheme.primary, modifier = Modifier.softShadow(RoundedCornerShape(12.dp), 3.dp)) {
-            Text("НАЧАТЬ", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+            Text(stringResource(R.string.path_start), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
         }
         Box(Modifier.size(14.dp, 7.dp).background(scheme.surfaceContainer, GenericShape { s, _ -> moveTo(0f, 0f); lineTo(s.width, 0f); lineTo(s.width / 2, s.height); close() }))
     }
@@ -474,10 +481,13 @@ private fun CheckpointNode(e: PathEntry.Checkpoint) {
     val face = if (e.reached) c.reward else scheme.surfaceContainerHighest
     val fg = if (e.reached) c.onHero else scheme.onSurfaceVariant
     val shape = RoundedCornerShape(22.dp)
-    val label = if (e.final) "Финиш главы" else "Контрольная точка"
+    val label = stringResource(if (e.final) R.string.checkpoint_final else R.string.checkpoint)
+    val cpCd = pluralStringResource(
+        if (e.reached) R.plurals.checkpoint_cd_reached else R.plurals.checkpoint_cd_ahead, e.afterLevels, label, e.afterLevels,
+    )
     Box(
         Modifier.size(70.dp, 76.dp).semantics(mergeDescendants = true) {
-            contentDescription = "$label после ${e.afterLevels} уровней, " + if (e.reached) "пройдена" else "ещё впереди"
+            contentDescription = cpCd
         },
     ) {
         Box(Modifier.align(Alignment.BottomCenter).size(70.dp).background(lerp(face, Color.Black, 0.2f), shape))

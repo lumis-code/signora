@@ -9,12 +9,7 @@ import java.time.LocalDate
  * Баланс для магазина = заработано − потрачено (журнал покупок). Второй «валюты» нет.
  */
 
-enum class ShopCategory(val title: String, val subtitle: String) {
-    StreakProtection("Защита серии", "Не дай серии сгореть"),
-    Mascot("Наряды для барса", "Шарфы, аксессуары, костюмы"),
-    Themes("Оформление", "Темы карточки профиля"),
-    Collection("Коллекция", "Рамки аватара и значки"),
-}
+enum class ShopCategory { StreakProtection, Mascot, Themes, Collection }
 
 /** Куда надевается предмет. У каждого слота может быть надет один предмет. */
 enum class Slot { ProfileTheme, AvatarFrame, Badge }
@@ -25,8 +20,6 @@ enum class ItemLook { Freeze, ThemeCocoa, ThemeApricot, ThemeNight, FrameCoral, 
 data class ShopItem(
     val id: String,
     val category: ShopCategory,
-    val title: String,
-    val description: String,
     val price: Int,
     /** null = расходник (заморозка), не попадает в инвентарь. */
     val slot: Slot?,
@@ -47,27 +40,26 @@ object Shop {
      * Заморозка ≈ 2 дня занятий, рамка/значок ≈ 1–2 дня, тема ≈ 3–5 дней.
      */
     val items: List<ShopItem> = listOf(
-        ShopItem(FREEZE_ID, ShopCategory.StreakProtection, "Заморозка серии",
-            "Спасёт серию, если пропустишь один день. В запасе — до $FREEZE_MAX штук.", FREEZE_PRICE, null, ItemLook.Freeze),
+        ShopItem(FREEZE_ID, ShopCategory.StreakProtection, FREEZE_PRICE, null, ItemLook.Freeze),
 
         // Наряды для барса: нужны рисунки художника. Пока только «Скоро», купить нельзя.
-        ShopItem("mascot_scarf_mint", ShopCategory.Mascot, "Мятный шарф", "Шарф для снежного барса.", 150, null, null, comingSoon = true),
-        ShopItem("mascot_hat", ShopCategory.Mascot, "Вязаная шапка", "Аксессуар для барса.", 200, null, null, comingSoon = true),
-        ShopItem("mascot_costume", ShopCategory.Mascot, "Тематический костюм", "Редкий костюм для барса.", 450, null, null, comingSoon = true, rare = true),
-        ShopItem("mascot_sparkles", ShopCategory.Mascot, "Искорки", "Визуальный эффект вокруг барса.", 350, null, null, comingSoon = true, rare = true),
+        ShopItem("mascot_scarf_mint", ShopCategory.Mascot, 150, null, null, comingSoon = true),
+        ShopItem("mascot_hat", ShopCategory.Mascot, 200, null, null, comingSoon = true),
+        ShopItem("mascot_costume", ShopCategory.Mascot, 450, null, null, comingSoon = true, rare = true),
+        ShopItem("mascot_sparkles", ShopCategory.Mascot, 350, null, null, comingSoon = true, rare = true),
 
-        ShopItem("theme_cocoa", ShopCategory.Themes, "Какао", "Тёплая шоколадная карточка профиля.", 400, Slot.ProfileTheme, ItemLook.ThemeCocoa),
-        ShopItem("theme_apricot", ShopCategory.Themes, "Абрикос", "Мягкая абрикосовая карточка профиля.", 300, Slot.ProfileTheme, ItemLook.ThemeApricot),
-        ShopItem("theme_night", ShopCategory.Themes, "Ночь", "Тёмная карточка профиля с коралловым акцентом.", 500, Slot.ProfileTheme, ItemLook.ThemeNight, rare = true),
-        ShopItem("cards_style", ShopCategory.Themes, "Стиль карточек", "Другое оформление карточек уроков.", 400, null, null, comingSoon = true),
+        ShopItem("theme_cocoa", ShopCategory.Themes, 400, Slot.ProfileTheme, ItemLook.ThemeCocoa),
+        ShopItem("theme_apricot", ShopCategory.Themes, 300, Slot.ProfileTheme, ItemLook.ThemeApricot),
+        ShopItem("theme_night", ShopCategory.Themes, 500, Slot.ProfileTheme, ItemLook.ThemeNight, rare = true),
+        ShopItem("cards_style", ShopCategory.Themes, 400, null, null, comingSoon = true),
 
-        ShopItem("frame_coral", ShopCategory.Collection, "Коралловая рамка", "Рамка вокруг аватара.", 100, Slot.AvatarFrame, ItemLook.FrameCoral),
-        ShopItem("frame_gold", ShopCategory.Collection, "Золотая рамка", "Рамка цвета награды.", 200, Slot.AvatarFrame, ItemLook.FrameGold),
-        ShopItem("frame_double", ShopCategory.Collection, "Двойная рамка", "Редкая рамка в два кольца.", 300, Slot.AvatarFrame, ItemLook.FrameDouble, rare = true),
-        ShopItem("badge_flame", ShopCategory.Collection, "Значок «Огонёк»", "Значок рядом с именем.", 100, Slot.Badge, ItemLook.BadgeFlame),
-        ShopItem("badge_star", ShopCategory.Collection, "Значок «Звезда»", "Значок рядом с именем.", 150, Slot.Badge, ItemLook.BadgeStar),
-        ShopItem("badge_hand", ShopCategory.Collection, "Значок «Ладонь»", "Значок рядом с именем.", 250, Slot.Badge, ItemLook.BadgeHand, rare = true),
-        ShopItem("collection_awards", ShopCategory.Collection, "Коллекционные награды", "Награды за особые достижения.", 0, null, null, comingSoon = true),
+        ShopItem("frame_coral", ShopCategory.Collection, 100, Slot.AvatarFrame, ItemLook.FrameCoral),
+        ShopItem("frame_gold", ShopCategory.Collection, 200, Slot.AvatarFrame, ItemLook.FrameGold),
+        ShopItem("frame_double", ShopCategory.Collection, 300, Slot.AvatarFrame, ItemLook.FrameDouble, rare = true),
+        ShopItem("badge_flame", ShopCategory.Collection, 100, Slot.Badge, ItemLook.BadgeFlame),
+        ShopItem("badge_star", ShopCategory.Collection, 150, Slot.Badge, ItemLook.BadgeStar),
+        ShopItem("badge_hand", ShopCategory.Collection, 250, Slot.Badge, ItemLook.BadgeHand, rare = true),
+        ShopItem("collection_awards", ShopCategory.Collection, 0, null, null, comingSoon = true),
     )
 
     fun item(id: String): ShopItem? = items.firstOrNull { it.id == id }

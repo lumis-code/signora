@@ -1,5 +1,9 @@
 package com.signora.app.ui.lesson
 
+import androidx.compose.runtime.LaunchedEffect
+import com.signora.app.ui.achievements.AchievementInlineCard
+import com.signora.app.R
+import androidx.compose.ui.res.stringResource
 import com.signora.app.ui.theme.SignifyMotion
 import androidx.compose.animation.core.tween
 import androidx.activity.compose.BackHandler
@@ -90,7 +94,7 @@ fun LessonScreen(container: AppContainer, lessonId: String, onClose: () -> Unit)
     val vm: LessonViewModel = viewModel(
         key = "lesson-$lessonId",
         factory = simpleFactory {
-            LessonViewModel(lessonId, container.content, container.attemptLog, SignCheck(RecognizerProvider.create(appContext)))
+            LessonViewModel(lessonId, container.content, container.attemptLog, SignCheck(RecognizerProvider.create(appContext)), container.achievements)
         },
     )
     val ui by vm.ui.collectAsStateWithLifecycle()
@@ -100,13 +104,13 @@ fun LessonScreen(container: AppContainer, lessonId: String, onClose: () -> Unit)
 
     if (confirmExit) {
         SignifyDialog(
-            title = "Выйти из урока?",
-            text = "Ответы сохранятся, но уровень не засчитается.",
-            confirm = "Выйти",
+            title = stringResource(R.string.lesson_exit_title),
+            text = stringResource(R.string.lesson_exit_text),
+            confirm = stringResource(R.string.action_sign_out),
             // Сначала убираем диалог, потом закрываем экран. Иначе диалог с затемнением
             // оставался поверх уходящего урока до конца анимации — экран «замирал».
             onConfirm = { confirmExit = false; onClose() },
-            dismiss = "Продолжить урок",
+            dismiss = stringResource(R.string.lesson_continue),
             onDismiss = { confirmExit = false },
             pose = MascotPose.Reading,
         )
@@ -116,11 +120,17 @@ fun LessonScreen(container: AppContainer, lessonId: String, onClose: () -> Unit)
         when (val state = ui) {
             LessonUi.Loading -> LoadingView()
             is LessonUi.NotFound -> Column(Modifier.fillMaxSize()) {
-                EmptyView("Урок «${state.lessonId}» скоро появится", Modifier.weight(1f))
-                PrimaryButton("Назад", onClose, Modifier.padding(SignifyTheme.spacing.md))
+                EmptyView(stringResource(R.string.lesson_soon, state.lessonId), Modifier.weight(1f))
+                PrimaryButton(stringResource(R.string.action_back), onClose, Modifier.padding(SignifyTheme.spacing.md))
             }
             is LessonUi.Playing -> Playing(state, vm, onExit = { confirmExit = true })
-            is LessonUi.Finished -> ResultScreen(state, onReview = vm::reviewMistakes, onClose = onClose)
+            is LessonUi.Finished -> {
+                // Новые достижения показаны плашками на итоге — отмечаем их как показанные.
+                LaunchedEffect(state.newAchievements) {
+                    if (state.newAchievements.isNotEmpty()) vm.achievementsShown(state.newAchievements.map { it.id })
+                }
+                ResultScreen(state, onReview = vm::reviewMistakes, onClose = onClose)
+            }
         }
     }
 }
@@ -132,7 +142,7 @@ private fun Playing(state: LessonUi.Playing, vm: LessonViewModel, onExit: () -> 
             Modifier.fillMaxWidth().padding(horizontal = SignifyTheme.spacing.sm),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onExit) { Icon(Icons.Filled.Close, contentDescription = "Выйти из урока") }
+            IconButton(onClick = onExit) { Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.lesson_exit_cd)) }
             SignifyProgressBar(
                 (state.done + if (state.grade != null && !state.retryRound) 1 else 0).toFloat() / state.total,
                 Modifier.weight(1f).padding(horizontal = SignifyTheme.spacing.sm),
@@ -142,7 +152,7 @@ private fun Playing(state: LessonUi.Playing, vm: LessonViewModel, onExit: () -> 
         }
         if (state.retryRound) {
             Text(
-                "Исправляем ошибки",
+                stringResource(R.string.lesson_fixing),
                 style = MaterialTheme.typography.labelLarge,
                 color = SignifyTheme.colors.warning,
                 modifier = Modifier.padding(horizontal = SignifyTheme.spacing.md),
@@ -208,12 +218,12 @@ private fun ExerciseContent(state: LessonUi.Playing, vm: LessonViewModel) {
 private fun Feedback(exercise: Exercise, grade: Grade, onContinue: () -> Unit) {
     val colors = SignifyTheme.colors
     val (title, icon, container, content) = when {
-        !exercise.graded -> Quad("Запомнили!", Icons.Filled.CheckCircle, colors.successContainer, colors.onSuccessContainer)
-        grade.skipped -> Quad("Пропустили", Icons.Filled.SkipNext, MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant)
-        grade.unchecked -> Quad("Тренировка засчитана", Icons.Filled.CheckCircle, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
-        grade.correct && grade.fixedMistakes > 0 -> Quad("Диалог завершён", Icons.Filled.CheckCircle, colors.successContainer, colors.onSuccessContainer)
-        grade.correct -> Quad("Верно!", Icons.Filled.CheckCircle, colors.successContainer, colors.onSuccessContainer)
-        else -> Quad("Пока неверно", Icons.Filled.Cancel, colors.errorContainer, colors.onErrorContainer)
+        !exercise.graded -> Quad(stringResource(R.string.fb_remembered), Icons.Filled.CheckCircle, colors.successContainer, colors.onSuccessContainer)
+        grade.skipped -> Quad(stringResource(R.string.fb_skipped), Icons.Filled.SkipNext, MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant)
+        grade.unchecked -> Quad(stringResource(R.string.fb_practice_counted), Icons.Filled.CheckCircle, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
+        grade.correct && grade.fixedMistakes > 0 -> Quad(stringResource(R.string.fb_dialog_done), Icons.Filled.CheckCircle, colors.successContainer, colors.onSuccessContainer)
+        grade.correct -> Quad(stringResource(R.string.fb_correct), Icons.Filled.CheckCircle, colors.successContainer, colors.onSuccessContainer)
+        else -> Quad(stringResource(R.string.fb_wrong), Icons.Filled.Cancel, colors.errorContainer, colors.onErrorContainer)
     }
     Surface(
         color = container,
@@ -230,23 +240,23 @@ private fun Feedback(exercise: Exercise, grade: Grade, onContinue: () -> Unit) {
                 Text(title, style = MaterialTheme.typography.titleLarge)
             }
             if (exercise.graded && !grade.correct && !grade.skipped && grade.correctAnswer != null) {
-                Text("Правильный ответ: ${grade.correctAnswer}", style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.fb_right_answer, grade.correctAnswer ?: ""), style = MaterialTheme.typography.titleMedium)
             }
             if (exercise.graded && !grade.correct && !grade.skipped) {
-                Text("Вернёмся к этому заданию в конце урока.")
+                Text(stringResource(R.string.fb_back_later))
             }
             if (grade.correct && grade.fixedMistakes > 0) {
-                Text("Ошибок по ходу: ${grade.fixedMistakes}. Ты их исправил, диалог засчитан.")
+                Text(stringResource(R.string.fb_dialog_fixed, grade.fixedMistakes))
             }
             if (grade.unchecked) {
-                Text("Жест не проверялся: ИИ-проверка появится позже. Сравни себя с эталоном сам.")
+                Text(stringResource(R.string.fb_unchecked))
             } else if (exercise.graded) {
                 exercise.explanation?.let { Text(it) }
             }
             Spacer(Modifier.height(SignifyTheme.spacing.sm))
             val good = grade.correct || grade.skipped || !exercise.graded
             PrimaryButton(
-                "Продолжить",
+                stringResource(R.string.action_continue),
                 onContinue,
                 containerColor = if (good) colors.success else MaterialTheme.colorScheme.error,
                 contentColor = if (good) colors.onSuccess else MaterialTheme.colorScheme.onError,
@@ -270,7 +280,7 @@ private fun ResultScreen(state: LessonUi.Finished, onReview: () -> Unit, onClose
         Spacer(Modifier.height(SignifyTheme.spacing.md))
         Mascot(MascotPose.Cheer, 200.dp)
         Text(
-            if (state.isReview) "Ошибки исправлены!" else "Уровень пройден!",
+            if (state.isReview) stringResource(R.string.result_review_done) else stringResource(R.string.result_level_done),
             style = MaterialTheme.typography.headlineMedium,
             textAlign = TextAlign.Center,
         )
@@ -278,49 +288,50 @@ private fun ResultScreen(state: LessonUi.Finished, onReview: () -> Unit, onClose
         Row(horizontalArrangement = Arrangement.spacedBy(SignifyTheme.spacing.sm)) {
             SignifyCard(Modifier.weight(1f)) {
                 Text(
-                    "Опыт",
+                    stringResource(R.string.result_xp),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 // Число появляется, когда награда посчитана (повторы дают меньше).
                 Text(
-                    state.award?.let { "+${it.xp} XP" } ?: "…",
+                    state.award?.let { stringResource(R.string.result_xp_value, it.xp) } ?: "…",
                     style = MaterialTheme.typography.titleLarge,
                 )
             }
-            Stat("Точность", "${(r.accuracy * 100).toInt()}%", Modifier.weight(1f))
-            Stat("Время", "$minutes мин", Modifier.weight(1f))
+            Stat(stringResource(R.string.result_accuracy), stringResource(R.string.percent, (r.accuracy * 100).toInt()), Modifier.weight(1f))
+            Stat(stringResource(R.string.result_time), stringResource(R.string.minutes_short, minutes.toInt()), Modifier.weight(1f))
         }
         when (state.award?.kind) {
             ReplayXp.Kind.Replay -> Text(
-                "Это повтор: он приносит половину опыта.",
+                stringResource(R.string.result_replay_half),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
             ReplayXp.Kind.NoReward -> Text(
-                "Сегодня этот урок уже приносил опыт за повтор. Завтра повтор снова даст XP.",
+                stringResource(R.string.result_replay_none),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
             else -> Unit
         }
+        state.newAchievements.forEach { AchievementInlineCard(it) }
         if (r.newSignIds.isNotEmpty()) {
-            Text("Новых жестов: ${r.newSignIds.size}", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.result_new_signs, r.newSignIds.size), style = MaterialTheme.typography.titleMedium)
         }
         if (r.mistakes.isNotEmpty()) {
             SectionCard {
-                Text("Где были ошибки: ${r.mistakes.size}", style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.result_mistakes, r.mistakes.size), style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "Короткое повторение поможет запомнить их лучше.",
+                    stringResource(R.string.result_review_hint),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
         Spacer(Modifier.weight(1f))
-        PrimaryButton("Продолжить", onClose)
-        if (r.mistakes.isNotEmpty()) SecondaryButton("Повторить ошибки", onReview)
+        PrimaryButton(stringResource(R.string.action_continue), onClose)
+        if (r.mistakes.isNotEmpty()) SecondaryButton(stringResource(R.string.result_review), onReview)
     }
     Confetti()
     }

@@ -1,5 +1,7 @@
 package com.signora.app.ui.designsystem
 
+import androidx.annotation.StringRes
+import androidx.compose.ui.res.stringResource
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
@@ -25,15 +27,15 @@ import com.signora.app.R
  */
 
 /** Позы маскота и где их уместно показывать. */
-enum class MascotPose(@DrawableRes val res: Int, val description: String, /** ширина / высота картинки */ val aspect: Float) {
+enum class MascotPose(@DrawableRes val res: Int, @StringRes val description: Int, /** ширина / высота картинки */ val aspect: Float) {
     /** Приветствие, онбординг, главная. */
-    Hello(R.drawable.mascot_hello, "Барс Signify машет лапой", 404f / 548f),
+    Hello(R.drawable.mascot_hello, R.string.mascot_hello, 404f / 548f),
     /** Учёба, план, подсказки. */
-    Reading(R.drawable.mascot_reading, "Барс Signify читает книгу", 414f / 456f),
+    Reading(R.drawable.mascot_reading, R.string.mascot_reading, 414f / 456f),
     /** Пустые экраны, «скоро», ожидание. Картинка широкая (лежит). */
-    Sleeping(R.drawable.mascot_sleeping, "Барс Signify спит", 646f / 290f),
+    Sleeping(R.drawable.mascot_sleeping, R.string.mascot_sleeping, 646f / 290f),
     /** Успех: урок пройден. */
-    Cheer(R.drawable.mascot_cheer, "Барс Signify радуется", 404f / 540f),
+    Cheer(R.drawable.mascot_cheer, R.string.mascot_cheer, 404f / 540f),
 }
 
 /**
@@ -47,7 +49,7 @@ fun Mascot(pose: MascotPose, size: Dp, modifier: Modifier = Modifier, animated: 
     val h = if (pose.aspect >= 1f) size / pose.aspect else size
     Image(
         painter = painterResource(pose.res),
-        contentDescription = pose.description,
+        contentDescription = stringResource(pose.description),
         contentScale = ContentScale.Fit,
         modifier = modifier.size(w, h).gentleFloat(animated),
     )

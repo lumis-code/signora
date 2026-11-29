@@ -1,5 +1,13 @@
 package com.signora.app.ui.settings
 
+import com.signora.app.ui.onboarding.SignLanguageCard
+import com.signora.app.domain.model.SignLanguages
+import com.signora.app.domain.locale.AppLocale
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.runtime.remember
+import com.signora.app.ui.title
+import com.signora.app.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -75,12 +83,36 @@ fun SettingsScreen(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(SignifyTheme.spacing.md),
             verticalArrangement = Arrangement.spacedBy(SignifyTheme.spacing.sm),
         ) {
-            Text("Настройки", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
+            Text(stringResource(R.string.tab_settings), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
 
-            Section("Тема")
+            // Два независимых выбора: язык интерфейса и изучаемый жестовый язык.
+            Section(stringResource(R.string.settings_app_language))
+            val currentLocale by container.appLocale.locale.collectAsStateWithLifecycle()
+            AppLocale.supported.forEach { locale ->
+                OptionCard(
+                    title = locale.nativeName,
+                    icon = Icons.Filled.Language,
+                    state = if (locale == currentLocale) OptionState.Selected else OptionState.Idle,
+                    onClick = { container.appLocale.set(locale) },
+                )
+            }
+
+            Section(stringResource(R.string.settings_learning_language))
+            SignLanguages.all.forEach { language ->
+                SignLanguageCard(language, selected = profile.languageCode == language.id) {
+                    if (language.available) scope.launch { container.profile.update { it.copy(languageCode = language.id) } }
+                }
+            }
+            Text(
+                stringResource(R.string.settings_learning_language_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            Section(stringResource(R.string.settings_theme))
             ThemeMode.entries.forEach { m ->
                 OptionCard(
-                    title = m.title,
+                    title = m.title(),
                     icon = when (m) {
                         ThemeMode.SYSTEM -> Icons.Filled.BrightnessAuto
                         ThemeMode.LIGHT -> Icons.Filled.LightMode
@@ -91,37 +123,37 @@ fun SettingsScreen(
                 )
             }
 
-            Section("Сколько заниматься в день")
+            Section(stringResource(R.string.settings_daily))
             DailyGoal.entries.forEach { g ->
                 OptionCard(
-                    title = g.title,
+                    title = g.title(),
                     icon = Icons.Filled.AccessTime,
                     state = if (g == profile.dailyGoal) OptionState.Selected else OptionState.Idle,
                     onClick = { scope.launch { container.profile.update { it.copy(dailyGoal = g) } } },
                 )
             }
 
-            Section("Аккаунт")
+            Section(stringResource(R.string.settings_account))
             SignifyCard {
-                Text(if (guest) "Гость" else user?.name.orEmpty(), style = MaterialTheme.typography.titleMedium)
+                Text(if (guest) stringResource(R.string.guest) else user?.name.orEmpty(), style = MaterialTheme.typography.titleMedium)
                 Text(
-                    if (guest) "Прогресс хранится только на этом телефоне" else user?.email.orEmpty(),
+                    if (guest) stringResource(R.string.settings_guest_note) else user?.email.orEmpty(),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(SignifyTheme.spacing.sm))
-                if (guest) SecondaryButton("Создать аккаунт", onSignIn)
-                else QuietButton("Выйти", onSignOut)
+                if (guest) SecondaryButton(stringResource(R.string.settings_create_account), onSignIn)
+                else QuietButton(stringResource(R.string.action_sign_out), onSignOut)
             }
 
-            Section("Для показа")
+            Section(stringResource(R.string.settings_demo_section))
             SignifyCard(onClick = onOpenDemo) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Filled.Science, null, tint = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.padding(start = SignifyTheme.spacing.sm))
                     Column(Modifier.weight(1f)) {
-                        Text("Демо заданий", style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.settings_demo), style = MaterialTheme.typography.titleMedium)
                         Text(
-                            "Все 6 типов заданий на демонстрационных данных",
+                            stringResource(R.string.settings_demo_sub),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -131,13 +163,13 @@ fun SettingsScreen(
                 }
             }
 
-            Section("О приложении")
+            Section(stringResource(R.string.settings_about))
             SignifyCard {
                 BrandLogo(height = 30.dp)
                 Spacer(Modifier.height(SignifyTheme.spacing.sm))
-                Text("Версия ${BuildConfigInfo.versionName(container)}", style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.settings_version, BuildConfigInfo.versionName(container)), style = MaterialTheme.typography.bodyMedium)
                 Text(
-                    "Шрифт Nunito — SIL Open Font License 1.1. Видео камеры обрабатывается только на телефоне.",
+                    stringResource(R.string.settings_about_text),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -167,20 +199,20 @@ fun DemoLessonsScreen(container: AppContainer, onOpenLesson: (String) -> Unit, o
     ContentWidth {
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад") }
-                Text("Демо заданий", style = MaterialTheme.typography.titleLarge)
+                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back)) }
+                Text(stringResource(R.string.settings_demo), style = MaterialTheme.typography.titleLarge)
             }
             val list = lessons
             when {
                 list == null -> LoadingView()
-                list.isEmpty() -> EmptyView("Демо-уроков нет")
+                list.isEmpty() -> EmptyView(stringResource(R.string.demo_none))
                 else -> LazyColumn(
                     contentPadding = PaddingValues(SignifyTheme.spacing.md),
                     verticalArrangement = Arrangement.spacedBy(SignifyTheme.spacing.md),
                 ) {
                     item {
                         Text(
-                            "Демонстрационные уроки: показывают все типы заданий. Жесты в них не настоящие, видео пока нет.",
+                            stringResource(R.string.demo_note),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -190,7 +222,7 @@ fun DemoLessonsScreen(container: AppContainer, onOpenLesson: (String) -> Unit, o
                                 Column(Modifier.weight(1f)) {
                                     Text(l.title, style = MaterialTheme.typography.titleMedium)
                                     Text(
-                                        l.exercises.map { it.type }.distinct().joinToString(" · ") { typeName(it) },
+                                        l.exercises.map { it.type }.distinct().map { typeName(it) }.joinToString(" · "),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -205,12 +237,13 @@ fun DemoLessonsScreen(container: AppContainer, onOpenLesson: (String) -> Unit, o
     }
 }
 
+@Composable
 private fun typeName(type: String) = when (type) {
-    "watch_learn" -> "новый жест"
-    "recognize" -> "узнай"
-    "choose_sign" -> "выбери жест"
-    "recall" -> "вспомни"
-    "practice" -> "камера"
-    "conversation" -> "диалог"
+    "watch_learn" -> stringResource(R.string.type_watch_learn)
+    "recognize" -> stringResource(R.string.type_recognize)
+    "choose_sign" -> stringResource(R.string.type_choose_sign)
+    "recall" -> stringResource(R.string.type_recall)
+    "practice" -> stringResource(R.string.type_practice)
+    "conversation" -> stringResource(R.string.type_conversation)
     else -> type
 }

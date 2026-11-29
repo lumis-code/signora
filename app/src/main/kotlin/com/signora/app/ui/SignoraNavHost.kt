@@ -1,5 +1,9 @@
 package com.signora.app.ui
 
+import com.signora.app.ui.achievements.AchievementsScreen
+import androidx.annotation.StringRes
+import com.signora.app.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -85,20 +89,21 @@ object Routes {
     const val DEMO = "demo"
     const val LESSON = "lesson/{lessonId}"
     const val SHOP = "shop"
+    const val ACHIEVEMENTS = "achievements"
     fun chapter(id: String) = "chapter/$id"
     fun level(id: String) = "level/$id"
     fun lesson(id: String) = "lesson/$id"
 }
 
-private data class Tab(val route: String, val label: String, val icon: ImageVector, val selectedIcon: ImageVector)
+private data class Tab(val route: String, @StringRes val label: Int, val icon: ImageVector, val selectedIcon: ImageVector)
 
 private val tabRoutes = setOf(Routes.HOME, Routes.COURSE, Routes.PROGRESS, Routes.SETTINGS)
 
 private val tabs = listOf(
-    Tab(Routes.HOME, "Главная", Icons.Outlined.Home, Icons.Filled.Home),
-    Tab(Routes.COURSE, "Курс", Icons.Outlined.Map, Icons.Filled.Map),
-    Tab(Routes.PROGRESS, "Прогресс", Icons.Outlined.Insights, Icons.Filled.Insights),
-    Tab(Routes.SETTINGS, "Настройки", Icons.Outlined.Settings, Icons.Filled.Settings),
+    Tab(Routes.HOME, R.string.tab_home, Icons.Outlined.Home, Icons.Filled.Home),
+    Tab(Routes.COURSE, R.string.tab_course, Icons.Outlined.Map, Icons.Filled.Map),
+    Tab(Routes.PROGRESS, R.string.tab_progress, Icons.Outlined.Insights, Icons.Filled.Insights),
+    Tab(Routes.SETTINGS, R.string.tab_settings, Icons.Outlined.Settings, Icons.Filled.Settings),
 )
 
 @Composable
@@ -112,6 +117,9 @@ fun SignoraNavHost(container: AppContainer) {
         BrandSplash()
         return
     }
+
+    // Имя гостя хранится служебным словом; на экранах показываем переведённое «Гость»/«друг».
+    val displayName = current.user?.takeIf { it.email != com.signora.app.data.auth.LocalAuthRepository.GUEST_EMAIL }?.name
 
     // Стартовый экран выбираем один раз, дальше переходы делает навигация.
     val start = remember { if (currentProfile.onboardingCompleted) Routes.HOME else Routes.ONBOARDING }
@@ -199,7 +207,7 @@ fun SignoraNavHost(container: AppContainer) {
             tab(Routes.HOME) { e ->
                 HomeScreen(
                     container = container,
-                    userName = current.user?.name,
+                    userName = displayName,
                     onOpenLevel = { e.go(Routes.level(it)) },
                     onOpenChapter = { e.go(Routes.chapter(it)) },
                     onOpenShop = { e.go(Routes.SHOP) },
@@ -225,7 +233,15 @@ fun SignoraNavHost(container: AppContainer) {
                 )
             }
             tab(Routes.PROGRESS) { e ->
-                ProgressScreen(container = container, userName = current.user?.name, onOpenShop = { e.go(Routes.SHOP) })
+                ProgressScreen(
+                    container = container,
+                    userName = displayName,
+                    onOpenShop = { e.go(Routes.SHOP) },
+                    onOpenAchievements = { e.go(Routes.ACHIEVEMENTS) },
+                )
+            }
+            page(Routes.ACHIEVEMENTS) { e ->
+                AchievementsScreen(container = container, onBack = { e.back() })
             }
             page(Routes.SHOP) { e ->
                 ShopScreen(container = container, onBack = { e.back() })
@@ -296,7 +312,7 @@ private fun BottomTabs(nav: NavHostController, route: String?) {
                     }
                 },
                 icon = { Icon(if (selected) tab.selectedIcon else tab.icon, contentDescription = null) },
-                label = { Text(tab.label, style = MaterialTheme.typography.labelMedium) },
+                label = { Text(stringResource(tab.label), style = MaterialTheme.typography.labelMedium) },
                 colors = NavigationBarItemDefaults.colors(
                     selectedIconColor = MaterialTheme.colorScheme.primary,
                     selectedTextColor = MaterialTheme.colorScheme.primary,

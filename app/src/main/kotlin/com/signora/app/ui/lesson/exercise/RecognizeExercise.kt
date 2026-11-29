@@ -1,5 +1,7 @@
 package com.signora.app.ui.lesson.exercise
 
+import com.signora.app.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -24,11 +26,11 @@ fun RecognizeExercise(
     onPick: (String) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(SignifyTheme.spacing.sm)) {
-        Text("Что означает этот жест?", style = MaterialTheme.typography.titleLarge)
+        Text(stringResource(R.string.ex_recognize_title), style = MaterialTheme.typography.titleLarge)
         Spacer(Modifier.height(SignifyTheme.spacing.xs))
         SignVideo(
-            exercise.video, label = "загадка", mock = mock,
-            noVideoHint = "Подсказка, пока нет видео: это «${exercise.answer}»",
+            exercise.video, label = stringResource(R.string.ex_riddle), mock = mock,
+            noVideoHint = stringResource(R.string.ex_hint_answer, exercise.answer),
         )
         Spacer(Modifier.height(SignifyTheme.spacing.sm))
         exercise.options.forEach { option ->

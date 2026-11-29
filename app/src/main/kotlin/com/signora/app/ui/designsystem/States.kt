@@ -1,5 +1,7 @@
 package com.signora.app.ui.designsystem
 
+import com.signora.app.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,19 +41,20 @@ fun <T> StateContent(
     state: UiState<T>,
     onRetry: (() -> Unit)? = null,
     isEmpty: (T) -> Boolean = { false },
-    emptyText: String = "Здесь пока ничего нет",
+    emptyText: String? = null,
     content: @Composable (T) -> Unit,
 ) {
     when (state) {
         UiState.Loading -> LoadingView()
         is UiState.Error -> ErrorView(state.message, onRetry)
-        is UiState.Ready -> if (isEmpty(state.data)) EmptyView(emptyText) else content(state.data)
+        is UiState.Ready -> if (isEmpty(state.data)) EmptyView(emptyText ?: stringResource(R.string.empty)) else content(state.data)
     }
 }
 
 @Composable
 fun LoadingView(modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxSize().semantics { contentDescription = "Загрузка" }, contentAlignment = Alignment.Center) {
+    val cd = stringResource(R.string.loading)
+    Box(modifier.fillMaxSize().semantics { contentDescription = cd }, contentAlignment = Alignment.Center) {
         CircularProgressIndicator()
     }
 }
@@ -61,12 +64,12 @@ fun ErrorView(message: String, onRetry: (() -> Unit)?, modifier: Modifier = Modi
     CenteredMessage(modifier) {
         Icon(Icons.Filled.ErrorOutline, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.error)
         Spacer(Modifier.height(SignifyTheme.spacing.md))
-        Text("Что-то пошло не так", style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+        Text(stringResource(R.string.error_title), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
         Spacer(Modifier.height(SignifyTheme.spacing.sm))
-        Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        Text(errorText(message), color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         if (onRetry != null) {
             Spacer(Modifier.height(SignifyTheme.spacing.lg))
-            PrimaryButton("Попробовать снова", onRetry)
+            PrimaryButton(stringResource(R.string.action_retry), onRetry)
         }
     }
 }
@@ -87,4 +90,16 @@ private fun CenteredMessage(modifier: Modifier, content: @Composable () -> Unit)
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) { content() }
+}
+
+/** Коды ошибок для экрана ошибки. Текст — в string resources. */
+object UiErrors {
+    const val LOAD_FAILED = "load_failed"
+    const val COURSE_NOT_FOUND = "course_not_found"
+}
+
+@Composable
+private fun errorText(code: String): String = when (code) {
+    UiErrors.COURSE_NOT_FOUND -> stringResource(R.string.error_course_not_found)
+    else -> stringResource(R.string.error_load_failed)
 }

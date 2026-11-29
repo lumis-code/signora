@@ -1,5 +1,10 @@
 package com.signora.app.ui.onboarding
 
+import com.signora.app.domain.model.SignLanguage
+import com.signora.app.domain.profile.signLanguageId
+import com.signora.app.data.content.LocalCourseCatalog
+import com.signora.app.domain.catalog.CourseCatalog
+import com.signora.app.ui.designsystem.UiErrors
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.signora.app.data.auth.AuthRepository
@@ -22,7 +27,13 @@ import kotlinx.coroutines.launch
 
 /** Шаги онбординга. Необязательные можно пропустить. */
 enum class OnboardingStep(val optional: Boolean) {
-    WELCOME(false), GOAL(true), LEVEL(true), DAILY(false), REMINDER(true), PLACEMENT(true), PLAN(false)
+    /** Экран 1: знакомство с Signify. */
+    WELCOME(false),
+    /** Экран 2: язык интерфейса (предложен язык телефона, можно сменить). */
+    APP_LANGUAGE(false),
+    /** Экран 3: изучаемый жестовый язык. */
+    SIGN_LANGUAGE(false),
+    GOAL(true), LEVEL(true), DAILY(false), REMINDER(true), PLACEMENT(true), PLAN(false)
 }
 
 /** Состояние теста уровня на экране. */
@@ -36,6 +47,8 @@ data class PlacementUi(
 
 data class OnboardingState(
     val step: OnboardingStep = OnboardingStep.WELCOME,
+    /** Направление последнего перехода: вперёд — экран уезжает влево, назад — вправо. */
+    val forward: Boolean = true,
     val profile: UserProfile = UserProfile(),
     val placement: PlacementUi? = null,
     val placementLoading: Boolean = false,
@@ -59,11 +72,16 @@ class OnboardingViewModel(
     private val auth: AuthRepository,
     private val reminders: Reminders?,
     private val clock: () -> Long = System::currentTimeMillis,
+    private val catalog: CourseCatalog = LocalCourseCatalog(content),
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(OnboardingState())
     val state: StateFlow<OnboardingState> = _state
 
+    /** Только доступный язык: у «Скоро» курса ещё нет. */
+    fun selectSignLanguage(language: SignLanguage) {
+        if (language.available) edit { it.copy(languageCode = language.id) }
+    }
     fun selectGoal(goal: LearningGoal) = edit { it.copy(goal = goal) }
     fun selectLevel(level: SelfLevel) = edit { it.copy(selfLevel = level) }
     fun selectDaily(goal: DailyGoal) = edit { it.copy(dailyGoal = goal) }
@@ -81,18 +99,29 @@ class OnboardingViewModel(
         next()
     }
 
+    /** Время последнего перехода: двойное нажатие «Дальше» не должно перескакивать шаг. */
+    private var lastMoveMs = 0L
+    private fun canMove(): Boolean {
+        val now = clock()
+        if (now - lastMoveMs < MOVE_GUARD_MS) return false
+        lastMoveMs = now
+        return true
+    }
+
     fun next() {
         val s = _state.value
         val steps = s.steps
         val nextStep = steps.getOrNull(steps.indexOf(s.step) + 1) ?: return
-        _state.update { it.copy(step = nextStep) }
+        if (!canMove()) return
+        _state.update { it.copy(step = nextStep, forward = true) }
         if (nextStep == OnboardingStep.PLAN) buildPlan()
     }
 
     fun back() {
         val s = _state.value
         val prev = s.steps.getOrNull(s.steps.indexOf(s.step) - 1) ?: return
-        _state.update { it.copy(step = prev, placement = if (prev == OnboardingStep.PLACEMENT) null else it.placement) }
+        if (!canMove()) return
+        _state.update { it.copy(step = prev, forward = false, placement = if (prev == OnboardingStep.PLACEMENT) null else it.placement) }
     }
 
     // --- тест уровня ---
@@ -100,10 +129,9 @@ class OnboardingViewModel(
     fun startPlacement() {
         _state.update { it.copy(placementLoading = true, error = null) }
         viewModelScope.launch {
-            val language = _state.value.profile.languageCode
-            val course = content.course(language)
+            val course = catalog.courseFor(_state.value.profile.signLanguageId)
             if (course == null) {
-                _state.update { it.copy(placementLoading = false, error = "Курс не найден") }
+                _state.update { it.copy(placementLoading = false, error = UiErrors.COURSE_NOT_FOUND) }
                 return@launch
             }
             val lessons = course.modules.flatMap { it.lessons }.mapNotNull { content.lesson(it.id) }
@@ -140,14 +168,14 @@ class OnboardingViewModel(
     private fun buildPlan() {
         viewModelScope.launch {
             val profile = _state.value.profile
-            val course = _state.value.course ?: content.course(profile.languageCode)
+            val course = _state.value.course ?: catalog.courseFor(profile.signLanguageId)
             if (course == null) {
-                _state.update { it.copy(error = "Курс не найден") }
+                _state.update { it.copy(error = UiErrors.COURSE_NOT_FOUND) }
                 return@launch
             }
             val plan = PlanGenerator.build(
                 profile, course,
-                availableLessonIds = content.availableLessonIds(profile.languageCode),
+                availableLessonIds = content.availableLessonIds(profile.signLanguageId),
                 completedLessonIds = emptySet(),
             )
             _state.update { it.copy(course = course, plan = plan, error = null) }
@@ -167,3 +195,6 @@ class OnboardingViewModel(
 
     private fun edit(change: (UserProfile) -> UserProfile) = _state.update { it.copy(profile = change(it.profile)) }
 }
+
+/** Защита от двойного нажатия «Дальше» (короче анимации перехода в 250 мс). */
+private const val MOVE_GUARD_MS = 200L

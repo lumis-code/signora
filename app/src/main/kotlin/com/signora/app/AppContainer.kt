@@ -1,5 +1,9 @@
 package com.signora.app
 
+import com.signora.app.data.achievements.AchievementRepository
+import com.signora.app.data.settings.AppLocaleStore
+import com.signora.app.data.content.LocalCourseCatalog
+import com.signora.app.domain.catalog.CourseCatalog
 import android.content.Context
 import androidx.datastore.preferences.preferencesDataStore
 import com.signora.app.data.auth.AuthRepository
@@ -30,8 +34,14 @@ class AppContainer(context: Context) {
     val auth: AuthRepository = LocalAuthRepository(store)
     val profile: ProfileRepository = DataStoreProfileRepository(store)
     val content: ContentRepository = AssetContentRepository(app.assets)
+    /** Каталог жестовых языков и курсов. Сейчас локальный; серверный подключается здесь. */
+    val catalog: CourseCatalog = LocalCourseCatalog(content)
+    /** Язык интерфейса (не путать с изучаемым жестовым языком в профиле). */
+    val appLocale: AppLocaleStore = AppLocaleStore(app)
     /** Магазин, инвентарь, заморозки серии. Баланс XP считается из того же журнала уроков. */
     val economy: EconomyRepository by lazy { EconomyRepository(db) }
+    /** Достижения: считаются из того же журнала, награда — XP в общий баланс. */
+    val achievements: AchievementRepository by lazy { AchievementRepository(db, content, catalog) }
     private val roomLog by lazy { RoomAttemptLog(db.progressDao(), store, frozenDays = economy.frozenDays) }
     val attemptLog: AttemptLog get() = roomLog
     val reminders: Reminders = Reminders(app)

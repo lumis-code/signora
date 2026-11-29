@@ -1,5 +1,21 @@
 package com.signora.app.ui.onboarding
 
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideInHorizontally
+import com.signora.app.ui.shortTitle
+import com.signora.app.domain.model.SignLanguages
+import com.signora.app.domain.model.SignLanguage
+import com.signora.app.domain.locale.AppLocale
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.runtime.remember
+import com.signora.app.ui.subtitle
+import com.signora.app.ui.title
+import com.signora.app.R
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.BackHandler
@@ -89,6 +105,9 @@ fun OnboardingScreen(
         OnboardingViewModel(container.profile, container.content, container.auth, container.reminders)
     })
     val state by vm.state.collectAsStateWithLifecycle()
+    val appLocale by container.appLocale.locale.collectAsStateWithLifecycle()
+    // Язык телефона — подсказка «Язык телефона» на карточке.
+    val systemLocale = remember { container.appLocale.systemTags().firstNotNullOfOrNull { AppLocale.byTag(it) } }
 
     BackHandler(enabled = state.step != OnboardingStep.WELCOME) { vm.back() }
 
@@ -103,22 +122,40 @@ fun OnboardingScreen(
             }
             AnimatedContent(
                 targetState = state.step,
-                transitionSpec = { fadeIn() togetherWith fadeOut() },
+                // Вперёд: новый экран въезжает справа, старый уходит влево (назад — наоборот).
+                // Без масштабирования; 250 мс; fade немного короче сдвига, чтобы не было «пустого» кадра.
+                transitionSpec = {
+                    val dir = if (state.forward) 1 else -1
+                    val slide = tween<IntOffset>(STEP_MS, easing = FastOutSlowInEasing)
+                    (slideInHorizontally(slide) { dir * it / 3 } + fadeIn(tween(STEP_MS - 50, delayMillis = 50))) togetherWith
+                        (slideOutHorizontally(slide) { -dir * it / 3 } + fadeOut(tween(STEP_MS - 100)))
+                },
                 label = "onboarding-step",
                 modifier = Modifier.weight(1f),
             ) { step ->
                 when (step) {
-                    OnboardingStep.WELCOME -> Welcome(onStart = vm::next, onSignIn = onSignIn)
+                    OnboardingStep.WELCOME -> WelcomeScreen(onStart = vm::next, onSignIn = onSignIn)
+                    OnboardingStep.APP_LANGUAGE -> AppLanguageScreen(
+                        current = appLocale,
+                        systemSuggestion = systemLocale,
+                        onSelect = container.appLocale::set,
+                        onContinue = vm::next,
+                    )
+                    OnboardingStep.SIGN_LANGUAGE -> SignLanguageScreen(
+                        selectedId = state.profile.languageCode,
+                        onSelect = vm::selectSignLanguage,
+                        onContinue = vm::next,
+                    )
                     OnboardingStep.GOAL -> Choice(
-                        title = "Зачем ты учишь жестовый язык?",
-                        subtitle = "Подберём темы под твою цель",
+                        title = stringResource(R.string.onb_goal_title),
+                        subtitle = stringResource(R.string.onb_goal_sub),
                         canContinue = state.profile.goal != null,
                         onContinue = vm::next,
                     ) {
                         LearningGoal.entries.forEach { goal ->
                             OptionCard(
-                                title = goal.title,
-                                subtitle = goal.subtitle,
+                                title = goal.title(),
+                                subtitle = goal.subtitle(),
                                 icon = goalIcon(goal),
                                 state = if (state.profile.goal == goal) OptionState.Selected else OptionState.Idle,
                                 onClick = { vm.selectGoal(goal) },
@@ -126,28 +163,28 @@ fun OnboardingScreen(
                         }
                     }
                     OnboardingStep.LEVEL -> Choice(
-                        title = "Как хорошо ты знаешь РЖЯ?",
-                        subtitle = "Если знаешь что-то, предложим короткий тест",
+                        title = stringResource(R.string.onb_level_title, (SignLanguages.byId(state.profile.languageCode) ?: SignLanguages.DEFAULT).shortTitle()),
+                        subtitle = stringResource(R.string.onb_level_sub),
                         canContinue = state.profile.selfLevel != null,
                         onContinue = vm::next,
                     ) {
                         SelfLevel.entries.forEach { level ->
                             OptionCard(
-                                title = level.title,
+                                title = level.title(),
                                 state = if (state.profile.selfLevel == level) OptionState.Selected else OptionState.Idle,
                                 onClick = { vm.selectLevel(level) },
                             )
                         }
                     }
                     OnboardingStep.DAILY -> Choice(
-                        title = "Сколько времени в день?",
-                        subtitle = "Лучше понемногу, но каждый день",
+                        title = stringResource(R.string.onb_daily_title),
+                        subtitle = stringResource(R.string.onb_daily_sub),
                         canContinue = true,
                         onContinue = vm::next,
                     ) {
                         DailyGoal.entries.forEach { goal ->
                             OptionCard(
-                                title = goal.title,
+                                title = goal.title(),
                                 subtitle = dailySubtitle(goal),
                                 icon = Icons.Filled.AccessTime,
                                 state = if (state.profile.dailyGoal == goal) OptionState.Selected else OptionState.Idle,
@@ -172,44 +209,20 @@ fun OnboardingScreen(
     }
 }
 
+
+
 @Composable
 private fun TopBar(progress: Float, onBack: () -> Unit, onSkip: (() -> Unit)?) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = SignifyTheme.spacing.sm, vertical = SignifyTheme.spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад") }
+        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back)) }
         SignifyProgressBar(progress, Modifier.weight(1f).padding(horizontal = 8.dp), height = 10.dp)
-        if (onSkip != null) QuietButton("Пропустить", onSkip) else Spacer(Modifier.width(SignifyTheme.spacing.touchTarget))
+        if (onSkip != null) QuietButton(stringResource(R.string.action_skip), onSkip) else Spacer(Modifier.width(SignifyTheme.spacing.touchTarget))
     }
 }
 
-@Composable
-private fun Welcome(onStart: () -> Unit, onSignIn: () -> Unit) {
-    Column(
-        Modifier.fillMaxSize().padding(SignifyTheme.spacing.lg),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Spacer(Modifier.weight(1f))
-        Box(
-            Modifier.size(260.dp).background(SignifyTheme.colors.illustrationBackdrop, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) { Mascot(MascotPose.Hello, 230.dp) }
-        Spacer(Modifier.height(SignifyTheme.spacing.xl))
-        BrandWordmark(56.dp, Modifier.semantics { heading() })
-        Spacer(Modifier.height(SignifyTheme.spacing.md))
-        Text(
-            "Учи русский жестовый язык короткими уроками: смотри, узнавай, повторяй перед камерой.",
-            style = MaterialTheme.typography.bodyLarge,
-            textAlign = TextAlign.Center,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.weight(1f))
-        PrimaryButton("Начать", onStart)
-        Spacer(Modifier.height(SignifyTheme.spacing.sm))
-        QuietButton("У меня уже есть аккаунт", onSignIn)
-    }
-}
 
 /** Экран-вопрос: заголовок, варианты, кнопка «Дальше». */
 @Composable
@@ -231,7 +244,7 @@ private fun Choice(
             Spacer(Modifier.height(SignifyTheme.spacing.sm))
             options()
         }
-        PrimaryButton("Дальше", onContinue, enabled = canContinue, modifier = Modifier.padding(vertical = SignifyTheme.spacing.md))
+        PrimaryButton(stringResource(R.string.action_next), onContinue, enabled = canContinue, modifier = Modifier.padding(vertical = SignifyTheme.spacing.md))
     }
 }
 
@@ -245,8 +258,8 @@ private fun ReminderStep(selected: ReminderTime?, onSelect: (ReminderTime?) -> U
         onContinue()
     }
     Choice(
-        title = "Напоминать о занятиях?",
-        subtitle = "Одно уведомление в день в удобное время",
+        title = stringResource(R.string.onb_reminder_title),
+        subtitle = stringResource(R.string.onb_reminder_sub),
         canContinue = true,
         onContinue = {
             if (selected != null && Build.VERSION.SDK_INT >= 33) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -262,7 +275,7 @@ private fun ReminderStep(selected: ReminderTime?, onSelect: (ReminderTime?) -> U
             )
         }
         OptionCard(
-            title = "Без напоминаний",
+            title = stringResource(R.string.onb_no_reminder),
             icon = Icons.Filled.NotificationsOff,
             state = if (selected == null) OptionState.Selected else OptionState.Idle,
             onClick = { onSelect(null) },
@@ -283,36 +296,36 @@ private fun PlacementStep(state: OnboardingState, vm: OnboardingViewModel) {
             Spacer(Modifier.weight(1f))
             Mascot(MascotPose.Reading, 180.dp)
             Spacer(Modifier.height(SignifyTheme.spacing.md))
-            Text("Тест уровня появится позже", style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+            Text(stringResource(R.string.onb_placement_later), style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
             Spacer(Modifier.height(SignifyTheme.spacing.sm))
             Text(
-                "Пока в курсе мало готовых уровней, и тест ничего не покажет. Начнём с первого уровня, а тест добавим вместе с новыми уроками.",
+                stringResource(R.string.onb_placement_later_text),
                 textAlign = TextAlign.Center,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.weight(1f))
-            PrimaryButton("Дальше", vm::skip)
+            PrimaryButton(stringResource(R.string.action_next), vm::skip)
             Spacer(Modifier.height(SignifyTheme.spacing.md))
         }
         ui == null -> Column(Modifier.fillMaxSize().padding(SignifyTheme.spacing.md)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(SignifyTheme.spacing.sm)) {
                 Spacer(Modifier.height(SignifyTheme.spacing.sm))
-                Text("Короткий тест уровня", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
+                Text(stringResource(R.string.onb_placement_title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
                 Text(
-                    "До 8 вопросов, 2–3 минуты. По результату подберём, с какого урока начать.",
+                    stringResource(R.string.onb_placement_text),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     MockBadge()
                     Spacer(Modifier.width(SignifyTheme.spacing.sm))
                     Text(
-                        "Пока вопросы демонстрационные",
+                        stringResource(R.string.onb_placement_demo),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
-            PrimaryButton("Пройти тест", vm::startPlacement)
+            PrimaryButton(stringResource(R.string.onb_placement_start), vm::startPlacement)
             Spacer(Modifier.height(SignifyTheme.spacing.sm))
         }
         else -> {
@@ -322,7 +335,7 @@ private fun PlacementStep(state: OnboardingState, vm: OnboardingViewModel) {
             Column(Modifier.fillMaxSize().padding(SignifyTheme.spacing.md)) {
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                     Text(
-                        "Вопрос $number из ${ui.test.items.size}",
+                        stringResource(R.string.onb_question_n, number, ui.test.items.size),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -338,7 +351,7 @@ private fun PlacementStep(state: OnboardingState, vm: OnboardingViewModel) {
                     }
                 }
                 PrimaryButton(
-                    "Дальше",
+                    stringResource(R.string.action_next),
                     vm::continuePlacement,
                     enabled = ui.revealed,
                     modifier = Modifier.padding(vertical = SignifyTheme.spacing.md),
@@ -369,41 +382,41 @@ private fun PlanStep(state: OnboardingState, onStart: () -> Unit, onAccount: () 
         ) {
             Spacer(Modifier.height(SignifyTheme.spacing.sm))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Твой план", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f).semantics { heading() })
+                Text(stringResource(R.string.onb_plan_title), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f).semantics { heading() })
                 Mascot(MascotPose.Reading, 110.dp)
             }
             if (course.mock) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     MockBadge()
                     Spacer(Modifier.width(SignifyTheme.spacing.sm))
-                    Text("Курс пока демонстрационный", style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.onb_course_demo), style = MaterialTheme.typography.bodySmall)
                 }
             }
             SectionCard {
-                PlanLine("Цель", profile.goal?.title ?: "Не выбрана")
-                PlanLine("Каждый день", "${profile.dailyGoal.title}, ${plan.lessonsPerDay} ${lessonsWord(plan.lessonsPerDay)}")
+                PlanLine(stringResource(R.string.level_goal), profile.goal?.title() ?: stringResource(R.string.onb_not_chosen))
+                PlanLine(stringResource(R.string.onb_every_day), "${profile.dailyGoal.title()}, ${pluralStringResource(R.plurals.lessons, plan.lessonsPerDay, plan.lessonsPerDay)}")
                 PlanLine(
-                    "Напоминание",
-                    profile.reminder?.let { "%02d:%02d".format(it.hour, it.minute) } ?: "Выключено",
+                    stringResource(R.string.onb_reminder),
+                    profile.reminder?.let { "%02d:%02d".format(it.hour, it.minute) } ?: stringResource(R.string.onb_reminder_off),
                 )
-                profile.placement?.let { PlanLine("Тест уровня", "${it.correct} из ${it.total}") }
+                profile.placement?.let { PlanLine(stringResource(R.string.onb_placement_result), stringResource(R.string.n_of_m, it.correct, it.total)) }
             }
             SectionCard {
-                Text("Начинаем", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.onb_we_start), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(plan.startModule.title, style = MaterialTheme.typography.titleLarge)
-                if (nextTitle != null) Text("Первый урок: $nextTitle")
+                if (nextTitle != null) Text(stringResource(R.string.onb_first_lesson, nextTitle))
             }
             SectionCard {
-                Text("В приоритете для тебя", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.onb_priority), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 plan.focusModules.take(3).forEach { m ->
-                    Text(if (m.stub) "${m.title} (Скоро)" else m.title, style = MaterialTheme.typography.bodyLarge)
+                    Text(if (m.stub) stringResource(R.string.title_soon, m.title) else m.title, style = MaterialTheme.typography.bodyLarge)
                 }
             }
         }
         Spacer(Modifier.height(SignifyTheme.spacing.sm))
-        PrimaryButton("Начать обучение", onStart)
+        PrimaryButton(stringResource(R.string.onb_start_learning), onStart)
         Spacer(Modifier.height(SignifyTheme.spacing.sm))
-        SecondaryButton("Сохранить прогресс в аккаунте", onAccount)
+        SecondaryButton(stringResource(R.string.onb_save_account), onAccount)
         Spacer(Modifier.height(SignifyTheme.spacing.md))
     }
 }
@@ -423,14 +436,14 @@ private fun goalIcon(goal: LearningGoal): ImageVector = when (goal) {
     LearningGoal.PERSONAL -> Icons.Filled.Favorite
 }
 
-private fun dailySubtitle(goal: DailyGoal) = when (goal) {
-    DailyGoal.LIGHT -> "Лёгкий темп: 1 урок"
-    DailyGoal.REGULAR -> "Обычный темп: 2 урока"
-    DailyGoal.INTENSE -> "Интенсив: 3 урока"
-}
+@Composable
+private fun dailySubtitle(goal: DailyGoal) = stringResource(
+    when (goal) {
+        DailyGoal.LIGHT -> R.string.daily_light_sub
+        DailyGoal.REGULAR -> R.string.daily_regular_sub
+        DailyGoal.INTENSE -> R.string.daily_intense_sub
+    },
+)
 
-private fun lessonsWord(n: Int) = when {
-    n % 10 == 1 && n % 100 != 11 -> "урок"
-    n % 10 in 2..4 && n % 100 !in 12..14 -> "урока"
-    else -> "уроков"
-}
+/** Длительность перехода между шагами онбординга. */
+private const val STEP_MS = 250

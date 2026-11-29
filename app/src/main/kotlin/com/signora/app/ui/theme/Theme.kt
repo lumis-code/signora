@@ -262,7 +262,7 @@ object SignifyTheme {
 }
 
 /** Выбор темы пользователя. Хранится в настройках, по умолчанию — как в системе. */
-enum class ThemeMode(val title: String) { SYSTEM("Как в системе"), LIGHT("Светлая"), DARK("Тёмная") }
+enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
 /** Цвет «верно» для старого кода. */
 val SuccessColor = SignifyPalette.Leaf

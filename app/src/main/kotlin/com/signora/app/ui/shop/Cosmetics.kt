@@ -1,5 +1,8 @@
 package com.signora.app.ui.shop
 
+import com.signora.app.R
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -133,17 +136,17 @@ fun ProfileCard(name: String, streakDays: Int, wallet: Wallet, onOpenShop: (() -
                             Badge(badgeLook)
                         }
                     }
-                    Text("${wallet.earnedXp} XP заработано", style = MaterialTheme.typography.bodyMedium, color = t.muted)
+                    Text(stringResource(R.string.xp_earned, wallet.earnedXp), style = MaterialTheme.typography.bodyMedium, color = t.muted)
                 }
             }
             Spacer(Modifier.padding(top = SignifyTheme.spacing.sm))
             Row(horizontalArrangement = Arrangement.spacedBy(SignifyTheme.spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                Pill(Icons.Filled.LocalFireDepartment, "${streakDays} ${daysWord(streakDays)}", "Серия: $streakDays ${daysWord(streakDays)}", t)
+                Pill(Icons.Filled.LocalFireDepartment, pluralStringResource(R.plurals.days, streakDays, streakDays), pluralStringResource(R.plurals.streak_days_cd, streakDays, streakDays), t)
                 FreezePill(wallet.freezes, t)
                 Spacer(Modifier.weight(1f))
                 if (onOpenShop != null) {
                     androidx.compose.material3.TextButton(onClick = onOpenShop) {
-                        Text("Магазин", style = MaterialTheme.typography.labelLarge, color = t.content)
+                        Text(stringResource(R.string.shop), style = MaterialTheme.typography.labelLarge, color = t.content)
                     }
                 }
             }
@@ -170,7 +173,7 @@ fun FreezePill(freezes: Int, t: ProfileThemeColors = profileTheme(null)) {
     Pill(
         Icons.Filled.AcUnit,
         "$freezes/${Shop.FREEZE_MAX}",
-        if (freezes == 0) "Заморозок нет" else "Заморозок в запасе: $freezes из ${Shop.FREEZE_MAX}",
+        if (freezes == 0) stringResource(R.string.freeze_none) else stringResource(R.string.freeze_stock_cd, freezes, Shop.FREEZE_MAX),
         t,
     )
 }
@@ -197,12 +200,4 @@ fun ItemPreview(look: ItemLook?, size: Dp = 56.dp) {
     }
 }
 
-fun daysWord(n: Int): String {
-    val m10 = n % 10
-    val m100 = n % 100
-    return when {
-        m10 == 1 && m100 != 11 -> "день"
-        m10 in 2..4 && m100 !in 12..14 -> "дня"
-        else -> "дней"
-    }
-}
+

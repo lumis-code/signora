@@ -1,5 +1,7 @@
 package com.signora.app.ui.camera
 
+import com.signora.app.R
+import androidx.compose.ui.res.stringResource
 import android.Manifest
 import android.app.Activity
 import android.content.Context
@@ -113,12 +115,10 @@ fun SignCameraView(
     if (!granted) {
         CameraMessage(
             modifier = modifier,
-            text = if (blocked) "Доступ к камере запрещён. Его можно включить в настройках телефона: " +
-                "Разрешения → Камера. Видео остаётся на телефоне."
-            else "Чтобы повторять жесты перед камерой, разреши доступ к ней. Видео остаётся на телефоне.",
-            primary = if (blocked) "Открыть настройки" to { context.openAppSettings() }
-            else "Разрешить камеру" to { launcher.launch(Manifest.permission.CAMERA) },
-            secondary = onSkip?.let { "Пропустить задание" to it },
+            text = if (blocked) stringResource(R.string.camera_blocked) else stringResource(R.string.camera_ask),
+            primary = if (blocked) stringResource(R.string.camera_open_settings) to { context.openAppSettings() }
+            else stringResource(R.string.camera_allow) to { launcher.launch(Manifest.permission.CAMERA) },
+            secondary = onSkip?.let { stringResource(R.string.camera_skip_task) to it },
         )
         return
     }
@@ -185,10 +185,11 @@ fun SignCameraView(
         if (status == CameraStatus.Starting) status = CameraStatus.Failed
     }
 
+    val previewCd = stringResource(R.string.camera_preview_cd)
     Box(modifier.background(MaterialTheme.colorScheme.surfaceVariant)) {
         AndroidView(
             factory = { previewView },
-            modifier = Modifier.fillMaxSize().semantics { contentDescription = "Изображение с камеры" },
+            modifier = Modifier.fillMaxSize().semantics { contentDescription = previewCd },
         )
         when (status) {
             CameraStatus.Starting -> Column(
@@ -197,14 +198,13 @@ fun SignCameraView(
             ) {
                 CircularProgressIndicator()
                 Spacer(Modifier.height(8.dp))
-                Text("Включаю камеру…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.camera_starting), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             CameraStatus.Failed -> CameraMessage(
                 modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant),
-                text = "Камера не запустилась. Возможно, она занята другим приложением. " +
-                    "Закрой его и нажми «Повторить».",
-                primary = "Повторить" to { attempt++ },
-                secondary = onSkip?.let { "Пропустить задание" to it },
+                text = stringResource(R.string.camera_failed),
+                primary = stringResource(R.string.camera_retry) to { attempt++ },
+                secondary = onSkip?.let { stringResource(R.string.camera_skip_task) to it },
             )
             else -> Unit
         }

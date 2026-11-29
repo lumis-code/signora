@@ -14,6 +14,8 @@ interface ContentRepository {
     /** id уроков, у которых есть файл (настоящий или демо). */
     suspend fun availableLessonIds(language: String): Set<String>
     suspend fun lesson(id: String): Lesson?
+    /** id настоящих уроков курса (из content/lessons), без демо. */
+    suspend fun realLessonIds(): Set<String> = emptySet()
 }
 
 /**
@@ -45,6 +47,8 @@ class AssetContentRepository(private val assets: AssetManager) : ContentReposito
             }
         }
     }
+
+    override suspend fun realLessonIds(): Set<String> = io { list(REAL_DIR).toSet() }
 
     private fun list(dir: String): List<String> =
         assets.list(dir).orEmpty().filter { it.endsWith(".json") }.map { it.removeSuffix(".json") }

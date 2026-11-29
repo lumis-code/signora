@@ -1,5 +1,8 @@
 package com.signora.app
 
+import com.signora.app.ui.ProvideAppLocale
+import com.signora.app.data.settings.AppLocaleStore
+import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -17,6 +20,11 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+    /** Android 8–12: подставляем выбранный язык интерфейса (на 13+ это делает система). */
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLocaleStore(newBase).wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -37,8 +45,11 @@ class MainActivity : ComponentActivity() {
                 else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
             }
-            SignifyTheme(mode) {
-                SignoraNavHost(container)
+            val locale by container.appLocale.locale.collectAsStateWithLifecycle()
+            ProvideAppLocale(locale) {
+                SignifyTheme(mode) {
+                    SignoraNavHost(container)
+                }
             }
         }
     }
@@ -47,6 +58,12 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         val container = (application as SignoraApp).container
-        lifecycleScope.launch { runCatching { container.economy.settleStreak() } }
+        lifecycleScope.launch {
+            runCatching { container.economy.settleStreak() }
+            // Открыть достижения за уже сделанное (в том числе после обновления приложения).
+            runCatching { container.achievements.evaluate() }
+        }
+        // Язык приложения могли сменить в настройках телефона (Android 13+).
+        container.appLocale.refresh()
     }
 }

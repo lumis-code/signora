@@ -38,9 +38,15 @@ class ShopFlowTest {
     @Before
     fun seed(): Unit = runBlocking {
         app.container.resetAll()
+        app.container.appLocale.preset(com.signora.app.domain.locale.AppLocale.RU)
         app.container.profile.update { it.copy(onboardingCompleted = true) }
         val t = System.currentTimeMillis()
-        app.container.attemptLog.finishLesson(LessonRun("alphabet-01", "rsl", t - 120_000, t - 60_000, 520, 2, 2))
+        // 520 XP за демо-урок: из достижений откроются только «Первая награда» (+25) и «Собиратель опыта» (+75).
+        app.container.attemptLog.finishLesson(LessonRun("alphabet-02", "rsl", t - 120_000, t - 60_000, 520, 0, 0))
+        val unlocked = app.container.achievements.evaluate()
+        assertEquals(setOf("xp_100", "xp_500"), unlocked.map { it.id }.toSet())
+        // Уведомления уже «показаны», чтобы диалог не закрывал магазин в этом тесте.
+        app.container.achievements.markNoticed(unlocked.map { it.id })
         Unit
     }
 
@@ -78,9 +84,10 @@ class ShopFlowTest {
             click("Хорошо")
             waitText("Запас полный")
 
-            // Осталось 120 XP: рамка за 100 доступна, золотая за 200 — нет.
-            scrollTo("Золотая рамка")
-            waitText("не хватает 80")
+            // Баланс 620 (520 за урок + 100 за достижения), после двух заморозок — 220:
+            // тема «Ночь» за 500 недоступна, рамка за 100 — доступна.
+            scrollTo("Ночь")
+            waitText("не хватает 280")
             scrollTo("Коралловая рамка")
             click("Купить за 100 XP")
             click("Да, купить")
@@ -90,7 +97,8 @@ class ShopFlowTest {
         }
         val w = runBlocking { app.container.economy.wallet.first() }
         assertEquals(500, w.spentXp)
-        assertEquals(20, w.balance)
+        assertEquals(620, w.earnedXp)
+        assertEquals(120, w.balance)
         assertEquals(2, w.freezes)
 
         // Перезапуск: всё на месте.

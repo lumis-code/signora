@@ -1,5 +1,9 @@
 package com.signora.app.ui.home
 
+import com.signora.app.domain.profile.signLanguageId
+import com.signora.app.data.content.LocalCourseCatalog
+import com.signora.app.domain.catalog.CourseCatalog
+import com.signora.app.ui.designsystem.UiErrors
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.signora.app.data.content.ContentRepository
@@ -66,15 +70,18 @@ class HomeViewModel(
     profiles: ProfileRepository,
     private val content: ContentRepository,
     log: AttemptLog,
+    /** Каталог языков и курсов (сейчас локальный, позже серверный). */
+    private val catalog: CourseCatalog = LocalCourseCatalog(content),
 ) : ViewModel() {
 
     private val retry = MutableStateFlow(0)
 
     val state: StateFlow<UiState<LearningOverview>> = retry.flatMapLatest {
         profiles.profile.flatMapLatest { profile ->
-            val language = profile.languageCode
+            // Изучаемый жестовый язык (не язык интерфейса!) определяет курс.
+            val language = profile.signLanguageId
             val static = flow {
-                val course = content.course(language) ?: error("Курс для языка $language не найден")
+                val course = catalog.courseFor(language) ?: error("course not found: $language")
                 emit(course to content.availableLessonIds(language))
             }
             combine(static, log.summary(language)) { (course, available), summary ->
@@ -82,7 +89,7 @@ class HomeViewModel(
             }
         }
     }
-        .catch { emit(UiState.Error(it.message ?: "Не удалось загрузить уроки")) }
+        .catch { emit(UiState.Error(UiErrors.LOAD_FAILED)) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState.Loading)
 
     fun retry() {

@@ -20,10 +20,4 @@ data class CheckResult(
 }
 
 /** Параметры жеста, которые может оценивать модель. */
-enum class SignCriterion(val title: String) {
-    HANDSHAPE("Форма кисти"),
-    LOCATION("Место"),
-    MOVEMENT("Движение"),
-    ORIENTATION("Ориентация ладони"),
-    NON_MANUAL("Мимика и корпус"),
-}
+enum class SignCriterion { HANDSHAPE, LOCATION, MOVEMENT, ORIENTATION, NON_MANUAL }

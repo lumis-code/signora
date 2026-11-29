@@ -1,5 +1,7 @@
 package com.signora.app.ui.lesson
 
+import com.signora.app.domain.achievements.AchievementDef
+import com.signora.app.data.achievements.AchievementRepository
 import android.graphics.Bitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -42,7 +44,14 @@ sealed interface LessonUi {
     ) : LessonUi
 
     /** [award] = null, пока прохождение записывается (доли секунды). */
-    data class Finished(val lesson: Lesson, val result: LessonResult, val isReview: Boolean, val award: ReplayXp.Award? = null) : LessonUi
+    data class Finished(
+        val lesson: Lesson,
+        val result: LessonResult,
+        val isReview: Boolean,
+        val award: ReplayXp.Award? = null,
+        /** Достижения, открытые этим уроком (показываем плашкой на итоге, без диалога). */
+        val newAchievements: List<AchievementDef> = emptyList(),
+    ) : LessonUi
 }
 
 class LessonViewModel(
@@ -51,6 +60,8 @@ class LessonViewModel(
     private val log: AttemptLog,
     /** Проверка жеста камерой: адаптер над SignRecognizer Алихана. */
     private val signCheck: SignCheck,
+    /** Достижения: проверяются после записи прохождения. */
+    private val achievements: AchievementRepository? = null,
 ) : ViewModel() {
 
     private val _ui = MutableStateFlow<LessonUi>(LessonUi.Loading)
@@ -160,7 +171,9 @@ class LessonViewModel(
                     graded = result.graded,
                 ),
             )
-            if (_ui.value === finished) _ui.value = finished.copy(award = award)
+            // Сначала запись прохождения (выше), потом проверка достижений по уже записанным данным.
+            val unlocked = achievements?.let { repo -> runCatching { repo.evaluate() }.getOrDefault(emptyList()) }.orEmpty()
+            if (_ui.value === finished) _ui.value = finished.copy(award = award, newAchievements = unlocked)
         }
     }
 
@@ -179,6 +192,14 @@ class LessonViewModel(
             aiCheck = signCheck.aiConnected,
             xp = s.earnedXp,
         )
+    }
+
+    /**
+     * Плашка на итоге урока показана — это и есть уведомление, на главной не повторяем.
+     * Если ученик ушёл раньше, чем увидел её, достижение покажется на главной.
+     */
+    fun achievementsShown(ids: List<String>) {
+        viewModelScope.launch(NonCancellable) { achievements?.markNoticed(ids) }
     }
 
     override fun onCleared() {

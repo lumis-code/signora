@@ -33,6 +33,8 @@ class MainPathTest {
     fun freshStart() {
         val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as SignoraApp
         runBlocking { app.container.resetAll() }
+        // Тексты проверяем на русском: язык интерфейса задаём явно, а не по языку эмулятора.
+        app.container.appLocale.preset(com.signora.app.domain.locale.AppLocale.RU)
     }
 
     private fun waitFor(text: String) = compose.waitUntilAtLeastOneExists(hasText(text), timeoutMillis = 10_000)
@@ -48,8 +50,15 @@ class MainPathTest {
     @Test
     fun onboardingThenLessonWithMistakeThenHome() {
         ActivityScenario.launch(MainActivity::class.java).use {
-            // Онбординг: пропускаем цель, новичок (без теста уровня), дневная цель по умолчанию, без напоминаний.
+            // Первый запуск: Welcome → язык приложения (русский) → изучаемый язык (РЖЯ) → обычные шаги.
             click("Начать")
+            waitFor("Выбери язык приложения")
+            click("Русский")
+            click("Дальше")
+            waitFor("Какой жестовый язык хочешь учить?")
+            waitFor("Американский жестовый язык (ASL)")
+            click("Дальше")
+            // Пропускаем цель, новичок (без теста уровня), дневная цель по умолчанию, без напоминаний.
             click("Пропустить")
             click("Полный новичок")
             click("Дальше")

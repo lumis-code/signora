@@ -70,6 +70,19 @@ data class EquippedEntity(@PrimaryKey val slot: String, val itemId: String)
 @Entity(tableName = "freeze_uses")
 data class FreezeUseEntity(@PrimaryKey val day: String, val usedAtMs: Long, val noticed: Boolean = false)
 
+/**
+ * Полученное достижение. Ключ — стабильный id из AchievementCatalog: одно достижение
+ * нельзя получить (и наградить) дважды. [xpReward] — сколько XP начислено при получении.
+ */
+@Entity(tableName = "achievements")
+data class AchievementEntity(
+    @PrimaryKey val id: String,
+    val unlockedAtMs: Long,
+    val xpReward: Int,
+    /** Ученику уже показали уведомление о получении. */
+    val noticed: Boolean = false,
+)
+
 /** Ошибки по жесту: для «слабых жестов» и будущего интервального повторения. */
 data class SignStat(val signId: String, val wrong: Int, val total: Int)
 
@@ -95,8 +108,11 @@ interface ProgressDao {
 
 @Dao
 interface EconomyDao {
-    @Query("SELECT COALESCE(SUM(xp), 0) FROM lesson_runs") fun earnedXp(): Flow<Int>
-    @Query("SELECT COALESCE(SUM(xp), 0) FROM lesson_runs") suspend fun earnedXpNow(): Int
+    /** Заработано всего: XP за уроки + награды за достижения. Траты сюда не входят. */
+    @Query("SELECT (SELECT COALESCE(SUM(xp), 0) FROM lesson_runs) + (SELECT COALESCE(SUM(xpReward), 0) FROM achievements)")
+    fun earnedXp(): Flow<Int>
+    @Query("SELECT (SELECT COALESCE(SUM(xp), 0) FROM lesson_runs) + (SELECT COALESCE(SUM(xpReward), 0) FROM achievements)")
+    suspend fun earnedXpNow(): Int
     @Query("SELECT COALESCE(SUM(cost), 0) FROM xp_spends") fun spentXp(): Flow<Int>
     @Query("SELECT COALESCE(SUM(cost), 0) FROM xp_spends") suspend fun spentXpNow(): Int
     @Query("SELECT COUNT(*) FROM xp_spends WHERE itemId = :itemId") fun countBought(itemId: String): Flow<Int>
@@ -120,28 +136,51 @@ interface EconomyDao {
     @Query("SELECT finishedAtMs FROM lesson_runs") suspend fun runFinishTimes(): List<Long>
 }
 
+@Dao
+interface AchievementDao {
+    @Query("SELECT * FROM achievements") fun all(): Flow<List<AchievementEntity>>
+    @Query("SELECT * FROM achievements") suspend fun allNow(): List<AchievementEntity>
+    /** Повторная вставка того же id игнорируется: награда только один раз. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insert(a: AchievementEntity): Long
+    @Query("SELECT * FROM achievements WHERE noticed = 0 ORDER BY unlockedAtMs, id") fun unnoticed(): Flow<List<AchievementEntity>>
+    @Query("UPDATE achievements SET noticed = 1 WHERE id IN (:ids)") suspend fun markNoticed(ids: List<String>)
+    @Query("SELECT * FROM lesson_runs") suspend fun runsNow(): List<LessonRunEntity>
+    @Query("SELECT * FROM lesson_runs") fun runs(): Flow<List<LessonRunEntity>>
+    @Query("SELECT * FROM freeze_uses") fun freezeUses(): Flow<List<FreezeUseEntity>>
+    @Query("SELECT * FROM freeze_uses") suspend fun freezeUsesNow(): List<FreezeUseEntity>
+}
+
 @Database(
     entities = [
         AttemptEntity::class, LessonRunEntity::class,
         XpSpendEntity::class, InventoryEntity::class, EquippedEntity::class, FreezeUseEntity::class,
+        AchievementEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = false,
 )
 abstract class SignoraDatabase : RoomDatabase() {
     abstract fun progressDao(): ProgressDao
     abstract fun economyDao(): EconomyDao
+    abstract fun achievementDao(): AchievementDao
 
     companion object {
-        fun create(context: Context): SignoraDatabase =
-            Room.databaseBuilder(context.applicationContext, SignoraDatabase::class.java, "signora.db")
-                .addMigrations(MIGRATION_1_2)
+        fun create(context: Context, name: String = "signora.db"): SignoraDatabase =
+            Room.databaseBuilder(context.applicationContext, SignoraDatabase::class.java, name)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build()
 
         /**
          * v1 → v2: магазин и заморозки. Прогресс не трогаем, только убираем точные дубли
          * прохождений (одно и то же прохождение, записанное дважды из-за двойного нажатия).
          */
+        /** v2 → v3: достижения. Только новая таблица, существующие данные не меняются. */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS achievements (id TEXT NOT NULL, unlockedAtMs INTEGER NOT NULL, xpReward INTEGER NOT NULL, noticed INTEGER NOT NULL, PRIMARY KEY(id))")
+            }
+        }
+
         val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL(

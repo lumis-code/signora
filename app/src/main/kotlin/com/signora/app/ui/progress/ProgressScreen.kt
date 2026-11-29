@@ -1,5 +1,9 @@
 package com.signora.app.ui.progress
 
+import androidx.compose.material.icons.filled.ChevronRight
+import com.signora.app.R
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -51,12 +55,13 @@ import androidx.compose.foundation.layout.width
 
 /** Статистика: XP, серия, уровни, минуты за сегодня, прогресс глав. Всё из журнала попыток. */
 @Composable
-fun ProgressScreen(container: AppContainer, userName: String?, onOpenShop: () -> Unit) {
+fun ProgressScreen(container: AppContainer, userName: String?, onOpenShop: () -> Unit, onOpenAchievements: () -> Unit) {
     val vm: HomeViewModel = viewModel(factory = simpleFactory {
         HomeViewModel(container.profile, container.content, container.attemptLog)
     })
     val state by vm.state.collectAsStateWithLifecycle()
     val wallet by container.economy.walletState.collectAsStateWithLifecycle()
+    val achievements by container.achievements.state.collectAsStateWithLifecycle(initialValue = null)
     val c = SignifyTheme.colors
 
     ContentWidth {
@@ -68,54 +73,55 @@ fun ProgressScreen(container: AppContainer, userName: String?, onOpenShop: () ->
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(SignifyTheme.spacing.md),
                 verticalArrangement = Arrangement.spacedBy(SignifyTheme.spacing.md),
             ) {
-                Text("Прогресс", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
+                Text(stringResource(R.string.tab_progress), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
                 ProfileCard(
-                    name = userName?.takeIf { it.isNotBlank() } ?: "Гость",
+                    name = userName?.takeIf { it.isNotBlank() } ?: stringResource(R.string.guest),
                     streakDays = s.streakDays,
                     wallet = wallet,
                     onOpenShop = onOpenShop,
                 )
+                achievements?.let { AchievementsEntry(it, onOpenAchievements) }
                 if (s.totalXp == 0) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Mascot(MascotPose.Sleeping, 120.dp)
                         Spacer(Modifier.width(SignifyTheme.spacing.sm))
                         Text(
-                            "Пройди первый уровень, и здесь появится статистика",
+                            stringResource(R.string.progress_empty),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.weight(1f),
                         )
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(SignifyTheme.spacing.sm)) {
-                    Stat(Icons.Filled.EmojiEvents, c.success, "Уровни", done, "", Modifier.weight(1f))
-                    Stat(Icons.Filled.Schedule, MaterialTheme.colorScheme.primary, "Сегодня", s.todayMinutes, " мин", Modifier.weight(1f))
+                    Stat(Icons.Filled.EmojiEvents, c.success, stringResource(R.string.progress_levels), done, "", Modifier.weight(1f))
+                    Stat(Icons.Filled.Schedule, MaterialTheme.colorScheme.primary, stringResource(R.string.progress_today), s.todayMinutes, stringResource(R.string.minutes_suffix), Modifier.weight(1f))
                 }
                 SignifyCard {
-                    Text("Дневная цель", style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.progress_daily_goal), style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(SignifyTheme.spacing.sm))
                     SignifyProgressBar(data.dailyProgress, color = c.success)
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "${s.todayMinutes} из ${data.profile.dailyGoal.minutes} минут",
+                        stringResource(R.string.progress_minutes_of, s.todayMinutes, data.profile.dailyGoal.minutes),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 if (s.weakSignIds.isNotEmpty()) {
                     SignifyCard {
-                        Text("Сложные жесты: ${s.weakSignIds.size}", style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.progress_weak_signs, s.weakSignIds.size), style = MaterialTheme.typography.titleMedium)
                         Text(
-                            "Скоро здесь появится повторение именно этих жестов.",
+                            stringResource(R.string.progress_weak_soon),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
-                Text("Главы", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = SignifyTheme.spacing.sm))
+                Text(stringResource(R.string.progress_chapters), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = SignifyTheme.spacing.sm))
                 data.modules.filterNot { it.stub }.forEach { m ->
                     SignifyCard {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("${m.number}. ${m.title}", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                            if (m.stub) StatusBadge("Скоро", MaterialTheme.colorScheme.outline)
+                            if (m.stub) StatusBadge(stringResource(R.string.soon), MaterialTheme.colorScheme.outline)
                             else Text("${m.doneCount}/${m.lessons.size}", style = MaterialTheme.typography.titleMedium)
                         }
                         if (!m.stub) {
@@ -127,7 +133,7 @@ fun ProgressScreen(container: AppContainer, userName: String?, onOpenShop: () ->
                 val soon = data.modules.count { it.stub }
                 if (soon > 0) {
                     Text(
-                        "Ещё $soon ${if (soon % 10 in 2..4 && soon % 100 !in 12..14) "главы" else if (soon % 10 == 1 && soon % 100 != 11) "глава" else "глав"} в работе — они появятся во вкладке «Курс».",
+                        pluralStringResource(R.plurals.progress_more_chapters, soon, soon),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -149,6 +155,29 @@ private fun Stat(icon: ImageVector, tint: Color, label: String, value: Int, suff
                 AnimatedNumber(value, MaterialTheme.typography.titleLarge, suffix = suffix)
                 Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+        }
+    }
+}
+
+/** Вход в «Достижения»: счёт и последние полученные медали. */
+@Composable
+private fun AchievementsEntry(state: com.signora.app.data.achievements.AchievementsState, onOpen: () -> Unit) {
+    val latest = state.items.filter { it.unlocked }.sortedByDescending { it.unlockedAtMs }.take(3)
+    SignifyCard(onClick = onOpen) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.ach_title), style = MaterialTheme.typography.titleMedium)
+                Text(
+                    stringResource(R.string.ach_unlocked_of, state.unlockedCount, state.items.size),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            latest.forEach { a ->
+                com.signora.app.ui.achievements.AchievementBadge(a.def, unlocked = true, progress = 1f, size = 40.dp)
+                Spacer(Modifier.width(4.dp))
+            }
+            Icon(Icons.Filled.ChevronRight, null, tint = MaterialTheme.colorScheme.primary)
         }
     }
 }

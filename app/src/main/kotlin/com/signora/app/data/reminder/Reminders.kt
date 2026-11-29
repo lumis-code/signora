@@ -64,7 +64,7 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
         if (!Reminders.canNotify(applicationContext)) return Result.success()
         val manager = applicationContext.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
-            NotificationChannel(Reminders.CHANNEL_ID, "Напоминания", NotificationManager.IMPORTANCE_DEFAULT),
+            NotificationChannel(Reminders.CHANNEL_ID, applicationContext.getString(R.string.reminder_channel), NotificationManager.IMPORTANCE_DEFAULT),
         )
         val open = PendingIntent.getActivity(
             applicationContext, 0,
@@ -73,8 +73,8 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
         )
         val notification = NotificationCompat.Builder(applicationContext, Reminders.CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
-            .setContentTitle("Время практики")
-            .setContentText("Несколько минут жестового языка сегодня?")
+            .setContentTitle(applicationContext.getString(R.string.reminder_title))
+            .setContentText(applicationContext.getString(R.string.reminder_text))
             .setContentIntent(open)
             .setAutoCancel(true)
             .build()

@@ -4,28 +4,18 @@ import kotlinx.serialization.Serializable
 
 /** Зачем человек учит язык. Влияет на приоритет модулей в плане. */
 @Serializable
-enum class LearningGoal(val title: String, val subtitle: String) {
-    COMMUNICATION("Общение", "С глухими и слабослышащими людьми"),
-    EDUCATION("Образование", "Изучение языка, учёба"),
-    WORK("Работа", "Профессиональное развитие"),
-    PERSONAL("Личный интерес", "Просто интересно"),
-}
+enum class LearningGoal { COMMUNICATION, EDUCATION, WORK, PERSONAL }
 
 /** Уровень по ощущениям ученика. */
 @Serializable
-enum class SelfLevel(val title: String) {
-    NEW("Полный новичок"),
-    FEW_SIGNS("Знаю несколько жестов"),
-    BASICS("Знаю основы"),
-    CONVERSANT("Уже могу общаться"),
-}
+enum class SelfLevel { NEW, FEW_SIGNS, BASICS, CONVERSANT }
 
 /** Дневная цель в минутах. */
 @Serializable
-enum class DailyGoal(val minutes: Int, val title: String) {
-    LIGHT(5, "5 минут"),
-    REGULAR(10, "10 минут"),
-    INTENSE(20, "15–20 минут"),
+enum class DailyGoal(val minutes: Int) {
+    LIGHT(5),
+    REGULAR(10),
+    INTENSE(20),
 }
 
 /** Итог теста уровня. */
@@ -50,6 +40,11 @@ data class ReminderTime(val hour: Int, val minute: Int)
  */
 @Serializable
 data class UserProfile(
+    /**
+     * Изучаемый ЖЕСТОВЫЙ язык (id из SignLanguages: "rsl", "asl", "bsl").
+     * Имя поля оставлено прежним, чтобы старые профили читались без миграции.
+     * Язык интерфейса хранится отдельно (AppLocaleStore) и сюда не попадает.
+     */
     val languageCode: String = "rsl",
     val goal: LearningGoal? = null,
     val selfLevel: SelfLevel? = null,
@@ -58,3 +53,6 @@ data class UserProfile(
     val placement: PlacementResult? = null,
     val onboardingCompleted: Boolean = false,
 )
+
+/** Изучаемый жестовый язык (понятное имя для [UserProfile.languageCode]). */
+val UserProfile.signLanguageId: String get() = languageCode

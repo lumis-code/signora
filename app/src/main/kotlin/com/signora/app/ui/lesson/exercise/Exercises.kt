@@ -1,5 +1,7 @@
 package com.signora.app.ui.lesson.exercise
 
+import com.signora.app.R
+import androidx.compose.ui.res.stringResource
 import android.graphics.Bitmap
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -57,17 +59,17 @@ private fun Title(text: String) {
 @Composable
 fun WatchLearnExercise(exercise: Exercise.WatchLearn, mock: Boolean, revealed: Boolean, onAnswer: (Answer) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(SignifyTheme.spacing.sm)) {
-        Title("Новый жест")
+        Title(stringResource(R.string.ex_new_sign))
         SignVideo(exercise.video, exercise.meaning, mock = mock)
         SectionCard {
-            Text("Значение", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.ex_meaning), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(exercise.meaning, style = MaterialTheme.typography.headlineMedium)
             exercise.explanation?.let {
                 Spacer(Modifier.height(SignifyTheme.spacing.xs))
                 Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        if (!revealed) PrimaryButton("Понятно", { onAnswer(Answer.Acknowledge) })
+        if (!revealed) PrimaryButton(stringResource(R.string.ex_got_it), { onAnswer(Answer.Acknowledge) })
     }
 }
 
@@ -76,11 +78,11 @@ fun WatchLearnExercise(exercise: Exercise.WatchLearn, mock: Boolean, revealed: B
 fun ChooseSignExercise(exercise: Exercise.ChooseSign, mock: Boolean, revealed: Boolean, onAnswer: (Answer) -> Unit) {
     var picked by remember { mutableStateOf<String?>(null) }
     Column(verticalArrangement = Arrangement.spacedBy(SignifyTheme.spacing.sm)) {
-        Title("Какой жест означает «${exercise.prompt}»?")
+        Title(stringResource(R.string.ex_choose_title, exercise.prompt))
         if (exercise.options.all { it.video == "placeholder" }) {
             val right = exercise.options.indexOfFirst { it.signId == exercise.answerSignId } + 1
             Text(
-                "Видео пока нет. Подсказка: верный — вариант $right",
+                stringResource(R.string.ex_choose_hint, right),
                 color = SignifyTheme.colors.warning,
                 style = MaterialTheme.typography.titleMedium,
             )
@@ -93,10 +95,10 @@ fun ChooseSignExercise(exercise: Exercise.ChooseSign, mock: Boolean, revealed: B
                 else -> OptionState.Disabled
             }
             Column {
-                SignVideo(option.video, "вариант ${i + 1}", mock = mock, height = 140.dp)
+                SignVideo(option.video, stringResource(R.string.ex_option_n, i + 1), mock = mock, height = 140.dp)
                 Spacer(Modifier.height(SignifyTheme.spacing.xs))
                 OptionCard(
-                    title = "Вариант ${i + 1}",
+                    title = stringResource(R.string.ex_option_n, i + 1),
                     state = state,
                     onClick = {
                         picked = option.signId
@@ -113,28 +115,28 @@ fun ChooseSignExercise(exercise: Exercise.ChooseSign, mock: Boolean, revealed: B
 fun RecallExercise(exercise: Exercise.Recall, mock: Boolean, revealed: Boolean, onAnswer: (Answer) -> Unit) {
     var shown by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(SignifyTheme.spacing.sm)) {
-        Title("Вспомни жест")
+        Title(stringResource(R.string.ex_recall_title))
         SectionCard {
-            Text("Покажи по памяти:", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.ex_recall_show), color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(exercise.prompt, style = MaterialTheme.typography.headlineMedium)
         }
         if (shown || revealed) {
-            Text("Эталон", style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.ex_reference), style = MaterialTheme.typography.labelLarge)
             SignVideo(
                 exercise.video, exercise.prompt, mock = mock,
-                noVideoHint = "Видео эталона пока нет. Оцени себя по памяти",
+                noVideoHint = stringResource(R.string.ex_recall_no_video),
             )
             if (!revealed) {
-                Text("Получилось так же?", style = MaterialTheme.typography.titleMedium)
-                PrimaryButton("Да, получилось", { onAnswer(Answer.SelfReport(true)) })
-                SecondaryButton("Нет, ошибся", { onAnswer(Answer.SelfReport(false)) })
+                Text(stringResource(R.string.ex_recall_same), style = MaterialTheme.typography.titleMedium)
+                PrimaryButton(stringResource(R.string.ex_recall_yes), { onAnswer(Answer.SelfReport(true)) })
+                SecondaryButton(stringResource(R.string.ex_recall_no), { onAnswer(Answer.SelfReport(false)) })
             }
         } else {
             Text(
-                "Покажи жест, затем открой эталон и сравни.",
+                stringResource(R.string.ex_recall_hint),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            PrimaryButton("Показать эталон", { shown = true })
+            PrimaryButton(stringResource(R.string.ex_show_reference), { shown = true })
         }
     }
 }
@@ -157,7 +159,7 @@ fun PracticeExercise(
     var cameraStatus by remember { mutableStateOf(CameraStatus.Starting) }
     val cameraReady = cameraStatus == CameraStatus.Streaming
     Column(verticalArrangement = Arrangement.spacedBy(SignifyTheme.spacing.sm)) {
-        Title("Повтори жест")
+        Title(stringResource(R.string.ex_practice_title))
         exercise.hint?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         SignVideo(exercise.video, exercise.signId, mock = mock, height = 120.dp)
         // Место интеграции распознавания: кадры уходят в LessonViewModel.onFrame → SignCheck → SignRecognizer.
@@ -174,25 +176,25 @@ fun PracticeExercise(
         if (!revealed && !aiCheck) {
             // Заглушка вместо ИИ: не делаем вид, что жест проверен.
             SectionCard {
-                Text("ИИ-проверка жестов пока не подключена", style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.ex_ai_off), style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "Покажи жест перед камерой и сравни себя с эталоном. Скоро приложение будет проверять жест само.",
+                    stringResource(R.string.ex_ai_off_text),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            PrimaryButton("Я потренировался", onPracticed, enabled = cameraReady)
-            QuietButton("Не могу сейчас", onSkip)
+            PrimaryButton(stringResource(R.string.ex_practiced), onPracticed, enabled = cameraReady)
+            QuietButton(stringResource(R.string.ex_cant_now), onSkip)
         } else if (!revealed) {
             if (checking) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                     Spacer(Modifier.width(SignifyTheme.spacing.sm))
-                    Text("Смотрю на жест…", Modifier.weight(1f))
-                    QuietButton("Пропустить", onSkip)
+                    Text(stringResource(R.string.ex_watching), Modifier.weight(1f))
+                    QuietButton(stringResource(R.string.action_skip), onSkip)
                 }
             } else {
-                PrimaryButton("Я готов", onStart, enabled = cameraReady)
-                QuietButton("Не могу сейчас", onSkip)
+                PrimaryButton(stringResource(R.string.ex_ready), onStart, enabled = cameraReady)
+                QuietButton(stringResource(R.string.ex_cant_now), onSkip)
             }
         }
     }
@@ -220,9 +222,9 @@ fun ConversationExercise(exercise: Exercise.Conversation, mock: Boolean, reveale
                         .filterIsInstance<ConversationTurn.LearnerChoice>().firstOrNull()?.answer
                     SignVideo(
                         t.video, t.caption, mock = mock, height = 180.dp,
-                        noVideoHint = nextAnswer?.let { "Подсказка, пока нет видео: «$it»" },
+                        noVideoHint = nextAnswer?.let { stringResource(R.string.ex_hint_quote, it) },
                     )
-                    if (i == turn && !revealed) PrimaryButton("Дальше", { turn++ })
+                    if (i == turn && !revealed) PrimaryButton(stringResource(R.string.action_next), { turn++ })
                 }
                 is ConversationTurn.LearnerChoice -> {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -253,15 +255,15 @@ fun ConversationExercise(exercise: Exercise.Conversation, mock: Boolean, reveale
                         )
                     }
                     if (active && picked != null) {
-                        Text("Неверно. Попробуй ещё раз.", color = MaterialTheme.colorScheme.error)
-                        QuietButton("Ещё раз", { picked = null })
+                        Text(stringResource(R.string.ex_wrong_try_again), color = MaterialTheme.colorScheme.error)
+                        QuietButton(stringResource(R.string.ex_again), { picked = null })
                     }
                 }
             }
         }
         // Диалог закончился репликой собеседника: засчитываем.
         if (!revealed && turn == exercise.turns.lastIndex && exercise.turns.last() is ConversationTurn.Partner) {
-            PrimaryButton("Завершить диалог", { onAnswer(Answer.Dialog(mistakes)) })
+            PrimaryButton(stringResource(R.string.ex_finish_dialog), { onAnswer(Answer.Dialog(mistakes)) })
         }
     }
 }

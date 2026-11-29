@@ -1,5 +1,9 @@
 package com.signora.app.ui.course
 
+import com.signora.app.ui.title
+import com.signora.app.domain.model.SignLanguages
+import com.signora.app.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -91,7 +95,7 @@ private fun overviewVm(container: AppContainer): HomeViewModel =
 @Composable
 private fun BackBar(title: String, onBack: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад") }
+        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back)) }
         Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -109,8 +113,8 @@ fun CourseScreen(container: AppContainer, onOpenLevel: (String) -> Unit) {
                 header = {
                     item(key = "course-title") {
                         Column(Modifier.padding(top = SignifyTheme.spacing.md)) {
-                            Text("Курс", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
-                            Text(data.course.title, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(stringResource(R.string.tab_course), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
+                            Text((SignLanguages.byId(data.profile.languageCode) ?: SignLanguages.DEFAULT).title(), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 },
@@ -128,9 +132,9 @@ fun ChapterScreen(container: AppContainer, chapterId: String, onOpenLevel: (Stri
         StateContent(state, onRetry = vm::retry) { data ->
             val chapter = data.modules.firstOrNull { it.id == chapterId }
             Column(Modifier.fillMaxSize()) {
-                BackBar("Курс", onBack)
+                BackBar(stringResource(R.string.tab_course), onBack)
                 if (chapter == null) {
-                    EmptyView("Глава не найдена")
+                    EmptyView(stringResource(R.string.chapter_not_found))
                     return@Column
                 }
                 LearningPath(modules = listOf(chapter), onOpenLevel = onOpenLevel)
@@ -167,9 +171,9 @@ fun LevelScreen(container: AppContainer, levelId: String, onStart: (String) -> U
             val index = located?.second ?: 0
             val level = chapter?.lessons?.getOrNull(index)
             Column(Modifier.fillMaxSize()) {
-                BackBar(chapter?.let { "Глава ${it.number} · ${it.title}" } ?: "Назад", onBack)
+                BackBar(chapter?.let { stringResource(R.string.chapter_n_title, it.number, it.title) } ?: stringResource(R.string.action_back), onBack)
                 if (level == null) {
-                    EmptyView("Уровень не найден")
+                    EmptyView(stringResource(R.string.level_not_found))
                     return@Column
                 }
                 LevelContent(index, level, lesson, vm.loaded.value, onStart)
@@ -197,36 +201,36 @@ private fun LevelContent(index: Int, level: LessonItem, lesson: Lesson?, loaded:
             },
             if (comingSoon) 200.dp else 140.dp,
         )
-        Text("Уровень ${index + 1}", style = MaterialTheme.typography.labelLarge, color = scheme.onSurfaceVariant)
+        Text(stringResource(R.string.level_n, index + 1), style = MaterialTheme.typography.labelLarge, color = scheme.onSurfaceVariant)
         Text(level.title, style = MaterialTheme.typography.displaySmall, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
         when {
             comingSoon -> {
-                StatusBadge("В разработке", scheme.onSurfaceVariant)
+                StatusBadge(stringResource(R.string.in_development), scheme.onSurfaceVariant)
                 Text(
-                    "Этот уровень ещё готовим вместе с носителями русского жестового языка. Он откроется, как только будет готов.",
+                    stringResource(R.string.level_preparing),
                     style = MaterialTheme.typography.bodyLarge,
                     textAlign = TextAlign.Center,
                     color = scheme.onSurfaceVariant,
                 )
             }
             else -> {
-                if (done) StatusBadge("Пройден", c.success)
+                if (done) StatusBadge(stringResource(R.string.level_done), c.success)
                 SignifyCard {
                     level.goal?.let {
-                        Text("Цель", style = MaterialTheme.typography.labelLarge, color = scheme.onSurfaceVariant)
+                        Text(stringResource(R.string.level_goal), style = MaterialTheme.typography.labelLarge, color = scheme.onSurfaceVariant)
                         Text(it, style = MaterialTheme.typography.titleMedium)
                         Spacer(Modifier.height(SignifyTheme.spacing.md))
                     }
                     Row {
-                        InfoCell("Заданий", if (loaded) "${lesson?.exercises?.size ?: 0}" else "…", Modifier.weight(1f))
-                        InfoCell("Прогресс", if (done) "100%" else "0%", Modifier.weight(1f))
+                        InfoCell(stringResource(R.string.level_tasks), if (loaded) "${lesson?.exercises?.size ?: 0}" else "…", Modifier.weight(1f))
+                        InfoCell(stringResource(R.string.tab_progress), stringResource(R.string.percent, if (done) 100 else 0), Modifier.weight(1f))
                     }
                     Spacer(Modifier.height(SignifyTheme.spacing.md))
                     SignifyProgressBar(if (done) 1f else 0f, color = c.success)
                 }
-                if (lesson?.mock == true) StatusBadge("ДЕМО", c.warning)
+                if (lesson?.mock == true) StatusBadge(stringResource(R.string.demo), c.warning)
                 PrimaryButton(
-                    if (done) "Пройти ещё раз" else "Начать",
+                    if (done) stringResource(R.string.level_again) else stringResource(R.string.level_start),
                     onClick = { onStart(level.id) },
                     enabled = lesson != null,
                 )

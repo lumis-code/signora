@@ -1,5 +1,7 @@
 package com.signora.app.ui.designsystem
 
+import com.signora.app.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -44,10 +46,11 @@ fun ContentWidth(modifier: Modifier = Modifier, content: @Composable BoxScope.()
 /** Плашка «ДЕМО»: всё, что помечено MOCK DATA, не является эталоном жеста. */
 @Composable
 fun MockBadge(modifier: Modifier = Modifier) {
+    val cd = stringResource(R.string.demo_cd)
     StatusBadge(
-        "ДЕМО",
+        stringResource(R.string.demo),
         SignifyTheme.colors.warning,
-        modifier.semantics { contentDescription = "Демонстрационные данные, не настоящий жест" },
+        modifier.semantics { contentDescription = cd },
     )
 }
 
@@ -69,13 +72,14 @@ fun SignVideo(
      */
     noVideoHint: String? = null,
 ) {
+    val videoCd = stringResource(R.string.video_cd, label)
     Box(
         modifier
             .fillMaxWidth()
             .then(if (height != null) Modifier.height(height) else Modifier.aspectRatio(4f / 3f))
             .clip(MaterialTheme.shapes.large)
             .background(SignifyTheme.colors.illustrationBackdrop)
-            .semantics { contentDescription = "Видео жеста: $label" },
+            .semantics { contentDescription = videoCd },
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -85,7 +89,7 @@ fun SignVideo(
             ) { Icon(Icons.Filled.PlayArrow, null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.primary) }
             Spacer(Modifier.height(SignifyTheme.spacing.sm))
             Text(
-                if (video == "placeholder") "Видео жеста скоро появится" else video,
+                if (video == "placeholder") stringResource(R.string.video_soon) else video,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium,
                 textAlign = TextAlign.Center,

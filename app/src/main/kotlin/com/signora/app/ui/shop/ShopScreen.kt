@@ -1,5 +1,7 @@
 package com.signora.app.ui.shop
 
+import com.signora.app.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -71,8 +73,14 @@ class ShopViewModel(private val economy: EconomyRepository) : ViewModel() {
     private val _pending = MutableStateFlow<Pending?>(null)
     val pending: StateFlow<Pending?> = _pending
 
-    private val _message = MutableStateFlow<String?>(null)
-    val message: StateFlow<String?> = _message
+    /** Итог покупки: текст собирается на экране (на языке интерфейса). */
+    sealed interface Message {
+        data class Bought(val item: ShopItem) : Message
+        data class Refused(val reason: PurchaseCheck) : Message
+    }
+
+    private val _message = MutableStateFlow<Message?>(null)
+    val message: StateFlow<Message?> = _message
 
     fun ask(item: ShopItem) {
         if (_pending.value != null) return
@@ -91,9 +99,8 @@ class ShopViewModel(private val economy: EconomyRepository) : ViewModel() {
         viewModelScope.launch {
             val result = economy.purchase(p.item.id, p.purchaseId)
             _message.value = when (result) {
-                is EconomyRepository.PurchaseResult.Done ->
-                    if (p.item.slot != null) "«${p.item.title}» теперь твой. Его можно надеть." else "Готово: «${p.item.title}» в запасе."
-                is EconomyRepository.PurchaseResult.Refused -> refusal(result.reason)
+                is EconomyRepository.PurchaseResult.Done -> Message.Bought(p.item)
+                is EconomyRepository.PurchaseResult.Refused -> Message.Refused(result.reason)
             }
             _pending.value = null
         }
@@ -104,13 +111,18 @@ class ShopViewModel(private val economy: EconomyRepository) : ViewModel() {
     fun dismissMessage() { _message.value = null }
 }
 
-fun refusal(reason: PurchaseCheck): String = when (reason) {
-    is PurchaseCheck.NotEnoughXp -> "Не хватает ${reason.missing} XP. Пройди ещё уровень!"
-    PurchaseCheck.FreezeLimit -> "В запасе уже ${Shop.FREEZE_MAX} заморозки — это максимум."
-    PurchaseCheck.AlreadyOwned -> "Этот предмет уже у тебя."
-    PurchaseCheck.ComingSoon -> "Этот предмет ещё готовится."
-    PurchaseCheck.UnknownItem -> "Предмет не найден."
-    PurchaseCheck.Ok -> ""
+@Composable
+fun messageText(m: ShopViewModel.Message): String = when (m) {
+    is ShopViewModel.Message.Bought ->
+        if (m.item.slot != null) stringResource(R.string.shop_bought_cosmetic, m.item.title()) else stringResource(R.string.shop_bought_freeze, m.item.title())
+    is ShopViewModel.Message.Refused -> when (val r = m.reason) {
+        is PurchaseCheck.NotEnoughXp -> stringResource(R.string.shop_refused_xp, r.missing)
+        PurchaseCheck.FreezeLimit -> stringResource(R.string.shop_refused_limit, Shop.FREEZE_MAX)
+        PurchaseCheck.AlreadyOwned -> stringResource(R.string.shop_refused_owned)
+        PurchaseCheck.ComingSoon -> stringResource(R.string.shop_refused_soon)
+        PurchaseCheck.UnknownItem -> stringResource(R.string.shop_refused_unknown)
+        PurchaseCheck.Ok -> ""
+    }
 }
 
 @Composable
@@ -122,8 +134,8 @@ fun ShopScreen(container: AppContainer, onBack: () -> Unit) {
     ContentWidth {
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад") }
-                Text("Магазин", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f).semantics { heading() })
+                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back)) }
+                Text(stringResource(R.string.shop), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f).semantics { heading() })
             }
             val w = wallet ?: return@Column
             LazyColumn(
@@ -134,8 +146,8 @@ fun ShopScreen(container: AppContainer, onBack: () -> Unit) {
                 ShopCategory.entries.forEach { category ->
                     item(key = "h-${category.name}") {
                         Column(Modifier.padding(top = SignifyTheme.spacing.md, bottom = 2.dp)) {
-                            Text(category.title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
-                            Text(category.subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(category.title(), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+                            Text(category.subtitle(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                     items(Shop.items.filter { it.category == category }, key = { it.id }) { item ->
@@ -146,7 +158,7 @@ fun ShopScreen(container: AppContainer, onBack: () -> Unit) {
         }
     }
     pending?.let { p -> ConfirmDialog(p, wallet, onConfirm = vm::confirm, onCancel = vm::cancel) }
-    message?.let { m -> MessageDialog(m, vm::dismissMessage) }
+    message?.let { m -> MessageDialog(messageText(m), vm::dismissMessage) }
 }
 
 @Composable
@@ -155,15 +167,16 @@ private fun BalanceCard(w: Wallet) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.Star, null, tint = SignifyTheme.colors.reward, modifier = Modifier.size(32.dp))
             Spacer(Modifier.width(SignifyTheme.spacing.sm))
-            Column(Modifier.weight(1f).semantics(mergeDescendants = true) { contentDescription = "Можно потратить: ${w.balance} XP" }) {
+            val balanceCd = stringResource(R.string.shop_balance_cd, w.balance)
+            Column(Modifier.weight(1f).semantics(mergeDescendants = true) { contentDescription = balanceCd }) {
                 Text("${w.balance} XP", style = MaterialTheme.typography.headlineSmall)
-                Text("можно потратить", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.shop_can_spend), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             FreezePill(w.freezes)
         }
         Spacer(Modifier.height(SignifyTheme.spacing.sm))
         Text(
-            "Всего заработано ${w.earnedXp} XP. Покупки не уменьшают твой прогресс и не открывают уроки: уроки всегда бесплатны.",
+            stringResource(R.string.shop_note, w.earnedXp),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -184,16 +197,16 @@ private fun ItemRow(item: ShopItem, w: Wallet, onBuy: () -> Unit, onEquip: () ->
             Spacer(Modifier.width(SignifyTheme.spacing.md))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(item.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f, fill = false))
+                    Text(item.title(), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f, fill = false))
                     if (item.rare) {
                         Spacer(Modifier.width(6.dp))
-                        StatusBadge("Редкий", SignifyTheme.colors.warning)
+                        StatusBadge(stringResource(R.string.shop_rare), SignifyTheme.colors.warning)
                     }
                 }
-                Text(item.description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(item.description(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (item.id == Shop.FREEZE_ID) {
                     Text(
-                        if (w.freezes == 0) "В запасе нет ни одной" else "В запасе: ${w.freezes} из ${Shop.FREEZE_MAX}",
+                        if (w.freezes == 0) stringResource(R.string.shop_freeze_none) else stringResource(R.string.shop_freeze_stock, w.freezes, Shop.FREEZE_MAX),
                         style = MaterialTheme.typography.labelMedium,
                         color = if (w.freezes == 0) MaterialTheme.colorScheme.error else SignifyTheme.colors.freeze,
                     )
@@ -203,16 +216,16 @@ private fun ItemRow(item: ShopItem, w: Wallet, onBuy: () -> Unit, onEquip: () ->
         Spacer(Modifier.height(SignifyTheme.spacing.sm))
         when {
             item.comingSoon -> Row(verticalAlignment = Alignment.CenterVertically) {
-                StatusBadge("Скоро", MaterialTheme.colorScheme.onSurfaceVariant)
+                StatusBadge(stringResource(R.string.soon), MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.width(SignifyTheme.spacing.sm))
-                Text("Рисуем вместе с художником", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.shop_drawing), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            equipped -> SecondaryButton("Надето · снять", onUnequip)
-            owned -> PrimaryButton("Надеть", onEquip)
+            equipped -> SecondaryButton(stringResource(R.string.shop_unequip), onUnequip)
+            owned -> PrimaryButton(stringResource(R.string.shop_equip), onEquip)
             // Недоступная покупка — спокойная строка, а не большая серая кнопка.
-            check == PurchaseCheck.FreezeLimit -> InfoLine("Запас полный: ${Shop.FREEZE_MAX} из ${Shop.FREEZE_MAX}")
-            check is PurchaseCheck.NotEnoughXp -> InfoLine("${item.price} XP · не хватает ${check.missing} XP")
-            else -> PrimaryButton("Купить за ${item.price} XP", onBuy)
+            check == PurchaseCheck.FreezeLimit -> InfoLine(stringResource(R.string.shop_freeze_full, Shop.FREEZE_MAX, Shop.FREEZE_MAX))
+            check is PurchaseCheck.NotEnoughXp -> InfoLine(stringResource(R.string.shop_not_enough, item.price, check.missing))
+            else -> PrimaryButton(stringResource(R.string.shop_buy_for, item.price), onBuy)
         }
     }
 }
@@ -237,15 +250,15 @@ private fun ConfirmDialog(p: ShopViewModel.Pending, wallet: Wallet?, onConfirm: 
                 verticalArrangement = Arrangement.spacedBy(SignifyTheme.spacing.sm),
             ) {
                 ItemPreview(p.item.look, 72.dp)
-                Text("Купить «${p.item.title}»?", style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+                Text(stringResource(R.string.shop_confirm_title, p.item.title()), style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
                 Text(
-                    "Спишется ${p.item.price} XP. Останется ${(balance - p.item.price).coerceAtLeast(0)} XP.",
+                    stringResource(R.string.shop_confirm_text, p.item.price, (balance - p.item.price).coerceAtLeast(0)),
                     style = MaterialTheme.typography.bodyLarge,
                     textAlign = TextAlign.Center,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                PrimaryButton(if (p.busy) "Покупаем…" else "Да, купить", onConfirm, Modifier.padding(top = SignifyTheme.spacing.sm), enabled = !p.busy)
-                QuietButton("Отмена", onCancel)
+                PrimaryButton(if (p.busy) stringResource(R.string.shop_buying) else stringResource(R.string.shop_yes_buy), onConfirm, Modifier.padding(top = SignifyTheme.spacing.sm), enabled = !p.busy)
+                QuietButton(stringResource(R.string.action_cancel), onCancel)
             }
         }
     }
@@ -258,7 +271,7 @@ private fun MessageDialog(text: String, onDismiss: () -> Unit) {
             Column(Modifier.fillMaxWidth().padding(SignifyTheme.spacing.lg), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(text, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(SignifyTheme.spacing.md))
-                PrimaryButton("Хорошо", onDismiss)
+                PrimaryButton(stringResource(R.string.action_ok), onDismiss)
             }
         }
     }
