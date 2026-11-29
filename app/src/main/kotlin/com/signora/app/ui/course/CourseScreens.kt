@@ -96,63 +96,30 @@ private fun BackBar(title: String, onBack: () -> Unit) {
     }
 }
 
-/** Вкладка «Курс»: список глав. */
+/** Вкладка «Курс»: карта обучения по всем главам. */
 @Composable
-fun CourseScreen(container: AppContainer, onOpenChapter: (String) -> Unit) {
+fun CourseScreen(container: AppContainer, onOpenLevel: (String) -> Unit) {
     val vm = overviewVm(container)
     val state by vm.state.collectAsStateWithLifecycle()
     ContentWidth {
         StateContent(state, onRetry = vm::retry) { data ->
-            LazyColumn(
-                Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(SignifyTheme.spacing.md),
-                verticalArrangement = Arrangement.spacedBy(SignifyTheme.spacing.md),
-            ) {
-                item {
-                    Text("Курс", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
-                    Text(data.course.title, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                items(data.modules, key = { it.id }) { chapter -> ChapterCard(chapter, onOpenChapter) }
-            }
+            LearningPath(
+                modules = data.modules,
+                onOpenLevel = onOpenLevel,
+                header = {
+                    item(key = "course-title") {
+                        Column(Modifier.padding(top = SignifyTheme.spacing.md)) {
+                            Text("Курс", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
+                            Text(data.course.title, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                },
+            )
         }
     }
 }
 
-@Composable
-private fun ChapterCard(chapter: ModuleItem, onOpenChapter: (String) -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    SignifyCard(
-        onClick = if (chapter.stub) null else ({ onOpenChapter(chapter.id) }),
-        color = if (chapter.stub) scheme.surfaceContainerLow else scheme.surfaceContainer,
-        modifier = Modifier.semantics(mergeDescendants = true) {
-            contentDescription = "Глава ${chapter.number}, ${chapter.title}" + if (chapter.stub) ", скоро" else ", пройдено ${chapter.doneCount} из ${chapter.lessons.size}"
-        },
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier.size(52.dp).background(if (chapter.stub) scheme.surfaceContainerHighest else scheme.primary, MaterialTheme.shapes.medium),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text("${chapter.number}", style = MaterialTheme.typography.titleLarge, color = if (chapter.stub) scheme.onSurfaceVariant else scheme.onPrimary)
-            }
-            Spacer(Modifier.width(SignifyTheme.spacing.md))
-            Column(Modifier.weight(1f)) {
-                Text(chapter.title, style = MaterialTheme.typography.titleLarge, color = if (chapter.stub) scheme.onSurfaceVariant else Color.Unspecified)
-                Text(chapter.description, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
-            }
-            if (chapter.stub) StatusBadge("Скоро", scheme.onSurfaceVariant)
-            else Icon(Icons.Filled.ChevronRight, null, tint = scheme.primary)
-        }
-        if (!chapter.stub) {
-            Spacer(Modifier.height(SignifyTheme.spacing.md))
-            SignifyProgressBar(chapter.progress)
-            Spacer(Modifier.height(4.dp))
-            Text("${chapter.doneCount} из ${chapter.lessons.size} уровней", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-        }
-    }
-}
-
-/** Страница главы: описание, прогресс и карта уровней. */
+/** Страница главы: та же карта, только для одной главы. */
 @Composable
 fun ChapterScreen(container: AppContainer, chapterId: String, onOpenLevel: (String) -> Unit, onBack: () -> Unit) {
     val vm = overviewVm(container)
@@ -166,87 +133,9 @@ fun ChapterScreen(container: AppContainer, chapterId: String, onOpenLevel: (Stri
                     EmptyView("Глава не найдена")
                     return@Column
                 }
-                LazyColumn(
-                    Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = SignifyTheme.spacing.md, end = SignifyTheme.spacing.md, bottom = SignifyTheme.spacing.xl),
-                ) {
-                    item { ChapterHeader(chapter) }
-                    itemsIndexed(chapter.lessons, key = { _, l -> l.id }) { i, level -> LevelNode(i, level, onOpenLevel) }
-                }
+                LearningPath(modules = listOf(chapter), onOpenLevel = onOpenLevel)
             }
         }
-    }
-}
-
-@Composable
-private fun ChapterHeader(chapter: ModuleItem) {
-    SignifyCard(Modifier.padding(bottom = SignifyTheme.spacing.lg)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Глава ${chapter.number}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(chapter.title, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
-                Text(chapter.description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Mascot(MascotPose.Hello, 96.dp)
-        }
-        Spacer(Modifier.height(SignifyTheme.spacing.md))
-        SignifyProgressBar(chapter.progress)
-        Spacer(Modifier.height(4.dp))
-        Text("Пройдено ${chapter.doneCount} из ${chapter.lessons.size} уровней", style = MaterialTheme.typography.bodySmall)
-    }
-}
-
-/** Узел карты обучения. Узлы идут «змейкой», как тропинка. */
-@Composable
-private fun LevelNode(index: Int, level: LessonItem, onOpenLevel: (String) -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    val c = SignifyTheme.colors
-    val shift = listOf(0, 56, 84, 56, 0, -56, -84, -56)[index % 8].dp
-    val letter = level.title.substringAfterLast(' ')
-    val (bg, fg) = when (level.status) {
-        LessonStatus.Done -> c.success to Color.White
-        LessonStatus.Next, LessonStatus.Available -> scheme.primary to scheme.onPrimary
-        LessonStatus.ComingSoon -> scheme.surfaceContainerHighest to scheme.onSurfaceVariant
-    }
-    val statusText = when (level.status) {
-        LessonStatus.Done -> "пройден"
-        LessonStatus.Next -> "следующий"
-        LessonStatus.Available -> "доступен"
-        LessonStatus.ComingSoon -> "в разработке"
-    }
-    val pulse = if (level.status == LessonStatus.Next) {
-        val t = rememberInfiniteTransition(label = "pulse")
-        t.animateFloat(1f, 1.04f, infiniteRepeatable(tween(1400), RepeatMode.Reverse), label = "s")
-    } else null
-    Column(
-        Modifier.fillMaxWidth().padding(vertical = 10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box(
-            Modifier
-                .offset(x = shift)
-                .size(76.dp)
-                .graphicsLayer { val k = pulse?.value ?: 1f; scaleX = k; scaleY = k }
-                .softShadow(CircleShape, if (level.status == LessonStatus.ComingSoon) 0.dp else 6.dp)
-                .background(bg, CircleShape)
-                .then(if (level.status == LessonStatus.Next) Modifier.border(4.dp, scheme.primaryContainer, CircleShape) else Modifier)
-                .clickable(role = Role.Button) { onOpenLevel(level.id) }
-                .semantics(mergeDescendants = true) { contentDescription = "Уровень ${index + 1}, ${level.title}, $statusText" },
-            contentAlignment = Alignment.Center,
-        ) {
-            when (level.status) {
-                LessonStatus.Done -> Icon(Icons.Filled.Check, null, tint = fg, modifier = Modifier.size(34.dp))
-                LessonStatus.ComingSoon -> Icon(Icons.Filled.Lock, null, tint = fg, modifier = Modifier.size(26.dp))
-                else -> Text(letter, style = MaterialTheme.typography.headlineMedium, color = fg)
-            }
-        }
-        Spacer(Modifier.height(6.dp))
-        Text(
-            "${index + 1}. ${level.title}",
-            style = MaterialTheme.typography.labelLarge,
-            color = if (level.status == LessonStatus.ComingSoon) scheme.onSurfaceVariant else scheme.onSurface,
-            modifier = Modifier.offset(x = shift),
-        )
     }
 }
 
