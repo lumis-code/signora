@@ -18,8 +18,8 @@ import com.signora.recognition.SignResult
  */
 class MediaPipeSignRecognizer(
     context: Context,
-    private val modelAsset: String = "models/alphabet_v1.tflite",
-    private val labelsAsset: String = "models/alphabet_v1.labels.json",
+    private val modelAsset: String = "models/alphabet_v2.tflite",
+    private val labelsAsset: String = "models/alphabet_v2.labels.json",
     private val config: SessionConfig = SessionConfig(),
 ) : SignRecognizer {
     private val appContext = context.applicationContext
@@ -97,7 +97,7 @@ class MediaPipeSignRecognizer(
             return
         }
         session = RecognitionSession(index, labels.classes, labels.threshold, classifier!!,
-            config.copy(modelFrames = labels.frames)) { e ->
+            config.copy(modelFrames = labels.frames, poseOptional = labels.pose_optional)) { e ->
             // Отладка: adb logcat -s SignRecognizer
             Log.d(TAG, "цель=${labels.classes[index]} score=%.2f top=%s(%.2f)%s рука %d/%d кадров, подряд %d, MediaPipe %d мс | %s"
                 .format(e.score, e.top, e.topProb, if (e.mirrored) " зеркало" else "", e.handFrames, e.windowFrames,

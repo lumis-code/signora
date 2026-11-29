@@ -11,7 +11,7 @@ Gradle-модуль `:recognition`, пакет `com.signora.recognition.mediapip
   -> HandAssigner          какая кисть левая, какая правая (метка MediaPipe + поза)
   -> FeatureNormalizer     признаки v1: 204 числа на кадр (как в ml/)
   -> RecognitionSession    окно 1.6 с -> 32 кадра -> модель (кадр и зеркало) -> решение
-  -> TfliteClassifier      models/alphabet_v1.tflite
+  -> TfliteClassifier      models/alphabet_v2.tflite
   -> SignResult(score, passed, hint)
 ```
 
@@ -28,7 +28,7 @@ Gradle-модуль `:recognition`, пакет `com.signora.recognition.mediapip
 
 - Модель смотрит последние **1.6 с** кадров, раз в **200 мс**, если рука видна хотя бы в 6 кадрах.
 - `score` = вероятность целевой буквы; берётся лучшее из кадра и его зеркала (левши).
-- **Засчитано**, когда `score >= threshold` (из `labels.json`, сейчас 0.3) **2 раза подряд**.
+- **Засчитано**, когда `score >= threshold` (из `labels.json`, сейчас 0.5) **2 раза подряд**.
 - Через **10 с** без успеха: `passed = false` и подсказка на русском:
   «Руку почти не видно…» или «Похоже на «Т». Сравните форму кисти…».
 - Настройки в `SessionConfig`.
@@ -42,14 +42,17 @@ Gradle-модуль `:recognition`, пакет `com.signora.recognition.mediapip
 
 | Файл | Откуда | В git |
 |---|---|---|
-| `models/alphabet_v1.tflite`, `alphabet_v1.labels.json` | `ml/runs/bukva-v1` (ноутбук 03) | да, 1.5 МБ |
+| `models/alphabet_v2.tflite`, `alphabet_v2.labels.json` | `ml/runs/bukva-v2` (`--arch v2 --pose-dropout 0.3`) | да, 1.7 МБ |
 | `models/hand_landmarker.task`, `pose_landmarker_full.task` | серверы Google MediaPipe | нет, скачиваются при сборке (~17 МБ) |
 
 **Модель алфавита — прототип на датасете Bukva (вариант CC BY-SA 4.0). Не для релиза**,
 пока не проверена лицензия и нет модели на своих записях носителей.
 
-Точность на новых людях 86.8%, при пороге 0.3 засчитывается 89.5% правильных показов.
-Слабое место — похожие буквы (М/Т, Ш/Щ, Л/П): подробно в [`ml/README.md`](../ml/README.md).
+Модель v2: точность на новых людях 90.7%, при пороге 0.5 засчитывается 90.6% правильных показов.
+Обучена и на примерах «камера близко» (`pose_optional: true` в `labels.json`): без плеч в кадре
+точность 90.0%, поэтому распознаватель такую модель спрашивает и без позы. Модели без этого
+флага без плеч не спрашиваются, и ученик видит подсказку «Отодвиньтесь от камеры».
+Слабое место — похожие буквы, сильнее всего Щ/Ш (Щ отличается только движением): подробно в [`ml/README.md`](../ml/README.md).
 
 ## Совпадение с обучением
 
