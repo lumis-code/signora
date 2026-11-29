@@ -102,6 +102,17 @@ class RecognitionSessionTest {
     }
 
     @Test
+    fun staleFirstFrameDoesNotEatTheTimeout() {
+        // Камера отдала первым кадр из буфера на 6 с старше остальных.
+        val s = RecognitionSession(0, classes, 0.3f, { floatArrayOf(0.1f, 0.6f, 0.2f, 0.1f) })
+        s.onFrame(0, frameWithHand(), 0.75)
+        for (i in 0 until 5 * 30) s.onFrame(6_000L + i * 1000L / 30, frameWithHand(), 0.75)
+        assertNull("прошло 5 с показа, а не 11", s.result())
+        for (i in 150 until 11 * 30) s.onFrame(6_000L + i * 1000L / 30, frameWithHand(), 0.75)
+        assertFalse(s.result()!!.passed)
+    }
+
+    @Test
     fun noResultBeforeDecision() {
         val s = RecognitionSession(0, classes, 0.3f, { floatArrayOf(0.1f, 0.6f, 0.2f, 0.1f) })
         run(s, frameWithHand(), 1.0)

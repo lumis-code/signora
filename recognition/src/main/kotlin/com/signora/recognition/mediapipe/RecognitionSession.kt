@@ -29,6 +29,12 @@ data class SessionConfig(
     val passStreak: Int = 2,
     /** Через сколько миллисекунд без успеха вернуть passed=false. */
     val timeoutMs: Long = 10_000,
+    /**
+     * Перерыв между кадрами длиннее этого в таймаут не засчитывается. Камера может отдать
+     * первым старый кадр из буфера (на эмуляторе на 6 с старше следующего), и тогда
+     * на жест оставалось бы меньше 4 секунд.
+     */
+    val maxFrameGapMs: Long = 1_000,
     /** Число кадров на входе модели (labels.json: frames). */
     val modelFrames: Int = 32,
 )
@@ -64,7 +70,8 @@ class RecognitionSession(
     private class Item(val timestampMs: Long, val frame: RawFrame, val aspect: Double)
 
     private val window = ArrayDeque<Item>()
-    private var startedMs: Long? = null
+    private var lastFrameMs: Long? = null
+    private var elapsedMs = 0L
     private var lastEvalMs: Long? = null
     private var streak = 0
     private var bestScore = 0f
@@ -78,7 +85,8 @@ class RecognitionSession(
 
     fun onFrame(timestampMs: Long, frame: RawFrame, aspect: Double) {
         if (result != null) return
-        val start = startedMs ?: timestampMs.also { startedMs = it }
+        lastFrameMs?.let { elapsedMs += (timestampMs - it).coerceIn(0, config.maxFrameGapMs) }
+        lastFrameMs = timestampMs
         framesSeen++
         if (frame.hasHands) handSeen++
         if (frame.pose != null) poseSeen++
@@ -93,7 +101,7 @@ class RecognitionSession(
             lastEvalMs = timestampMs
             evaluate()
         }
-        if (result == null && timestampMs - start >= config.timeoutMs) {
+        if (result == null && elapsedMs >= config.timeoutMs) {
             result = SignResult(score = bestScore, passed = false, hint = failureHint())
         }
     }
