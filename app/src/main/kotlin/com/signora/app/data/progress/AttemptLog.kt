@@ -12,7 +12,10 @@ import com.signora.app.domain.progress.Attempt
 import com.signora.app.domain.progress.LessonRun
 import com.signora.app.domain.progress.ProgressMath
 import com.signora.app.domain.progress.ProgressSummary
+import com.signora.app.domain.session.ReplayXp
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import java.time.LocalDate
@@ -24,7 +27,8 @@ import java.time.ZoneId
  */
 interface AttemptLog {
     suspend fun record(attempt: Attempt)
-    suspend fun finishLesson(run: LessonRun)
+    /** Записать прохождение. Возвращает реально начисленную награду (повторы дают меньше). */
+    suspend fun finishLesson(run: LessonRun): ReplayXp.Award
     fun summary(language: String): Flow<ProgressSummary>
 }
 
@@ -50,18 +54,33 @@ class RoomAttemptLog(
         ),
     )
 
-    override suspend fun finishLesson(run: LessonRun) {
-        dao.insertRun(
-        LessonRunEntity(
+    private val finishMutex = Mutex()
+
+    override suspend fun finishLesson(run: LessonRun): ReplayXp.Award = finishMutex.withLock {
+        val past = dao.runsNow()
+        // То же прохождение уже записано (повторная отправка): второй раз не награждаем.
+        past.firstOrNull { it.lessonId == run.lessonId && it.startedAtMs == run.startedAtMs }?.let {
+            return@withLock ReplayXp.Award(it.xp, ReplayXp.Kind.First)
+        }
+        val award = ReplayXp.award(
             lessonId = run.lessonId,
-            language = run.language,
-            startedAtMs = run.startedAtMs,
-            finishedAtMs = run.finishedAtMs,
-            xp = run.xp,
-            correctFirstTry = run.correctFirstTry,
-            graded = run.graded,
-        ),
+            earnedXp = run.xp,
+            past = past.map { ReplayXp.PastRun(it.lessonId, it.finishedAtMs, it.xp) },
+            nowMs = run.finishedAtMs,
+            zone = zone(),
         )
+        dao.insertRun(
+            LessonRunEntity(
+                lessonId = run.lessonId,
+                language = run.language,
+                startedAtMs = run.startedAtMs,
+                finishedAtMs = run.finishedAtMs,
+                xp = award.xp,
+                correctFirstTry = run.correctFirstTry,
+                graded = run.graded,
+            ),
+        )
+        award
     }
 
     override fun summary(language: String): Flow<ProgressSummary> =

@@ -89,3 +89,41 @@ object XpRules {
         else -> (base(exercise) / 2).coerceAtLeast(1)
     }
 }
+
+/**
+ * Награда за прохождение урока с учётом повторов (защита от «фарма» XP).
+ *
+ * - первое прохождение урока — 100% XP;
+ * - первый повтор за календарный день — 50%;
+ * - дальнейшие повторы этого урока в тот же день — 0 XP.
+ * Повторение ошибок («~review») считается повтором своего урока.
+ *
+ * Считается только из журнала прохождений (база на телефоне), поэтому перезапуск
+ * приложения ничего не даёт. Если часы телефона перевели назад, «сегодня» берётся
+ * не раньше дня последнего прохождения.
+ */
+object ReplayXp {
+    enum class Kind { First, Replay, NoReward }
+    data class Award(val xp: Int, val kind: Kind)
+    data class PastRun(val lessonId: String, val finishedAtMs: Long, val xp: Int)
+
+    fun key(lessonId: String): String = lessonId.removeSuffix(LessonResult.REVIEW_SUFFIX)
+
+    fun award(
+        lessonId: String,
+        earnedXp: Int,
+        past: List<PastRun>,
+        nowMs: Long,
+        zone: java.time.ZoneId,
+    ): Award {
+        val key = key(lessonId)
+        val mine = past.filter { key(it.lessonId) == key }.sortedBy { it.finishedAtMs }
+        if (mine.isEmpty()) return Award(earnedXp, Kind.First)
+        val effectiveNow = maxOf(nowMs, past.maxOf { it.finishedAtMs })
+        fun day(ms: Long) = java.time.Instant.ofEpochMilli(ms).atZone(zone).toLocalDate()
+        val today = day(effectiveNow)
+        // Повторы (всё после самого первого прохождения), уже наградившие сегодня.
+        val rewardedReplaysToday = mine.drop(1).count { it.xp > 0 && day(it.finishedAtMs) == today }
+        return if (rewardedReplaysToday == 0) Award(earnedXp / 2, Kind.Replay) else Award(0, Kind.NoReward)
+    }
+}

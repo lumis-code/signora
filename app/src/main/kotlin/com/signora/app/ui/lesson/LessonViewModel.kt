@@ -12,9 +12,11 @@ import com.signora.app.domain.session.Answer
 import com.signora.app.domain.session.Grade
 import com.signora.app.domain.session.LessonResult
 import com.signora.app.domain.session.LessonSession
+import com.signora.app.domain.session.ReplayXp
 import com.signora.app.recognition.SignCheck
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 
 /** Что показывает экран урока. */
@@ -39,7 +41,8 @@ sealed interface LessonUi {
         val xp: Int,
     ) : LessonUi
 
-    data class Finished(val lesson: Lesson, val result: LessonResult, val isReview: Boolean) : LessonUi
+    /** [award] = null, пока прохождение записывается (доли секунды). */
+    data class Finished(val lesson: Lesson, val result: LessonResult, val isReview: Boolean, val award: ReplayXp.Award? = null) : LessonUi
 }
 
 class LessonViewModel(
@@ -142,8 +145,11 @@ class LessonViewModel(
         finishedSession = s
         val result = s.result()
         val isReview = s.lesson.id.endsWith(LessonResult.REVIEW_SUFFIX)
-        viewModelScope.launch {
-            log.finishLesson(
+        val finished = LessonUi.Finished(baseLesson ?: s.lesson, result, isReview)
+        _ui.value = finished
+        // NonCancellable: если ученик сразу закроет экран итога, прохождение всё равно запишется.
+        viewModelScope.launch(NonCancellable) {
+            val award = log.finishLesson(
                 LessonRun(
                     lessonId = result.lessonId,
                     language = result.language,
@@ -154,8 +160,8 @@ class LessonViewModel(
                     graded = result.graded,
                 ),
             )
+            if (_ui.value === finished) _ui.value = finished.copy(award = award)
         }
-        _ui.value = LessonUi.Finished(baseLesson ?: s.lesson, result, isReview)
     }
 
     private fun publish() {

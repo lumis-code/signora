@@ -56,6 +56,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.signora.app.AppContainer
 import com.signora.app.domain.model.Exercise
 import com.signora.app.domain.session.Grade
+import com.signora.app.domain.session.ReplayXp
 import com.signora.app.recognition.RecognizerProvider
 import com.signora.app.recognition.SignCheck
 import androidx.compose.foundation.shape.CornerSize
@@ -102,7 +103,9 @@ fun LessonScreen(container: AppContainer, lessonId: String, onClose: () -> Unit)
             title = "Выйти из урока?",
             text = "Ответы сохранятся, но уровень не засчитается.",
             confirm = "Выйти",
-            onConfirm = onClose,
+            // Сначала убираем диалог, потом закрываем экран. Иначе диалог с затемнением
+            // оставался поверх уходящего урока до конца анимации — экран «замирал».
+            onConfirm = { confirmExit = false; onClose() },
             dismiss = "Продолжить урок",
             onDismiss = { confirmExit = false },
             pose = MascotPose.Reading,
@@ -151,7 +154,7 @@ private fun Playing(state: LessonUi.Playing, vm: LessonViewModel, onExit: () -> 
         AnimatedContent(
             targetState = state,
             contentKey = { it.step },
-            transitionSpec = { fadeIn(tween(SignifyMotion.STANDARD_MS)) togetherWith fadeOut(tween(SignifyMotion.QUICK_MS)) },
+            transitionSpec = { fadeIn(tween(200, delayMillis = 60)) togetherWith fadeOut(tween(SignifyMotion.QUICK_MS)) },
             label = "exercise",
             modifier = Modifier.weight(1f),
         ) { shown ->
@@ -274,11 +277,34 @@ private fun ResultScreen(state: LessonUi.Finished, onReview: () -> Unit, onClose
         Text(state.lesson.title, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.titleMedium)
         Row(horizontalArrangement = Arrangement.spacedBy(SignifyTheme.spacing.sm)) {
             SignifyCard(Modifier.weight(1f)) {
-                Text("Опыт", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                AnimatedNumber(r.xp, MaterialTheme.typography.titleLarge, suffix = " XP", color = SignifyTheme.colors.reward)
+                Text(
+                    "Опыт",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                // Число появляется, когда награда посчитана (повторы дают меньше).
+                Text(
+                    state.award?.let { "+${it.xp} XP" } ?: "…",
+                    style = MaterialTheme.typography.titleLarge,
+                )
             }
             Stat("Точность", "${(r.accuracy * 100).toInt()}%", Modifier.weight(1f))
             Stat("Время", "$minutes мин", Modifier.weight(1f))
+        }
+        when (state.award?.kind) {
+            ReplayXp.Kind.Replay -> Text(
+                "Это повтор: он приносит половину опыта.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+            ReplayXp.Kind.NoReward -> Text(
+                "Сегодня этот урок уже приносил опыт за повтор. Завтра повтор снова даст XP.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+            else -> Unit
         }
         if (r.newSignIds.isNotEmpty()) {
             Text("Новых жестов: ${r.newSignIds.size}", style = MaterialTheme.typography.titleMedium)

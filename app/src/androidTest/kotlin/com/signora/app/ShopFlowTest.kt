@@ -36,11 +36,12 @@ class ShopFlowTest {
     private val app get() = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as SignoraApp
 
     @Before
-    fun seed() = runBlocking {
+    fun seed(): Unit = runBlocking {
         app.container.resetAll()
         app.container.profile.update { it.copy(onboardingCompleted = true) }
         val t = System.currentTimeMillis()
         app.container.attemptLog.finishLesson(LessonRun("alphabet-01", "rsl", t - 120_000, t - 60_000, 520, 2, 2))
+        Unit
     }
 
     private fun waitText(text: String) = compose.waitUntilAtLeastOneExists(hasText(text, substring = true), 10_000)

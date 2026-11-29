@@ -82,6 +82,9 @@ interface ProgressDao {
     @Query("SELECT * FROM lesson_runs ORDER BY finishedAtMs DESC")
     fun runs(): Flow<List<LessonRunEntity>>
 
+    @Query("SELECT * FROM lesson_runs")
+    suspend fun runsNow(): List<LessonRunEntity>
+
     @Query(
         """SELECT signId, SUM(CASE WHEN correct THEN 0 ELSE 1 END) AS wrong, COUNT(*) AS total
            FROM attempts WHERE language = :language AND signId IS NOT NULL
