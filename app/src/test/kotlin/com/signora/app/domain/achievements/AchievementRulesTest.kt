@@ -151,4 +151,20 @@ class AchievementRulesTest {
         val asl = RunRecord("alphabet-01", "asl", at(day0) - 60_000, at(day0), 500, 3, 3)
         assertTrue(unlocked(listOf(asl)).isEmpty())
     }
+
+    @Test
+    fun `старые уроки отдельных букв засчитываются своему уровню, а не как новые уроки`() {
+        val aliases = mapOf("alphabet-letter_g" to "alphabet-lesson-02", "alphabet-letter_d" to "alphabet-lesson-02")
+        val runs = listOf(
+            run("alphabet-letter_g", day0), run("alphabet-letter_d", day0, hour = 13),
+            run("alphabet-lesson-02", day0, hour = 14),
+        )
+        val s = AchievementRules.stats(runs, emptySet(), real, verified, 33, 10, zone, aliases)
+        // Три записи — один урок (уровень 2) и его буквы с материалом.
+        assertEquals(1, s.lessonsCompleted)
+        assertEquals(3, s.lettersLearned)
+        // Повтор ошибок старого урока буквы — повтор урока уровня.
+        val review = AchievementRules.stats(listOf(run("alphabet-letter_g~review", day0)), emptySet(), real, verified, 33, 10, zone, aliases)
+        assertEquals(1, review.reviewDays)
+    }
 }

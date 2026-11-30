@@ -67,7 +67,8 @@ object ContentParser {
                                 LetterRef(
                                     xo.str("char") ?: return@mapNotNull null,
                                     xo.str("sign") ?: return@mapNotNull null,
-                                    xo.str("lesson") ?: "",
+                                    // Старый id урока одной буквы (для совместимости прогресса).
+                                    xo.str("legacyLesson") ?: xo.str("lesson") ?: "",
                                 )
                             },
                         )

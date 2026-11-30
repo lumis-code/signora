@@ -145,33 +145,26 @@ fun ChapterScreen(container: AppContainer, chapterId: String, onOpenLevel: (Stri
     }
 }
 
-/**
- * Детали уровня: загружаем урок, который откроет главная кнопка, чтобы знать число заданий.
- * У уровня из букв это урок следующей непройденной буквы, у обычного уровня — сам уровень.
- */
-class LevelViewModel(private val content: ContentRepository) : ViewModel() {
+/** Детали уровня: загружаем урок уровня, чтобы знать число заданий. */
+class LevelViewModel(private val content: ContentRepository, levelId: String) : ViewModel() {
     private val _lesson = MutableStateFlow<Lesson?>(null)
     val lesson: StateFlow<Lesson?> = _lesson
     val loaded = mutableStateOf(false)
-    private var loadedId: String? = null
 
-    fun load(id: String) {
-        if (id == loadedId) return
-        loadedId = id
-        loaded.value = false
+    init {
         viewModelScope.launch {
-            _lesson.value = content.lesson(id)
+            _lesson.value = content.lesson(levelId)
             loaded.value = true
         }
     }
 }
 
-/** Страница уровня: цель, число заданий, прогресс, кнопка начала. */
+/** Страница уровня: цель, буквы, число заданий, кнопка начала. */
 @Composable
 fun LevelScreen(container: AppContainer, levelId: String, onStart: (String) -> Unit, onBack: () -> Unit) {
     val overview = overviewVm(container)
     val state by overview.state.collectAsStateWithLifecycle()
-    val vm: LevelViewModel = viewModel(key = "level-$levelId", factory = simpleFactory { LevelViewModel(container.content) })
+    val vm: LevelViewModel = viewModel(key = "level-$levelId", factory = simpleFactory { LevelViewModel(container.content, levelId) })
     val lesson by vm.lesson.collectAsStateWithLifecycle()
     ContentWidth {
         StateContent(state, onRetry = overview::retry) { data ->
@@ -185,17 +178,14 @@ fun LevelScreen(container: AppContainer, levelId: String, onStart: (String) -> U
                     EmptyView(stringResource(R.string.level_not_found))
                     return@Column
                 }
-                // Главная кнопка уровня из букв открывает следующую непройденную букву.
-                val target = level.nextLetter?.lessonId ?: level.id
-                LaunchedEffect(target) { vm.load(target) }
-                LevelContent(index, level, target, lesson, vm.loaded.value, onStart)
+                LevelContent(index, level, lesson, vm.loaded.value, onStart)
             }
         }
     }
 }
 
 @Composable
-private fun LevelContent(index: Int, level: LessonItem, target: String, lesson: Lesson?, loaded: Boolean, onStart: (String) -> Unit) {
+private fun LevelContent(index: Int, level: LessonItem, lesson: Lesson?, loaded: Boolean, onStart: (String) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val c = SignifyTheme.colors
     val comingSoon = level.status == LessonStatus.ComingSoon
@@ -215,12 +205,12 @@ private fun LevelContent(index: Int, level: LessonItem, target: String, lesson: 
         )
         Text(stringResource(R.string.level_n, index + 1), style = MaterialTheme.typography.labelLarge, color = scheme.onSurfaceVariant)
         Text(level.title, style = MaterialTheme.typography.displaySmall, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
-        if (level.letters.isNotEmpty()) LettersRow(level, enabled = !comingSoon, onOpen = onStart)
+        if (level.letters.isNotEmpty()) LettersRow(level)
         when {
             comingSoon -> {
                 StatusBadge(stringResource(R.string.in_development), scheme.onSurfaceVariant)
                 Text(
-                    stringResource(R.string.level_preparing),
+                    stringResource(if (level.letters.isNotEmpty()) R.string.level_letters_preparing else R.string.level_preparing),
                     style = MaterialTheme.typography.bodyLarge,
                     textAlign = TextAlign.Center,
                     color = scheme.onSurfaceVariant,
@@ -237,20 +227,22 @@ private fun LevelContent(index: Int, level: LessonItem, target: String, lesson: 
                     Row {
                         InfoCell(stringResource(R.string.level_tasks), if (loaded) "${lesson?.exercises?.size ?: 0}" else "…", Modifier.weight(1f))
                         if (level.letters.isNotEmpty()) InfoCell(
-                            stringResource(R.string.level_letters_done),
-                            stringResource(R.string.n_of_m, level.lettersDone, level.letters.size),
+                            stringResource(R.string.level_letters_with_material),
+                            stringResource(R.string.n_of_m, level.lettersReady, level.letters.size),
                             Modifier.weight(1f),
                         ) else InfoCell(stringResource(R.string.tab_progress), stringResource(R.string.percent, if (done) 100 else 0), Modifier.weight(1f))
                     }
                     Spacer(Modifier.height(SignifyTheme.spacing.md))
-                    val share = when {
-                        done -> 1f
-                        level.letters.isNotEmpty() -> level.lettersDone.toFloat() / level.letters.size
-                        else -> 0f
-                    }
-                    SignifyProgressBar(share, color = c.success)
+                    SignifyProgressBar(if (done) 1f else 0f, color = c.success)
                 }
-                if (lesson?.mock == true && !lesson.scaffold) StatusBadge(stringResource(R.string.demo), c.warning)
+                if (lesson?.mock == true) StatusBadge(stringResource(R.string.demo), c.warning)
+                if (level.letters.isNotEmpty()) {
+                    Text(
+                        stringResource(R.string.level_one_lesson),
+                        style = MaterialTheme.typography.bodyMedium,
+                        textAlign = TextAlign.Center,
+                    )
+                }
                 if (level.partial) {
                     Text(
                         stringResource(R.string.level_partial_note),
@@ -259,24 +251,11 @@ private fun LevelContent(index: Int, level: LessonItem, target: String, lesson: 
                         color = scheme.onSurfaceVariant,
                     )
                 }
-                val next = level.nextLetter
                 PrimaryButton(
-                    when {
-                        done -> stringResource(R.string.level_again)
-                        next != null && level.lettersDone > 0 -> stringResource(R.string.level_continue_letter, next.char)
-                        else -> stringResource(R.string.level_start)
-                    },
-                    onClick = { onStart(target) },
+                    if (done) stringResource(R.string.level_again) else stringResource(R.string.level_start),
+                    onClick = { onStart(level.id) },
                     enabled = lesson != null,
                 )
-                if (level.letters.size > 1) {
-                    Text(
-                        stringResource(R.string.level_pick_letter),
-                        style = MaterialTheme.typography.bodySmall,
-                        textAlign = TextAlign.Center,
-                        color = scheme.onSurfaceVariant,
-                    )
-                }
                 if (done) {
                     Text(
                         stringResource(R.string.level_replay_no_xp),
@@ -291,45 +270,32 @@ private fun LevelContent(index: Int, level: LessonItem, target: String, lesson: 
 }
 
 /**
- * Буквы уровня. Каждую можно открыть отдельно. Два разных признака не смешиваем:
- * пройдена ли буква (бейдж) и есть ли для неё видео носителя (подпись снизу).
+ * Буквы уровня (один урок на все). Признаки не смешиваем: есть ли учебный материал (бейдж)
+ * и тренировал ли ученик букву перед камерой (подпись). «Проверено ИИ» и «освоено» не показываем:
+ * этого приложение пока установить не может.
  */
 @Composable
-private fun LettersRow(level: LessonItem, enabled: Boolean, onOpen: (String) -> Unit) {
+private fun LettersRow(level: LessonItem) {
     val scheme = MaterialTheme.colorScheme
     val c = SignifyTheme.colors
     Row(horizontalArrangement = Arrangement.spacedBy(SignifyTheme.spacing.sm)) {
         level.letters.forEach { l ->
-            val doneText = stringResource(if (l.completed) R.string.letter_done else R.string.letter_not_done)
             val materialText = stringResource(if (l.ready) R.string.letter_material_ready else R.string.letter_material_soon)
-            val doneCd = stringResource(if (l.completed) R.string.letter_done_cd else R.string.letter_not_done_cd)
-            val cd = stringResource(R.string.letter_tile_cd, l.char, doneCd, materialText)
-            val open = enabled && l.lessonId.isNotEmpty()
+            val practisedText = stringResource(R.string.letter_practised)
+            val cd = stringResource(R.string.letter_tile_cd, l.char, materialText) + if (l.practised) ", $practisedText" else ""
             Column(
-                Modifier
-                    .width(96.dp)
-                    .clip(MaterialTheme.shapes.medium)
-                    .clickable(enabled = open, role = Role.Button) { onOpen(l.lessonId) }
-                    .padding(vertical = 4.dp)
-                    .semantics(mergeDescendants = true) { contentDescription = cd },
+                Modifier.width(104.dp).semantics(mergeDescendants = true) { contentDescription = cd },
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Box(
-                    Modifier.size(64.dp).background(
-                        when {
-                            l.completed -> c.success.copy(alpha = 0.18f)
-                            open -> scheme.primaryContainer
-                            else -> scheme.surfaceContainerHighest
-                        },
-                        MaterialTheme.shapes.medium,
-                    ),
+                    Modifier.size(64.dp).background(if (l.ready) scheme.primaryContainer else scheme.surfaceContainerHighest, MaterialTheme.shapes.medium),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(l.char, style = MaterialTheme.typography.headlineMedium, color = if (open) scheme.onPrimaryContainer else scheme.onSurfaceVariant)
+                    Text(l.char, style = MaterialTheme.typography.headlineMedium, color = if (l.ready) scheme.onPrimaryContainer else scheme.onSurfaceVariant)
                 }
                 Spacer(Modifier.height(4.dp))
-                StatusBadge(doneText, if (l.completed) c.success else scheme.onSurfaceVariant)
-                Text(materialText, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                StatusBadge(materialText, if (l.ready) c.success else scheme.onSurfaceVariant)
+                if (l.practised) Text(practisedText, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, textAlign = TextAlign.Center)
             }
         }
     }

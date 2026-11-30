@@ -1,6 +1,8 @@
 package com.signora.app.data.content
 
-import com.signora.app.domain.model.LetterLessonTemplate
+import com.signora.app.domain.model.LetterMaterial
+import com.signora.app.domain.model.LetterMaterials
+import com.signora.app.domain.model.LevelLessonBuilder
 import android.content.res.AssetManager
 import com.signora.app.domain.model.Course
 import com.signora.app.domain.model.Lesson
@@ -17,6 +19,8 @@ interface ContentRepository {
     suspend fun lesson(id: String): Lesson?
     /** id настоящих уроков курса (из content/lessons), без демо. */
     suspend fun realLessonIds(): Set<String> = emptySet()
+    /** Жесты, для которых есть учебный материал в настоящих уроках (не демо, не заглушка). */
+    suspend fun materialSignIds(): Set<String> = emptySet()
 }
 
 /**
@@ -38,26 +42,44 @@ class AssetContentRepository(private val assets: AssetManager) : ContentReposito
 
     override suspend fun availableLessonIds(language: String): Set<String> {
         val files = io { (list(REAL_DIR) + list("$MOCK_DIR/lessons")).toSet() }
-        // Уроки букв по шаблону тоже можно пройти.
-        val letters = course(language)?.let { LetterLessonTemplate.lessonIds(it) }.orEmpty()
-        return files + letters
+        // Уровни алфавита: можно пройти, если хотя бы для одной буквы есть учебный материал.
+        val signs = materialSignIds()
+        val levels = course(language)?.modules.orEmpty().flatMap { it.lessons }
+            .filter { l -> l.letters.isNotEmpty() && l.letters.any { it.signId in signs } }.map { it.id }
+        return files + levels
     }
 
+    /**
+     * Урок уровня алфавита собирается из материала настоящих уроков (LevelLessonBuilder):
+     * один урок на три буквы. Остальные уроки — из файла (настоящий важнее демо).
+     */
     override suspend fun lesson(id: String): Lesson? {
-        val fromFile = mutex.withLock {
-            lessonCache.getOrPut(id) {
-                io {
-                    val text = read("$REAL_DIR/$id.json") ?: read("$MOCK_DIR/lessons/$id.json")
-                    text?.let { runCatching { ContentParser.parseLesson(it) }.getOrNull() }
-                }
+        val course = course("rsl")
+        val level = course?.let { LevelLessonBuilder.findLevel(it, id) }
+        if (level != null) return LevelLessonBuilder.build(level.first, level.second, course.language, materials())
+        return file(id)
+    }
+
+    private suspend fun file(id: String): Lesson? = mutex.withLock {
+        lessonCache.getOrPut(id) {
+            io {
+                val text = read("$REAL_DIR/$id.json") ?: read("$MOCK_DIR/lessons/$id.json")
+                text?.let { runCatching { ContentParser.parseLesson(it) }.getOrNull() }
             }
         }
-        if (fromFile != null) return fromFile
-        // Файла нет: если это урок буквы из курса — собираем его по шаблону.
-        val course = course("rsl") ?: return null
-        val (letter, level) = LetterLessonTemplate.find(course, id) ?: return null
-        return LetterLessonTemplate.build(letter, level, course.language)
     }
+
+    private var materialCache: Map<String, LetterMaterial>? = null
+
+    /** Материал по жестам из настоящих уроков (content/lessons). Читается один раз. */
+    private suspend fun materials(): Map<String, LetterMaterial> = materialCache ?: run {
+        val real = realLessonIds().mapNotNull { id ->
+            io { read("$REAL_DIR/$id.json")?.let { runCatching { ContentParser.parseLesson(it) }.getOrNull() } }
+        }
+        LetterMaterials.index(real).also { materialCache = it }
+    }
+
+    override suspend fun materialSignIds(): Set<String> = materials().keys
 
     override suspend fun realLessonIds(): Set<String> = io { list(REAL_DIR).toSet() }
 

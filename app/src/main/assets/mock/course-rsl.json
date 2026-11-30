@@ -31,23 +31,23 @@
       ],
       "lessons": [
         {
-          "id": "alphabet-level-01",
+          "id": "alphabet-01",
           "title": "Буквы А, Б, В",
           "letters": [
             {
               "char": "А",
               "sign": "letter_a",
-              "lesson": "alphabet-01"
+              "legacyLesson": "alphabet-01"
             },
             {
               "char": "Б",
               "sign": "letter_b",
-              "lesson": "alphabet-letter_b"
+              "legacyLesson": "alphabet-letter_b"
             },
             {
               "char": "В",
               "sign": "letter_v",
-              "lesson": "alphabet-letter_v"
+              "legacyLesson": "alphabet-letter_v"
             }
           ],
           "goal": "Узнать буквы А, Б и В в дактиле и показать их перед камерой"
@@ -59,17 +59,17 @@
             {
               "char": "Г",
               "sign": "letter_g",
-              "lesson": "alphabet-letter_g"
+              "legacyLesson": "alphabet-letter_g"
             },
             {
               "char": "Д",
               "sign": "letter_d",
-              "lesson": "alphabet-letter_d"
+              "legacyLesson": "alphabet-letter_d"
             },
             {
               "char": "Е",
               "sign": "letter_ye",
-              "lesson": "alphabet-letter_ye"
+              "legacyLesson": "alphabet-letter_ye"
             }
           ]
         },
@@ -80,17 +80,17 @@
             {
               "char": "Ё",
               "sign": "letter_yo",
-              "lesson": "alphabet-letter_yo"
+              "legacyLesson": "alphabet-letter_yo"
             },
             {
               "char": "Ж",
               "sign": "letter_zh",
-              "lesson": "alphabet-letter_zh"
+              "legacyLesson": "alphabet-letter_zh"
             },
             {
               "char": "З",
               "sign": "letter_z",
-              "lesson": "alphabet-letter_z"
+              "legacyLesson": "alphabet-letter_z"
             }
           ]
         },
@@ -101,17 +101,17 @@
             {
               "char": "И",
               "sign": "letter_i",
-              "lesson": "alphabet-letter_i"
+              "legacyLesson": "alphabet-letter_i"
             },
             {
               "char": "Й",
               "sign": "letter_y_short",
-              "lesson": "alphabet-letter_y_short"
+              "legacyLesson": "alphabet-letter_y_short"
             },
             {
               "char": "К",
               "sign": "letter_k",
-              "lesson": "alphabet-letter_k"
+              "legacyLesson": "alphabet-letter_k"
             }
           ]
         },
@@ -122,17 +122,17 @@
             {
               "char": "Л",
               "sign": "letter_l",
-              "lesson": "alphabet-letter_l"
+              "legacyLesson": "alphabet-letter_l"
             },
             {
               "char": "М",
               "sign": "letter_m",
-              "lesson": "alphabet-letter_m"
+              "legacyLesson": "alphabet-letter_m"
             },
             {
               "char": "Н",
               "sign": "letter_n",
-              "lesson": "alphabet-letter_n"
+              "legacyLesson": "alphabet-letter_n"
             }
           ]
         },
@@ -143,17 +143,17 @@
             {
               "char": "О",
               "sign": "letter_o",
-              "lesson": "alphabet-letter_o"
+              "legacyLesson": "alphabet-letter_o"
             },
             {
               "char": "П",
               "sign": "letter_p",
-              "lesson": "alphabet-letter_p"
+              "legacyLesson": "alphabet-letter_p"
             },
             {
               "char": "Р",
               "sign": "letter_r",
-              "lesson": "alphabet-letter_r"
+              "legacyLesson": "alphabet-letter_r"
             }
           ]
         },
@@ -164,17 +164,17 @@
             {
               "char": "С",
               "sign": "letter_s",
-              "lesson": "alphabet-letter_s"
+              "legacyLesson": "alphabet-letter_s"
             },
             {
               "char": "Т",
               "sign": "letter_t",
-              "lesson": "alphabet-letter_t"
+              "legacyLesson": "alphabet-letter_t"
             },
             {
               "char": "У",
               "sign": "letter_u",
-              "lesson": "alphabet-letter_u"
+              "legacyLesson": "alphabet-letter_u"
             }
           ]
         },
@@ -185,17 +185,17 @@
             {
               "char": "Ф",
               "sign": "letter_f",
-              "lesson": "alphabet-letter_f"
+              "legacyLesson": "alphabet-letter_f"
             },
             {
               "char": "Х",
               "sign": "letter_kh",
-              "lesson": "alphabet-letter_kh"
+              "legacyLesson": "alphabet-letter_kh"
             },
             {
               "char": "Ц",
               "sign": "letter_ts",
-              "lesson": "alphabet-letter_ts"
+              "legacyLesson": "alphabet-letter_ts"
             }
           ]
         },
@@ -206,17 +206,17 @@
             {
               "char": "Ч",
               "sign": "letter_ch",
-              "lesson": "alphabet-letter_ch"
+              "legacyLesson": "alphabet-letter_ch"
             },
             {
               "char": "Ш",
               "sign": "letter_sh",
-              "lesson": "alphabet-letter_sh"
+              "legacyLesson": "alphabet-letter_sh"
             },
             {
               "char": "Щ",
               "sign": "letter_shch",
-              "lesson": "alphabet-letter_shch"
+              "legacyLesson": "alphabet-letter_shch"
             }
           ]
         },
@@ -227,17 +227,17 @@
             {
               "char": "Ъ",
               "sign": "letter_hard_sign",
-              "lesson": "alphabet-letter_hard_sign"
+              "legacyLesson": "alphabet-letter_hard_sign"
             },
             {
               "char": "Ы",
               "sign": "letter_y",
-              "lesson": "alphabet-letter_y"
+              "legacyLesson": "alphabet-letter_y"
             },
             {
               "char": "Ь",
               "sign": "letter_soft_sign",
-              "lesson": "alphabet-letter_soft_sign"
+              "legacyLesson": "alphabet-letter_soft_sign"
             }
           ]
         },
@@ -248,17 +248,17 @@
             {
               "char": "Э",
               "sign": "letter_e",
-              "lesson": "alphabet-letter_e"
+              "legacyLesson": "alphabet-letter_e"
             },
             {
               "char": "Ю",
               "sign": "letter_yu",
-              "lesson": "alphabet-letter_yu"
+              "legacyLesson": "alphabet-letter_yu"
             },
             {
               "char": "Я",
               "sign": "letter_ya",
-              "lesson": "alphabet-letter_ya"
+              "legacyLesson": "alphabet-letter_ya"
             }
           ]
         }

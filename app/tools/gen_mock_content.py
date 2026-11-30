@@ -121,24 +121,27 @@ def stub(mid, title, description, goals):
 LESSON_SIZE = 3
 
 
-def letter_lesson_id(char, sign):
-    # Урок буквы. «А» — настоящий урок Акботы (content/lessons/alphabet-01.json): id сохраняем,
-    # на нём уже есть прогресс учеников. Остальные буквы — урок по шаблону в приложении
-    # (LetterLessonTemplate): знакомство, «какая это буква?», практика на камеру. Материал
-    # (видео, описание жеста) для них НЕ выдумываем — его добавит Акбота с носителем РЖЯ.
+def level_lesson_id(n):
+    # Уровень = ОДИН урок на 3 буквы (знакомство, различение, камера, повторение).
+    # Уровень 1 сохраняет id alphabet-01: на нём прогресс учеников ещё с первых версий.
+    return "alphabet-01" if n == 0 else f"alphabet-level-{n + 1:02d}"
+
+
+def legacy_letter_lesson_id(char, sign):
+    # Раньше (ветка app/letter-lessons) у каждой буквы был свой урок с этим id.
+    # Храним его, чтобы старые прохождения засчитывались уровню и XP не начислялся дважды.
     return "alphabet-01" if char == "А" else f"alphabet-{sign}"
 
 
 def alphabet_levels():
-    # Уровень = 3 буквы, у каждой буквы свой урок и свой прогресс.
     levels = []
     for n in range(len(LETTERS) // LESSON_SIZE):
         chunk = LETTERS[n * LESSON_SIZE:(n + 1) * LESSON_SIZE]
         chars = [c for c, _ in chunk]
         level = {
-            "id": f"alphabet-level-{n + 1:02d}",
+            "id": level_lesson_id(n),
             "title": "Буквы " + ", ".join(chars),
-            "letters": [{"char": c, "sign": sign, "lesson": letter_lesson_id(c, sign)} for c, sign in chunk],
+            "letters": [{"char": c, "sign": sign, "legacyLesson": legacy_letter_lesson_id(c, sign)} for c, sign in chunk],
         }
         if n == 0:
             level["goal"] = "Узнать буквы А, Б и В в дактиле и показать их перед камерой"

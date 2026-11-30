@@ -1,5 +1,10 @@
 package com.signora.app.ui.lesson
 
+import com.signora.app.ui.lesson.exercise.MaterialPendingExercise
+import com.signora.app.ui.lesson.exercise.LetterIntroExercise
+import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.createSavedStateHandle
 import androidx.compose.runtime.LaunchedEffect
 import com.signora.app.ui.achievements.AchievementInlineCard
 import com.signora.app.R
@@ -93,8 +98,15 @@ fun LessonScreen(container: AppContainer, lessonId: String, onClose: () -> Unit)
     val appContext = LocalContext.current.applicationContext
     val vm: LessonViewModel = viewModel(
         key = "lesson-$lessonId",
-        factory = simpleFactory {
-            LessonViewModel(lessonId, container.content, container.attemptLog, SignCheck(RecognizerProvider.create(appContext)), container.achievements)
+        // SavedStateHandle хранит зерно порядка вопросов: поворот экрана и возврат его не меняют.
+        factory = viewModelFactory {
+            initializer {
+                LessonViewModel(
+                    lessonId, container.content, container.attemptLog,
+                    SignCheck(RecognizerProvider.create(appContext)), container.achievements,
+                    savedState = createSavedStateHandle(),
+                )
+            }
         },
     )
     val ui by vm.ui.collectAsStateWithLifecycle()
@@ -150,15 +162,7 @@ private fun Playing(state: LessonUi.Playing, vm: LessonViewModel, onExit: () -> 
             )
             if (state.lesson.mock) MockBadge()
         }
-        if (state.lesson.scaffold) {
-            // Урок буквы по шаблону: видео носителя ещё нет, честно говорим об этом.
-            Text(
-                stringResource(R.string.lesson_scaffold_note),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = SignifyTheme.spacing.md),
-            )
-        }
+        state.stage?.let { StageHeader(it, state.level, Modifier.padding(horizontal = SignifyTheme.spacing.md)) }
         if (state.retryRound) {
             Text(
                 stringResource(R.string.lesson_fixing),
@@ -213,6 +217,8 @@ private fun ExerciseContent(state: LessonUi.Playing, vm: LessonViewModel) {
         }
         is Exercise.ChooseSign -> ChooseSignExercise(ex, mock, revealed, vm::answer)
         is Exercise.Recall -> RecallExercise(ex, mock, revealed, vm::answer)
+        is Exercise.LetterIntro -> LetterIntroExercise(ex) { vm.answer(Answer.Acknowledge) }
+        is Exercise.MaterialPending -> MaterialPendingExercise(ex) { vm.answer(Answer.Acknowledge) }
         is Exercise.Practice -> PracticeExercise(
             exercise = ex, mock = mock, revealed = revealed, checking = state.checking,
             aiCheck = state.aiCheck, onPracticed = vm::practiced,
@@ -279,6 +285,7 @@ private data class Quad<A, B, C, D>(val a: A, val b: B, val c: C, val d: D)
 @Composable
 private fun ResultScreen(state: LessonUi.Finished, onReview: () -> Unit, onClose: () -> Unit) {
     val r = state.result
+    val level = if (state.isReview) null else state.lesson.level
     val minutes = ((r.finishedAtMs - r.startedAtMs) / 60_000).coerceAtLeast(1)
     Box(Modifier.fillMaxSize()) {
     Column(
@@ -291,13 +298,17 @@ private fun ResultScreen(state: LessonUi.Finished, onReview: () -> Unit, onClose
         Text(
             when {
                 state.isReview -> stringResource(R.string.result_review_done)
-                state.letter != null -> stringResource(R.string.result_letter_done, state.letter)
+                level != null -> stringResource(R.string.result_level_n_done, level.number)
                 else -> stringResource(R.string.result_level_done)
             },
             style = MaterialTheme.typography.headlineMedium,
             textAlign = TextAlign.Center,
         )
-        Text(state.lesson.title, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.titleMedium)
+        Text(
+            level?.letters?.joinToString(" · ") { it.char } ?: state.lesson.title,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = if (level != null) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleMedium,
+        )
         Row(horizontalArrangement = Arrangement.spacedBy(SignifyTheme.spacing.sm)) {
             SignifyCard(Modifier.weight(1f)) {
                 Text(
@@ -323,9 +334,10 @@ private fun ResultScreen(state: LessonUi.Finished, onReview: () -> Unit, onClose
             )
             else -> Unit
         }
+        // Итоги урока: с первого раза, исправленные ошибки, тренировка и строки по буквам.
+        LessonStatsCard(r, state.award?.let { stringResource(R.string.result_xp_value, it.xp) } ?: "…")
         state.newAchievements.forEach { AchievementInlineCard(it) }
-        // В уроке по шаблону жест показан заглушкой: «новым выученным жестом» его не называем.
-        if (r.newSignIds.isNotEmpty() && !state.lesson.scaffold) {
+        if (r.newSignIds.isNotEmpty()) {
             Text(stringResource(R.string.result_new_signs, r.newSignIds.size), style = MaterialTheme.typography.titleMedium)
         }
         if (r.mistakes.isNotEmpty()) {

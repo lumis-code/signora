@@ -4,7 +4,8 @@ import com.signora.app.data.content.ContentParser
 import com.signora.app.data.reminder.Reminders
 import com.signora.app.domain.model.Course
 import com.signora.app.domain.model.Lesson
-import com.signora.app.domain.model.LetterLessonTemplate
+import com.signora.app.domain.model.LetterMaterials
+import com.signora.app.domain.model.LevelLessonBuilder
 import com.signora.app.domain.model.readyLetters
 import com.signora.app.domain.placement.PlacementTest
 import com.signora.app.domain.plan.PlanGenerator
@@ -25,46 +26,30 @@ class OnboardingLogicTest {
     private val lessons: List<Lesson> =
         (File("src/main/assets/mock/lessons").listFiles().orEmpty().toList() + File("../content/lessons/alphabet-01.json"))
             .map { ContentParser.parseLesson(it.readText()) }
-    /** Как в приложении: файлы уроков + уроки всех 33 букв по шаблону. */
-    private val available = lessons.map { it.id }.toSet() + LetterLessonTemplate.lessonIds(course)
+    /** Как в приложении: файлы уроков; уровни алфавита без материала недоступны (alphabet-01 — файл). */
+    private val available = lessons.map { it.id }.toSet()
     private val alphabet get() = course.modules.first()
 
     @Test
     fun `новичок начинает с первого урока алфавита`() {
         val plan = PlanGenerator.build(UserProfile(), course, available, emptySet())
         assertEquals("alphabet", plan.startModule.id)
-        assertEquals("alphabet-level-01", plan.nextLessonId)
+        assertEquals("alphabet-01", plan.nextLessonId)
         assertEquals(2, plan.lessonsPerDay)
     }
 
     @Test
-    fun `после буквы А уровень 1 ещё не пройден`() {
+    fun `после урока уровня 1 других доступных уровней пока нет`() {
         val plan = PlanGenerator.build(UserProfile(), course, available, setOf("alphabet-01"))
-        assertEquals("alphabet-level-01", plan.nextLessonId)
+        assertEquals(null, plan.nextLessonId)
     }
 
     @Test
-    fun `уровень пройден только после всех трёх букв`() {
-        val l1 = alphabet.lessons[0].letters.map { it.lessonId }
-        val two = PlanGenerator.levelSets(course, available, l1.take(2).toSet()).second
-        assertTrue("alphabet-level-01" !in two)
-        val three = PlanGenerator.levelSets(course, available, l1.toSet()).second
-        assertTrue("alphabet-level-01" in three)
-        assertEquals("alphabet-level-02", PlanGenerator.build(UserProfile(), course, available, l1.toSet()).nextLessonId)
-    }
-
-    @Test
-    fun `все 11 уровней доступны, в любом можно начать любую букву`() {
-        val avail = PlanGenerator.levelSets(course, available, emptySet()).first
-        assertTrue(alphabet.lessons.all { it.id in avail })
-        // Буква из середины уровня 5 пройдена отдельно — уровень 1 по-прежнему следующий.
-        val mid = alphabet.lessons[4].letters[1].lessonId
-        assertEquals("alphabet-level-01", PlanGenerator.build(UserProfile(), course, available, setOf(mid)).nextLessonId)
-    }
-
-    @Test
-    fun `всё пройдено - следующего уровня нет`() {
-        assertEquals(null, PlanGenerator.build(UserProfile(), course, available, LetterLessonTemplate.lessonIds(course)).nextLessonId)
+    fun `уровень пройден и по старым урокам всех его букв`() {
+        val l2 = alphabet.lessons[1]
+        val legacy = l2.letters.map { it.legacyLessonId }
+        assertTrue(l2.id !in PlanGenerator.levelSets(course, available, legacy.take(2).toSet()).second)
+        assertTrue(l2.id in PlanGenerator.levelSets(course, available, legacy.toSet()).second)
     }
 
     @Test
@@ -75,14 +60,12 @@ class OnboardingLogicTest {
         val letters = alphabet.lessons.flatMap { it.letters.map { l -> l.char } }
         assertEquals("АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ".map { it.toString() }, letters)
         assertEquals(33, alphabet.lessons.flatMap { it.letters.map { l -> l.signId } }.toSet().size)
-        // У уровней свои id; урок буквы «А» сохраняет id настоящего урока — прогресс не теряется.
-        assertEquals((1..11).map { "alphabet-level-%02d".format(it) }, alphabet.lessons.map { it.id })
-        assertEquals("alphabet-01", alphabet.lessons.first().letters.first().lessonId)
-        val ids = alphabet.lessons.flatMap { it.letters.map { l -> l.lessonId } }
-        assertEquals(33, ids.toSet().size)
-        assertTrue(ids.all { it.isNotEmpty() })
-        // id уроков букв не совпадают ни с уровнями, ни с демо-уроками.
-        assertTrue(ids.none { id -> id in alphabet.lessons.map { it.id } || id in course.demoLessonIds })
+        // Уровень = один урок. Уровень 1 сохраняет id alphabet-01 — прогресс учеников не теряется.
+        assertEquals(listOf("alphabet-01") + (2..11).map { "alphabet-level-%02d".format(it) }, alphabet.lessons.map { it.id })
+        // Старые id уроков отдельных букв — уникальны и не совпадают с уровнями (кроме «А» = уровень 1) и демо.
+        val legacy = alphabet.lessons.flatMap { it.letters.map { l -> l.legacyLessonId } }
+        assertEquals(33, legacy.toSet().size)
+        assertTrue(legacy.drop(1).none { id -> id in alphabet.lessons.map { it.id } || id in course.demoLessonIds })
         assertEquals(listOf("А", "Б", "В"), alphabet.lessons.first().letters.map { it.char })
         assertEquals(listOf("Э", "Ю", "Я"), alphabet.lessons.last().letters.map { it.char })
         // Демо-уроки не входят в курс.
@@ -101,26 +84,24 @@ class OnboardingLogicTest {
     fun `урок старта из старого теста уровня без файла не ломает план`() {
         val profile = UserProfile(placement = PlacementResult("alphabet", "alphabet-05", 4, 5, 0))
         val plan = PlanGenerator.build(profile, course, available, emptySet())
-        assertEquals("alphabet-level-01", plan.nextLessonId)
+        assertEquals("alphabet-01", plan.nextLessonId)
     }
 
     @Test
-    fun `старт теста уровня по id урока буквы ставит на её уровень`() {
-        val letter = alphabet.lessons[3].letters[2].lessonId
-        val plan = PlanGenerator.build(UserProfile(placement = PlacementResult("alphabet", letter, 4, 5, 0)), course, available, emptySet())
-        assertEquals("alphabet-level-04", plan.nextLessonId)
+    fun `старт теста уровня по старому id урока буквы ставит на её уровень`() {
+        val plan = PlanGenerator.build(UserProfile(placement = PlacementResult("alphabet", "alphabet-letter_v", 4, 5, 0)), course, available, emptySet())
+        assertEquals("alphabet-01", plan.nextLessonId)
     }
 
     @Test
-    fun `тест уровня не берёт уроки-шаблоны`() {
-        // Как в приложении: настоящий файл важнее шаблона, поэтому для «А» шаблон не строим.
-        val files = lessons.map { it.id }.toSet()
-        val withTemplates = lessons + alphabet.lessons.flatMap { lv ->
-            lv.letters.filter { it.lessonId !in files }.map { LetterLessonTemplate.build(it, lv, "rsl") }
-        }
-        val test = PlacementTest(course, withTemplates)
-        // Вопрос есть только из настоящего урока «А» (уровень 1); 32 шаблона не добавили ни одного.
-        assertEquals(listOf("alphabet-level-01"), test.items.map { it.lessonId })
+    fun `тест уровня берёт только настоящий вопрос из урока уровня`() {
+        val materials = LetterMaterials.index(lessons)
+        val levelLessons = alphabet.lessons.mapIndexedNotNull { i, lv -> LevelLessonBuilder.build(lv, i + 1, "rsl", materials) }
+        // Собрался только уровень 1: у остальных уровней нет материала.
+        assertEquals(listOf("alphabet-01"), levelLessons.map { it.id })
+        val test = PlacementTest(course, levelLessons)
+        assertEquals(listOf("alphabet-01"), test.items.map { it.lessonId })
+        assertEquals("А", test.items.single().exercise.answer)
         assertTrue(!test.isMeaningful)
     }
 

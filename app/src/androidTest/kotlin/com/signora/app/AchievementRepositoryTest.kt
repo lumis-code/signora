@@ -40,13 +40,14 @@ class AchievementRepositoryTest {
     private fun at(d: LocalDate, hour: Int = 12) = d.atTime(hour, 0).atZone(zone).toInstant().toEpochMilli()
 
     /**
-     * Курс как в приложении: глава «Алфавит» из 11 уровней по 3 буквы, у каждой буквы свой урок.
-     * Настоящий файл есть только у урока «А» (alphabet-01); остальные 32 — уроки по шаблону.
+     * Курс как в приложении: глава «Алфавит» из 11 уровней по 3 буквы, один урок на уровень
+     * (уровень 1 = alphabet-01). Учебный материал есть только для «А». У букв — старые id
+     * уроков отдельных букв (версия, где у каждой буквы был свой урок).
      */
     private val content = object : ContentRepository {
         val chars = "АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ".map { it.toString() }
         val levels = (0 until 11).map { n ->
-            val id = "alphabet-level-%02d".format(n + 1)
+            val id = if (n == 0) "alphabet-01" else "alphabet-level-%02d".format(n + 1)
             LessonRef(id, id, letters = chars.subList(n * 3, n * 3 + 3).map { c ->
                 LetterRef(c, "sign_$c", if (c == "А") "alphabet-01" else "alphabet-letter-$c")
             })
@@ -61,6 +62,7 @@ class AchievementRepositoryTest {
             exercises = listOf(Exercise.Recognize("sign_А", "placeholder", listOf("А", "Б", "В"), "А", null)),
         )
         override suspend fun realLessonIds() = setOf("alphabet-01")
+        override suspend fun materialSignIds() = setOf("sign_А")
     }
 
     private fun repo() = AchievementRepository(db, content, LocalCourseCatalog(content), zone = { zone }, now = { nowMs })
@@ -154,9 +156,9 @@ class AchievementRepositoryTest {
         assertEquals(25, r.state.first().rewardXp)
     }
 
-    @Test fun templateLetterLessonCountsAsLessonButNotAsLearnedLetter() = runBlocking {
-        // Урок буквы «Б» по шаблону: урок пройден («Первые шаги»), но буква не «выучена» —
-        // видео носителя нет, а ИИ-проверки пока нет.
+    @Test fun legacyLetterLessonCountsForLevelButNotAsLearnedLetter() = runBlocking {
+        // Старый урок буквы «Б» (по шаблону): засчитан уровню 1 как урок («Первые шаги»),
+        // но буква не «выучена» — материала для Б нет, и «А» он тоже не учит.
         lesson(LocalDate.of(2026, 11, 20), id = "alphabet-letter-Б")
         assertEquals(setOf("first_steps"), repo().evaluate().map { it.id }.toSet())
         val st = repo().state.first()
@@ -164,13 +166,16 @@ class AchievementRepositoryTest {
         assertEquals(0, st.items.first { it.def.id == "alphabet_explorer" }.progress)
     }
 
-    @Test fun lettersOfDifferentLessonsAddUp() = runBlocking {
-        // «А» (настоящий файл) + 4 урока по шаблону: 5 разных уроков, но выучена только «А».
+    @Test fun legacyLetterLessonsCountAsTheirLevelsNotAsSeparateLessons() = runBlocking {
+        // Уровень 1 + 4 старых урока букв (Б, В — уровень 1; Г, Д — уровень 2) = 2 урока, а не 5.
         lesson(LocalDate.of(2026, 11, 20))
         listOf("Б", "В", "Г", "Д").forEachIndexed { i, c -> lesson(LocalDate.of(2026, 11, 20), hour = 13 + i, id = "alphabet-letter-$c") }
         val got = repo().evaluate().map { it.id }.toSet()
-        assertTrue("getting_started" in got)
-        assertEquals(1, repo().state.first().items.first { it.def.id == "first_five" }.progress)
+        assertTrue("first_steps" in got)
+        assertFalse("getting_started" in got)
+        val st = repo().state.first()
+        assertEquals(2, st.items.first { it.def.id == "getting_started" }.progress)
+        assertEquals(1, st.items.first { it.def.id == "first_five" }.progress)
     }
 
     @Test fun demoAndReviewRunsDoNotCount() = runBlocking {

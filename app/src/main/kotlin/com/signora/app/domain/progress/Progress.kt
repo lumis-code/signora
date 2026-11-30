@@ -27,6 +27,11 @@ data class LessonRun(
     val xp: Int,
     val correctFirstTry: Int,
     val graded: Int,
+    /**
+     * Старые уроки отдельных букв этого уровня (не сохраняется): нужен, чтобы не дать XP
+     * второй раз за те же буквы.
+     */
+    val legacyIds: Set<String> = emptySet(),
 )
 
 /** Сводка прогресса для экранов. */
@@ -37,4 +42,6 @@ data class ProgressSummary(
     val streakDays: Int = 0,
     /** Жесты, в которых ученик чаще ошибается (для повторения). */
     val weakSignIds: List<String> = emptyList(),
+    /** Жесты, которые ученик тренировал перед камерой (без ИИ-проверки). Не «выучены», не «проверены». */
+    val practisedSignIds: Set<String> = emptySet(),
 )

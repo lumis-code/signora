@@ -109,7 +109,9 @@ object AchievementRules {
      * Посчитать статистику по журналу.
      * [realLessonIds] — настоящие уроки курса (без демо);
      * [verifiedLetters] — урок → буквы, для которых в его файле есть настоящий материал;
-     * [alphabetTotal] — сколько букв в главе «Алфавит»; [dailyGoalMinutes] — дневная цель ученика.
+     * [alphabetTotal] — сколько букв в главе «Алфавит»; [dailyGoalMinutes] — дневная цель ученика;
+     * [aliases] — старый id урока → нынешний (уроки отдельных букв → урок их уровня):
+     *   прохождения старых уроков засчитываются уровню и не считаются отдельными уроками.
      */
     fun stats(
         runs: List<RunRecord>,
@@ -119,8 +121,15 @@ object AchievementRules {
         alphabetTotal: Int,
         dailyGoalMinutes: Int,
         zone: ZoneId,
+        aliases: Map<String, String> = emptyMap(),
     ): AchievementStats {
-        val mine = runs.filter { it.language == LANGUAGE }
+        fun canon(id: String): String {
+            val base = id.removeSuffix(REVIEW_SUFFIX)
+            val mapped = aliases[base] ?: base
+            return if (id.endsWith(REVIEW_SUFFIX)) mapped + REVIEW_SUFFIX else mapped
+        }
+        val raw = runs.filter { it.language == LANGUAGE }
+        val mine = raw.map { it.copy(lessonId = canon(it.lessonId)) }
         // Настоящие прохождения: не демо и не «повтор ошибок».
         val real = mine.filter { it.lessonId in realLessonIds && !it.lessonId.endsWith(REVIEW_SUFFIX) }
         val completed = real.map { it.lessonId }.toSet()
@@ -134,7 +143,10 @@ object AchievementRules {
         val streakDays = mine.map { day(it.finishedAtMs, zone) }.toSet()
         return AchievementStats(
             lessonsCompleted = completed.size,
-            lettersLearned = completed.flatMap { verifiedLetters[it].orEmpty() }.toSet().size,
+            // Буквы — по самим прохождениям (до замены id): старый урок буквы без материала
+            // не делает «выученными» буквы всего уровня.
+            lettersLearned = raw.filter { !it.lessonId.endsWith(REVIEW_SUFFIX) }
+                .flatMap { verifiedLetters[it.lessonId].orEmpty() }.toSet().size,
             alphabetTotal = alphabetTotal,
             dailyGoalDays = minutesByDay.count { (_, m) -> dailyGoalMinutes > 0 && m >= dailyGoalMinutes },
             bestStreak = longestStreak(streakDays, frozenDays),

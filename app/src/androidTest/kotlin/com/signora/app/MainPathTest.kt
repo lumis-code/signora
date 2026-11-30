@@ -22,8 +22,8 @@ import kotlinx.coroutines.runBlocking
 
 /**
  * Главный путь ученика на настоящем устройстве или эмуляторе:
- * онбординг → план → главная → уровень «Буквы А, Б, В» → урок «А» с ошибкой → повтор → итог «Буква А»
- * → уровень 1 из 3 → урок «Б» (по шаблону) → урок «В» (открыт касанием буквы) → уровень пройден.
+ * онбординг → план → главная → уровень «Буквы А, Б, В» → один урок на три буквы:
+ * знакомство → различение (с ошибкой) → камера → повторение (ошибка исправлена) → итог → уровень пройден.
  *
  * Запуск: .\gradlew.bat connectedDebugAndroidTest (нужен запущенный эмулятор или телефон).
  * Тест сбрасывает профиль и прогресс приложения на устройстве перед запуском.
@@ -79,81 +79,73 @@ class MainPathTest {
             waitFor("Первый урок: Буквы А, Б, В")
             click("Начать обучение")
 
-            // Главная → страница уровня 1 «Буквы А, Б, В» (настоящий урок Акботы: пока материал только для А).
+            // Главная → страница уровня 1 «Буквы А, Б, В»: один урок на три буквы.
             waitFor("Продолжить")
             click("Продолжить")
             waitFor("Буквы А, Б, В")
-            waitFor("Для некоторых букв учебный материал ещё готовится", substring = true)
+            waitFor("Один урок на все буквы уровня", substring = true)
             waitFor("Заданий")
             click("Начать")
 
-            // Задание 1 (узнай жест): ошибаемся.
+            // Этап 1: знакомство со всеми тремя буквами, можно листать назад.
+            waitFor("Этап 1 из 5 · Знакомимся с буквами")
+            waitFor("Буква 1 из 3")
+            click("Следующая буква")
+            waitFor("Буква 2 из 3")
+            waitFor("Материал готовится")
+            click("Назад")
+            waitFor("Буква 1 из 3")
+            click("Следующая буква")
+            click("Следующая буква")
+            waitFor("Буква 3 из 3")
+            click("К упражнениям")
+
+            // Этап 2: различаем буквы; честно сказано, что материал только для А. Ошибаемся.
+            waitFor("Этап 2 из 5 · Различаем буквы")
+            waitFor("Пока различаем только: А", substring = true)
             waitFor("Что означает этот жест?")
             click("Б")
             waitFor("Пока неверно")
             waitFor("Правильный ответ: А")
+            waitFor("Этот вопрос вернётся чуть позже.")
             click("Продолжить")
 
-            // Задание 2 (камера): ИИ-проверка не подключена, честно пропускаем.
+            // Этап 3: камера. А — тренировка без ИИ; Б и В — материал готовится, жест не просим.
+            waitFor("Этап 3 из 5 · Показываем перед камерой")
+            waitFor("Покажи букву А")
             waitFor("ИИ-проверка жестов пока не подключена")
-            click("Не могу сейчас")
-            waitFor("Пропустили")
+            compose.waitUntil(15_000) { runCatching { compose.onNodeWithText("Я потренировался").assertIsEnabled() }.isSuccess }
+            click("Я потренировался")
+            waitFor("Тренировка засчитана")
             click("Продолжить")
+            waitFor("Материал для этой буквы готовится", substring = true)
+            click("Дальше")
+            waitFor("Материал для этой буквы готовится", substring = true)
+            click("Дальше")
 
-            // Второй круг: исправляем ошибку.
+            // Этап 4: повторение; вопрос с ошибкой вернулся — теперь верно.
+            waitFor("Этап 4 из 5 · Повторяем вперемешку")
             waitFor("Исправляем ошибки")
             click("А")
             waitFor("Верно!")
             click("Продолжить")
 
-            // Итог буквы и возврат на страницу уровня: пройдена 1 буква из 3, уровень ещё не пройден.
-            waitFor("Буква А пройдена!")
+            // Этап 5: итог со статистикой.
+            waitFor("Уровень 1 пройден!")
+            waitFor("Итоги урока")
+            waitFor("Верно с первого раза")
+            waitFor("0 из 1")
+            waitFor("Ошибок исправлено")
             waitFor("Повторить ошибки")
             click("Продолжить")
-            waitFor("1 из 3")
-            assertEquals(0, compose.onAllNodes(hasText("Пройти ещё раз")).fetchSemanticsNodes().size)
-
-            // Буква Б: урок по шаблону (жест заглушкой), тот же ход — знакомство, вопрос, камера.
-            click("Продолжить: Б")
-            waitFor("Материал для этой буквы ещё готовится", substring = true)
-            click("Понятно")
-            waitFor("Что означает этот жест?")
-            click("Б")
-            waitFor("Верно!")
-            click("Продолжить")
-            waitFor("ИИ-проверка жестов пока не подключена")
-            // Камера включается на эмуляторе не мгновенно: ждём, пока кнопка станет доступна.
-            compose.waitUntil(15_000) { runCatching { compose.onNodeWithText("Я потренировался").assertIsEnabled() }.isSuccess }
-            click("Я потренировался")
-            waitFor("Тренировка засчитана")
-            click("Продолжить")
-            waitFor("Буква Б пройдена!")
-            click("Продолжить")
-            waitFor("2 из 3")
-
-            // Букву В открываем касанием по самой букве.
-            compose.waitUntilAtLeastOneExists(hasContentDescription("Буква В:", substring = true), 10_000)
-            compose.onNode(hasContentDescription("Буква В:", substring = true)).performClick()
-            compose.waitForIdle()
-            click("Понятно")
-            waitFor("Что означает этот жест?")
-            click("В")
-            waitFor("Верно!")
-            click("Продолжить")
-            compose.waitUntil(15_000) { runCatching { compose.onNodeWithText("Я потренировался").assertIsEnabled() }.isSuccess }
-            click("Я потренировался")
-            click("Продолжить")
-            waitFor("Буква В пройдена!")
-            click("Продолжить")
-
-            // Все три буквы пройдены — уровень пройден.
-            waitFor("3 из 3")
             waitFor("Пройден")
             waitFor("Пройти ещё раз")
+            waitFor("Тренировалась")
         }
-        // Каждая буква записана отдельным уроком.
+        // Урок уровня записан одним прохождением, тренировка «А» — отдельно от проверки ИИ.
         val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as SignoraApp
-        val done = runBlocking { app.container.attemptLog.summary("rsl").first().completedLessonIds }
-        assertTrue(done.containsAll(setOf("alphabet-01", "alphabet-letter_b", "alphabet-letter_v")))
+        val summary = runBlocking { app.container.attemptLog.summary("rsl").first() }
+        assertTrue("alphabet-01" in summary.completedLessonIds)
+        assertEquals(setOf("letter_a"), summary.practisedSignIds)
     }
 }

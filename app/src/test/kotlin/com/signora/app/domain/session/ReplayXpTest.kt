@@ -45,4 +45,19 @@ class ReplayXpTest {
     fun `другие уроки не влияют`() {
         assertEquals(Kind.First, award(listOf(run("alphabet-lesson-02", 1)), id = "alphabet-01").kind)
     }
+
+    @Test
+    fun `уровень после старых уроков отдельных букв - XP только разница`() {
+        val legacy = setOf("alphabet-letter_d", "alphabet-letter_ye")
+        // За одну букву уровня уже дали 32 XP: за уровень (60 XP) — только 28.
+        val past = listOf(PastRun("alphabet-letter_d", 1, 32))
+        assertEquals(ReplayXp.Award(28, Kind.First), ReplayXp.award("alphabet-level-02", 60, past, legacy))
+        // Старые буквы дали больше, чем стоит уровень, — 0, без минуса.
+        val many = listOf(PastRun("alphabet-letter_d", 1, 40), PastRun("alphabet-letter_ye", 2, 40))
+        assertEquals(ReplayXp.Award(0, Kind.Replay), ReplayXp.award("alphabet-level-02", 60, many, legacy))
+        // Сам уровень уже пройден — 0 при любом раскладе.
+        assertEquals(0, ReplayXp.award("alphabet-level-02", 60, listOf(PastRun("alphabet-level-02", 3, 60)), legacy).xp)
+        // Чужие уроки букв не влияют.
+        assertEquals(60, ReplayXp.award("alphabet-level-02", 60, listOf(PastRun("alphabet-letter_b", 1, 32)), legacy).xp)
+    }
 }

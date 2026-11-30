@@ -25,10 +25,8 @@ class PlacementTest(private val course: Course, lessons: List<Lesson>, maxItems:
         val byId = lessons.associateBy { it.id }
         val candidates = course.modules.filterNot { it.stub }.flatMap { module ->
             module.lessons.mapNotNull { ref ->
-                // Уровень из букв: берём урок первой буквы с настоящим материалом.
-                // Уроки-шаблоны (жест заглушкой) в тест не берём: по ним нельзя ничего проверить.
-                val lesson = (listOf(ref.id) + ref.letters.map { it.lessonId })
-                    .firstNotNullOfOrNull { id -> byId[id]?.takeIf { !it.scaffold } }
+                // Урок уровня собирается только из настоящего материала: вопросов-заглушек в нём нет.
+                val lesson = byId[ref.id]
                 lesson?.exercises?.filterIsInstance<Exercise.Recognize>()?.firstOrNull()
                     ?.let { Item(ref.id, module.id, it, lesson.mock) }
             }

@@ -41,10 +41,12 @@ data class LessonRef(
 )
 
 /**
- * Буква дактиля: символ, id жеста (как в уроках и content/signs.csv) и id её урока.
- * У каждой буквы свой урок и свой прогресс.
+ * Буква дактиля: символ и id жеста (как в уроках и content/signs.csv).
+ * Уровень из букв — один урок на все свои буквы (id уровня = id урока).
+ * [legacyLessonId] — id старого урока одной буквы (версия, где у каждой буквы был свой урок):
+ * по нему старые прохождения засчитываются уровню, а XP не начисляется дважды.
  */
-data class LetterRef(val char: String, val signId: String, val lessonId: String = "")
+data class LetterRef(val char: String, val signId: String, val legacyLessonId: String = "")
 
 /**
  * Какие буквы уровня реально можно выучить: жест буквы есть в настоящем (не демо) файле урока.
@@ -62,8 +64,12 @@ data class Lesson(
     /** MOCK DATA: жесты демонстрационные, не эталон. */
     val mock: Boolean,
     /**
-     * Урок собран по шаблону (LetterLessonTemplate): ход урока настоящий, а учебного
-     * материала (видео, описания жеста) ещё нет. Это не демо и не проверенный урок.
+     * Этап каждого задания (тот же размер, что [exercises]) — у урока уровня из букв.
+     * Пусто у обычных уроков.
      */
-    val scaffold: Boolean = false,
-)
+    val stages: List<LessonStage> = emptyList(),
+    /** Уровень из букв: номер и буквы с отметкой, есть ли для них учебный материал. */
+    val level: LevelInfo? = null,
+) {
+    fun stageAt(index: Int): LessonStage? = stages.getOrNull(index)
+}

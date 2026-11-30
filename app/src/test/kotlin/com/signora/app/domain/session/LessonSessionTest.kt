@@ -44,7 +44,7 @@ class LessonSessionTest {
     }
 
     @Test
-    fun `ошибка уходит в конец и даёт половину XP со второй попытки`() {
+    fun `ошибка возвращается позже и даёт половину XP со второй попытки`() {
         val s = LessonSession(lesson(recognize, watch))
         val wrong = s.answer(Answer.Option("В"))
         assertFalse(wrong.correct)
@@ -59,7 +59,9 @@ class LessonSessionTest {
         val r = s.result()
         assertEquals(2 + 5 + XpRules.LESSON_BONUS, r.xp)
         assertEquals(0f, r.accuracy)
-        assertEquals(listOf<Exercise>(recognize), r.mistakes)
+        assertEquals(1f, r.finalAccuracy)
+        assertEquals(1, r.mistakesCorrected)
+        assertEquals(listOf("recognize"), r.mistakes.map { it.type })
     }
 
     @Test
@@ -141,7 +143,7 @@ class LessonSessionTest {
         s.answer(Answer.Option("Б")); s.next()
         val review = s.result().mistakesLesson(base)!!
         assertEquals("t~review", review.id)
-        assertEquals(listOf<Exercise>(recognize), review.exercises)
+        assertEquals(listOf(listOf("letter_b")), review.exercises.map { it.signIds })
         assertNull(LessonSession(lesson(watch)).also { it.answer(Answer.Acknowledge); it.next() }.result().mistakesLesson(base))
     }
 }

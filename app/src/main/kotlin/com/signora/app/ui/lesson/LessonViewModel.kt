@@ -1,6 +1,9 @@
 package com.signora.app.ui.lesson
 
-import com.signora.app.domain.model.LetterLessonTemplate
+import androidx.lifecycle.SavedStateHandle
+import com.signora.app.domain.model.LessonStage
+import com.signora.app.domain.model.LevelInfo
+import com.signora.app.domain.model.LevelLessonBuilder
 import com.signora.app.domain.achievements.AchievementDef
 import com.signora.app.data.achievements.AchievementRepository
 import android.graphics.Bitmap
@@ -42,6 +45,9 @@ sealed interface LessonUi {
         /** Подключена ли ИИ-проверка жеста (иначе Practice — только тренировка). */
         val aiCheck: Boolean,
         val xp: Int,
+        /** Этап урока уровня (null — обычный урок). */
+        val stage: LessonStage? = null,
+        val level: LevelInfo? = null,
     ) : LessonUi
 
     /** [award] = null, пока прохождение записывается (доли секунды). */
@@ -52,8 +58,6 @@ sealed interface LessonUi {
         val award: ReplayXp.Award? = null,
         /** Достижения, открытые этим уроком (показываем плашкой на итоге, без диалога). */
         val newAchievements: List<AchievementDef> = emptyList(),
-        /** Урок одной буквы алфавита: её символ (итог «Буква пройдена», а не «Уровень пройден»). */
-        val letter: String? = null,
     ) : LessonUi
 }
 
@@ -65,15 +69,24 @@ class LessonViewModel(
     private val signCheck: SignCheck,
     /** Достижения: проверяются после записи прохождения. */
     private val achievements: AchievementRepository? = null,
+    /**
+     * Хранит зерно порядка заданий: при повороте экрана и возврате в приложение
+     * вопросы и варианты не перемешиваются заново.
+     */
+    private val savedState: SavedStateHandle = SavedStateHandle(),
+    /** Для тестов: фиксированное зерно. */
+    private val fixedSeed: Long? = null,
 ) : ViewModel() {
+
+    private val seed: Long = fixedSeed ?: savedState.get<Long>(SEED_KEY) ?: kotlin.random.Random.nextLong().also { savedState[SEED_KEY] = it }
 
     private val _ui = MutableStateFlow<LessonUi>(LessonUi.Loading)
     val ui: StateFlow<LessonUi> = _ui
 
     private var session: LessonSession? = null
     private var baseLesson: Lesson? = null
-    /** Буква, если это урок одной буквы алфавита. */
-    private var letter: String? = null
+    /** Старые уроки отдельных букв этого уровня (чтобы не дать XP дважды). */
+    private var legacyIds: Set<String> = emptySet()
     private var step = 0
     @Volatile private var checking = false
 
@@ -84,14 +97,15 @@ class LessonViewModel(
                 _ui.value = LessonUi.NotFound(lessonId)
             } else {
                 baseLesson = lesson
-                letter = content.course(lesson.language)?.let { LetterLessonTemplate.find(it, lessonId)?.first?.char }
+                legacyIds = content.course(lesson.language)?.let { c -> LevelLessonBuilder.findLevel(c, lessonId)?.first }
+                    ?.let { LevelLessonBuilder.legacyIds(it) }.orEmpty()
                 begin(lesson)
             }
         }
     }
 
-    private fun begin(lesson: Lesson) {
-        session = LessonSession(lesson, onAttempt = { attempt -> viewModelScope.launch { log.record(attempt) } })
+    private fun begin(lesson: Lesson, attemptSeed: Long = seed) {
+        session = LessonSession(lesson, attemptSeed, onAttempt = { attempt -> viewModelScope.launch { log.record(attempt) } })
         publish()
     }
 
@@ -152,7 +166,7 @@ class LessonViewModel(
         val review = finished.result.mistakesLesson(finished.lesson) ?: return
         if (session?.lesson?.id == review.id && session?.isFinished == false) return
         step++
-        begin(review)
+        begin(review, seed + 1)
     }
 
     private var finishedSession: LessonSession? = null
@@ -162,7 +176,8 @@ class LessonViewModel(
         finishedSession = s
         val result = s.result()
         val isReview = s.lesson.id.endsWith(LessonResult.REVIEW_SUFFIX)
-        val finished = LessonUi.Finished(baseLesson ?: s.lesson, result, isReview, letter = letter)
+        // Итог показываем по уроку этой попытки (порядок и варианты — как их видел ученик).
+        val finished = LessonUi.Finished(if (isReview) baseLesson ?: s.lesson else s.lesson, result, isReview)
         _ui.value = finished
         // NonCancellable: если ученик сразу закроет экран итога, прохождение всё равно запишется.
         viewModelScope.launch(NonCancellable) {
@@ -175,6 +190,7 @@ class LessonViewModel(
                     xp = result.xp,
                     correctFirstTry = result.correctFirstTry,
                     graded = result.graded,
+                    legacyIds = if (isReview) emptySet() else legacyIds,
                 ),
             )
             // Сначала запись прохождения (выше), потом проверка достижений по уже записанным данным.
@@ -197,6 +213,8 @@ class LessonViewModel(
             checking = checking,
             aiCheck = signCheck.aiConnected,
             xp = s.earnedXp,
+            stage = s.currentStage,
+            level = s.lesson.level,
         )
     }
 
@@ -210,5 +228,9 @@ class LessonViewModel(
 
     override fun onCleared() {
         signCheck.stop()
+    }
+
+    private companion object {
+        const val SEED_KEY = "lesson_seed"
     }
 }

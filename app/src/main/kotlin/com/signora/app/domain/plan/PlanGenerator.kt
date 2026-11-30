@@ -28,15 +28,16 @@ object PlanGenerator {
     }
 
     /**
-     * Уровни из букв (дактиль) проходятся по буквам: у каждой буквы свой урок.
-     * Уровень доступен, если можно пройти хоть одну его букву, и пройден, когда пройдены все.
+     * Уровень из букв — один урок (id уровня). Для совместимости он считается пройденным и тогда,
+     * когда в старой версии были пройдены уроки всех его букв по отдельности.
      * Возвращает множества с добавленными id таких уровней.
      */
     fun levelSets(course: Course, available: Set<String>, completed: Set<String>): Pair<Set<String>, Set<String>> {
         val levels = course.modules.flatMap { it.lessons }.filter { it.letters.isNotEmpty() }
-        val avail = levels.filter { l -> l.letters.any { it.lessonId in available } }.map { it.id }
-        val done = levels.filter { l -> l.letters.all { it.lessonId in completed } }.map { it.id }
-        return (available + avail) to (completed + done)
+        val done = levels.filter { l ->
+            l.id in completed || l.letters.all { it.legacyLessonId.isNotEmpty() && it.legacyLessonId in completed }
+        }.map { it.id }
+        return available to (completed + done)
     }
 
     fun build(
@@ -64,8 +65,8 @@ object PlanGenerator {
         // берём первый существующий и непройденный.
         val startLesson = profile.placement?.startLessonId
         val ordered = modules.drop(modules.indexOf(start)).flatMap { it.lessons }
-        // id из теста может быть id урока буквы (или старым id уровня): ищем уровень, в который он входит.
-        val startRef = startLesson?.let { id -> ordered.firstOrNull { r -> r.id == id || r.letters.any { it.lessonId == id } }?.id }
+        // id из теста может быть старым id урока буквы: ищем уровень, в который он входит.
+        val startRef = startLesson?.let { id -> ordered.firstOrNull { r -> r.id == id || r.letters.any { it.legacyLessonId == id } }?.id }
         val fromStart = startRef?.let { id -> ordered.dropWhile { it.id != id }.ifEmpty { ordered } } ?: ordered
         val next = fromStart.firstOrNull { it.id in available && it.id !in completed }
             ?: ordered.firstOrNull { it.id in available && it.id !in completed }

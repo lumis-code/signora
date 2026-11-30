@@ -67,6 +67,8 @@ sealed interface Exercise {
         val video: String,
         val hint: String?,
         override val explanation: String?,
+        /** Что показать крупно (буква уровня). null — как в обычном уроке. */
+        val target: String? = null,
     ) : Exercise {
         override val type = "practice"
         override val signIds = listOf(signId)
@@ -86,7 +88,38 @@ sealed interface Exercise {
             }
         }.distinct()
     }
+
+    /**
+     * Этап 1 урока уровня: знакомство со всеми буквами уровня по очереди (листаются вперёд и назад).
+     * Не проверяется. Создаётся приложением (LevelLessonBuilder), в JSON урока такого типа нет.
+     */
+    data class LetterIntro(val cards: List<IntroCard>) : Exercise {
+        override val type = "letter_intro"
+        override val signIds = cards.filter { it.hasMaterial }.map { it.signId }
+        override val explanation: String? = null
+        override val graded = false
+    }
+
+    /**
+     * Буква без учебного материала: честно говорим, что материал готовится,
+     * и не просим показать неизвестный жест. Не проверяется, XP не даёт.
+     */
+    data class MaterialPending(val char: String, val signId: String) : Exercise {
+        override val type = "material_pending"
+        override val signIds = emptyList<String>()
+        override val explanation: String? = null
+        override val graded = false
+    }
 }
+
+/** Карточка знакомства с буквой. [video] и [explanation] — только из настоящего урока. */
+data class IntroCard(
+    val char: String,
+    val signId: String,
+    val hasMaterial: Boolean,
+    val video: String?,
+    val explanation: String?,
+)
 
 data class SignOption(val signId: String, val video: String)
 

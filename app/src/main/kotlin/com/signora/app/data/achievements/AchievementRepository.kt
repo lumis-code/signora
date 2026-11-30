@@ -63,27 +63,37 @@ class AchievementRepository(
 
     /**
      * Что считается обучением:
-     * - уроки: настоящие уроки РЖЯ (файлы) и уроки букв алфавита, в том числе по шаблону
-     *   (ученик их действительно проходит; демо-уроки из Настроек не считаются);
-     * - буквы: только те, у которых в файле урока буквы есть настоящий материал (жест буквы
-     *   встречается в заданиях). Урок по шаблону букву «выученной» не делает.
+     * - уроки: настоящие уроки РЖЯ (файлы) и уроки уровней алфавита (один урок на 3 буквы);
+     *   демо-уроки из Настроек не считаются. Старые уроки отдельных букв засчитываются
+     *   своему уровню (aliases), а не как отдельные уроки;
+     * - буквы: только те, для которых есть учебный материал в настоящих уроках. Буква без
+     *   материала «выученной» не становится, даже если уровень пройден.
      * Читается один раз за запуск.
      */
-    private data class CourseScope(val realLessonIds: Set<String>, val verifiedLetters: Map<String, Set<String>>, val alphabetTotal: Int)
+    private data class CourseScope(
+        val realLessonIds: Set<String>,
+        val verifiedLetters: Map<String, Set<String>>,
+        val alphabetTotal: Int,
+        val aliases: Map<String, String>,
+    )
     private var scopeCache: CourseScope? = null
 
     private suspend fun scope(): CourseScope = scopeCache ?: run {
         val course = catalog.courseFor(SignLanguages.RSL_ID)
         val files = content.realLessonIds()
         val alphabet = course?.modules?.firstOrNull { it.id == ALPHABET_CHAPTER }?.lessons.orEmpty()
-        val letters = alphabet.flatMap { it.letters }.filter { it.lessonId.isNotEmpty() }
-        val real = files + letters.map { it.lessonId }
-        val verified = letters.filter { it.lessonId in files }.associate { l ->
-            val signs = content.lesson(l.lessonId)?.exercises?.flatMap { it.signIds }.orEmpty().toSet()
-            l.lessonId to (if (l.signId in signs) setOf(l.char) else emptySet())
-        }
+        val levels = alphabet.filter { it.letters.isNotEmpty() }
+        val signs = content.materialSignIds()
+        val real = files + levels.map { it.id }
+        // Урок уровня → его буквы с материалом; старый урок буквы → только эта буква (если есть материал).
+        val verified = levels.associate { level -> level.id to level.letters.filter { it.signId in signs }.map { it.char }.toSet() } +
+            levels.flatMap { it.letters }.filter { it.legacyLessonId.isNotEmpty() && levels.none { l -> l.id == it.legacyLessonId } }
+                .associate { it.legacyLessonId to (if (it.signId in signs) setOf(it.char) else emptySet()) }
+        val aliases = levels.flatMap { level ->
+            level.letters.map { it.legacyLessonId }.filter { it.isNotEmpty() && it != level.id }.map { it to level.id }
+        }.toMap()
         val total = alphabet.sumOf { it.letters.size }.takeIf { it > 0 } ?: ALPHABET_LETTERS
-        CourseScope(real, verified, total).also { scopeCache = it }
+        CourseScope(real, verified, total, aliases).also { scopeCache = it }
     }
 
     private suspend fun dailyGoal(): Int = profiles?.profile?.first()?.dailyGoal?.minutes ?: DailyGoal.REGULAR.minutes
@@ -93,7 +103,7 @@ class AchievementRepository(
 
     private suspend fun stats(runs: List<LessonRunEntity>, frozen: Set<LocalDate>, goal: Int): AchievementStats {
         val s = scope()
-        return AchievementRules.stats(records(runs), frozen, s.realLessonIds, s.verifiedLetters, s.alphabetTotal, goal, zone())
+        return AchievementRules.stats(records(runs), frozen, s.realLessonIds, s.verifiedLetters, s.alphabetTotal, goal, zone(), s.aliases)
     }
 
     /** Состояние для экрана. Обновляется само, когда меняется журнал или открывается достижение. */
@@ -129,7 +139,7 @@ class AchievementRepository(
         db.withTransaction {
             val runs = dao.runsNow()
             val frozen = dao.freezeUsesNow().map { LocalDate.parse(it.day) }.toSet()
-            val st = AchievementRules.stats(records(runs), frozen, s.realLessonIds, s.verifiedLetters, s.alphabetTotal, dailyGoal(), zone())
+            val st = AchievementRules.stats(records(runs), frozen, s.realLessonIds, s.verifiedLetters, s.alphabetTotal, dailyGoal(), zone(), s.aliases)
             val unlocked = dao.allNow().map { it.id }.toSet()
             val t = now()
             AchievementRules.newlyUnlocked(st, unlocked).filter { def ->

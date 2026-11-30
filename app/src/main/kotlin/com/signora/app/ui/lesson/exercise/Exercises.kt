@@ -159,7 +159,14 @@ fun PracticeExercise(
     var cameraStatus by remember { mutableStateOf(CameraStatus.Starting) }
     val cameraReady = cameraStatus == CameraStatus.Streaming
     Column(verticalArrangement = Arrangement.spacedBy(SignifyTheme.spacing.sm)) {
-        Title(stringResource(R.string.ex_practice_title))
+        val target = exercise.target
+        if (target != null) {
+            // Урок уровня: какую букву показываем — крупно.
+            Title(stringResource(R.string.practice_letter_title, target))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) { BigLetter(target, size = 72.dp) }
+        } else {
+            Title(stringResource(R.string.ex_practice_title))
+        }
         exercise.hint?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         SignVideo(exercise.video, exercise.signId, mock = mock, height = 120.dp)
         // Место интеграции распознавания: кадры уходят в LessonViewModel.onFrame → SignCheck → SignRecognizer.

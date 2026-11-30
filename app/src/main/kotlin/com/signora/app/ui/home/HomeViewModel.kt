@@ -28,13 +28,14 @@ import kotlinx.coroutines.flow.stateIn
 enum class LessonStatus { Done, Next, Available, ComingSoon }
 
 /**
- * Буква уровня. Четыре разных понятия держим раздельно:
- * - [completed] — урок буквы пройден (сохранён в журнале);
- * - [ready] — для буквы есть учебный материал из настоящего урока (не шаблон);
- * - проверка ИИ и «мастерство» пока не существуют: ИИ-распознавание не подключено,
+ * Буква уровня. Разные понятия держим раздельно:
+ * - пройден ли урок — это статус уровня ([LessonItem.status]): один урок на все буквы;
+ * - [ready] — для буквы есть учебный материал в настоящих уроках;
+ * - [practised] — ученик тренировал букву перед камерой (без ИИ-проверки);
+ * - проверка ИИ и «освоение» пока не существуют: распознавание не подключено,
  *   поэтому приложение нигде не называет букву проверенной или освоенной.
  */
-data class LetterItem(val char: String, val ready: Boolean, val lessonId: String = "", val completed: Boolean = false)
+data class LetterItem(val char: String, val ready: Boolean, val practised: Boolean = false)
 
 data class LessonItem(
     val id: String,
@@ -44,12 +45,10 @@ data class LessonItem(
     /** Буквы уровня (пусто, если уровень не про дактиль). */
     val letters: List<LetterItem> = emptyList(),
 ) {
-    /** Часть букв уровня ещё без учебного материала (урок идёт по шаблону). */
+    /** Часть букв уровня ещё без учебного материала. */
     val partial: Boolean get() = letters.isNotEmpty() && letters.any { !it.ready }
-    /** Сколько букв уровня пройдено. */
-    val lettersDone: Int get() = letters.count { it.completed }
-    /** Следующая непройденная буква (или первая, если пройдены все). */
-    val nextLetter: LetterItem? get() = letters.firstOrNull { !it.completed } ?: letters.firstOrNull()
+    /** Сколько букв уровня с учебным материалом. */
+    val lettersReady: Int get() = letters.count { it.ready }
 }
 
 data class ModuleItem(
@@ -106,11 +105,8 @@ class HomeViewModel(
             val static = flow {
                 val course = catalog.courseFor(language) ?: error("course not found: $language")
                 val available = content.availableLessonIds(language)
-                // Жесты в настоящих файлах уроков: по ним видно, какие буквы уже можно выучить.
-                val real = content.realLessonIds()
-                val signs = course.modules.flatMap { it.lessons }.flatMap { it.letters }.map { it.lessonId }.filter { it in real }
-                    .associateWith { id -> content.lesson(id)?.exercises?.flatMap { it.signIds }.orEmpty().toSet() }
-                emit(Triple(course, available, signs))
+                // Жесты с учебным материалом в настоящих уроках: по ним видно, какие буквы готовы.
+                emit(Triple(course, available, content.materialSignIds()))
             }
             combine(static, log.summary(language)) { (course, available, signs), summary ->
                 UiState.Ready(overview(profile, course, available, summary, signs)) as UiState<LearningOverview>
@@ -131,11 +127,11 @@ class HomeViewModel(
             course: Course,
             available: Set<String>,
             summary: ProgressSummary,
-            /** id урока буквы → жесты в его настоящем файле (для готовности букв). */
-            lessonSigns: Map<String, Set<String>> = emptyMap(),
+            /** Жесты с учебным материалом в настоящих уроках (для готовности букв). */
+            materialSigns: Set<String> = emptySet(),
         ): LearningOverview {
             val plan = PlanGenerator.build(profile, course, available, summary.completedLessonIds)
-            // Уровни из букв: доступен, если есть хоть одна буква; пройден, когда пройдены все три.
+            // Уровень из букв пройден по своему уроку (или, в старой версии, по урокам всех букв).
             val (availableAll, completedAll) = PlanGenerator.levelSets(course, available, summary.completedLessonIds)
             val modules = course.modules.mapIndexed { index, m ->
                 ModuleItem(
@@ -151,11 +147,15 @@ class HomeViewModel(
                             title = ref.title,
                             goal = ref.goal,
                             letters = ref.letters.map { l ->
-                                LetterItem(l.char, l.signId in lessonSigns[l.lessonId].orEmpty(), l.lessonId, l.lessonId in summary.completedLessonIds)
+                                // «Тренировалась» — только для букв с материалом: тренировка по заглушке
+                                // (в старой версии) не говорит, что ученик видел настоящий жест.
+                                val ready = l.signId in materialSigns
+                                LetterItem(l.char, ready, ready && l.signId in summary.practisedSignIds)
                             },
                             status = when {
-                                ref.id !in availableAll -> LessonStatus.ComingSoon
+                                // Пройденный уровень остаётся пройденным, даже если урок сейчас недоступен.
                                 ref.id in completedAll -> LessonStatus.Done
+                                ref.id !in availableAll -> LessonStatus.ComingSoon
                                 ref.id == plan.nextLessonId -> LessonStatus.Next
                                 else -> LessonStatus.Available
                             },

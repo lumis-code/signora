@@ -48,8 +48,11 @@ class ContentParserTest {
         assertTrue(course.mock)
         assertFalse(course.modules.first().stub)
         assertTrue(course.modules.drop(1).all { it.stub })
-        assertEquals("alphabet-level-01", course.modules.first().lessons.first().id)
-        assertEquals("alphabet-01", course.modules.first().lessons.first().letters.first().lessonId)
+        // Уровень = один урок; уровень 1 сохранил id alphabet-01.
+        assertEquals("alphabet-01", course.modules.first().lessons.first().id)
+        assertEquals("alphabet-level-02", course.modules.first().lessons[1].id)
+        // Старые id уроков отдельных букв сохранены для совместимости.
+        assertEquals(listOf("alphabet-01", "alphabet-letter_b", "alphabet-letter_v"), course.modules.first().lessons.first().letters.map { it.legacyLessonId })
     }
 
     @Test

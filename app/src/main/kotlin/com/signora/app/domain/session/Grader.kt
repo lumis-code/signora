@@ -41,7 +41,7 @@ data class Grade(
 /** Проверяет ответ. Чистая функция, отдельно от экранов. */
 object Grader {
     fun grade(exercise: Exercise, answer: Answer): Grade = when (exercise) {
-        is Exercise.WatchLearn -> Grade(correct = true)
+        is Exercise.WatchLearn, is Exercise.LetterIntro, is Exercise.MaterialPending -> Grade(correct = true)
         is Exercise.Recognize -> {
             val picked = (answer as? Answer.Option)?.text
             Grade(correct = picked == exercise.answer, correctAnswer = exercise.answer)
@@ -76,7 +76,8 @@ object XpRules {
     const val PRACTICE_UNCHECKED = 5
 
     fun base(exercise: Exercise): Int = when (exercise) {
-        is Exercise.WatchLearn -> 2
+        is Exercise.WatchLearn, is Exercise.LetterIntro -> 2
+        is Exercise.MaterialPending -> 0
         is Exercise.Practice -> 15
         else -> 10
     }
@@ -107,9 +108,16 @@ object ReplayXp {
 
     fun key(lessonId: String): String = lessonId.removeSuffix(LessonResult.REVIEW_SUFFIX)
 
-    fun award(lessonId: String, earnedXp: Int, past: List<PastRun>): Award {
+    /**
+     * [legacyIds] — старые уроки отдельных букв этого уровня. Если за них уже давали XP,
+     * первое прохождение уровня даёт только разницу: одни и те же буквы не награждаются дважды.
+     */
+    fun award(lessonId: String, earnedXp: Int, past: List<PastRun>, legacyIds: Set<String> = emptySet()): Award {
         val key = key(lessonId)
         val completedBefore = past.any { key(it.lessonId) == key }
-        return if (completedBefore) Award(0, Kind.Replay) else Award(earnedXp, Kind.First)
+        if (completedBefore) return Award(0, Kind.Replay)
+        val legacyXp = past.filter { key(it.lessonId) in legacyIds }.sumOf { it.xp }
+        val xp = (earnedXp - legacyXp).coerceAtLeast(0)
+        return if (legacyXp > 0 && xp == 0) Award(0, Kind.Replay) else Award(xp, Kind.First)
     }
 }

@@ -12,6 +12,7 @@ import com.signora.app.domain.progress.Attempt
 import com.signora.app.domain.progress.LessonRun
 import com.signora.app.domain.progress.ProgressMath
 import com.signora.app.domain.progress.ProgressSummary
+import com.signora.app.domain.session.LessonSession
 import com.signora.app.domain.session.ReplayXp
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.Mutex
@@ -66,6 +67,7 @@ class RoomAttemptLog(
             lessonId = run.lessonId,
             earnedXp = run.xp,
             past = past.map { ReplayXp.PastRun(it.lessonId, it.finishedAtMs, it.xp) },
+            legacyIds = run.legacyIds,
         )
         dao.insertRun(
             LessonRunEntity(
@@ -82,7 +84,7 @@ class RoomAttemptLog(
     }
 
     override fun summary(language: String): Flow<ProgressSummary> =
-        combine(dao.runs(), dao.weakSigns(language, limit = 20), frozenDays) { runs, weak, frozen ->
+        combine(dao.runs(), dao.weakSigns(language, limit = 20), frozenDays, dao.practisedSigns(language, LessonSession.PRACTICE_SELF)) { runs, weak, frozen, practised ->
             val mine = runs.filter { it.language == language }.map {
                 LessonRun(it.lessonId, it.language, it.startedAtMs, it.finishedAtMs, it.xp, it.correctFirstTry, it.graded)
             }
@@ -92,6 +94,7 @@ class RoomAttemptLog(
                 todayMinutes = ProgressMath.todayMinutes(mine, today(), zone()),
                 streakDays = ProgressMath.streakDays(mine.map { it.finishedAtMs }, today(), zone(), frozen),
                 weakSignIds = weak.map { it.signId },
+                practisedSignIds = practised.toSet(),
             )
         }
 

@@ -98,6 +98,16 @@ interface ProgressDao {
     @Query("SELECT * FROM lesson_runs")
     suspend fun runsNow(): List<LessonRunEntity>
 
+    /**
+     * Жесты, которые ученик тренировал перед камерой без ИИ-проверки.
+     * Новые записи — тип [selfType]; старые версии писали «practice» без оценки (ИИ тогда не было).
+     */
+    @Query(
+        """SELECT DISTINCT signId FROM attempts WHERE language = :language AND signId IS NOT NULL AND correct
+           AND (exerciseType = :selfType OR (exerciseType = 'practice' AND score IS NULL))""",
+    )
+    fun practisedSigns(language: String, selfType: String): Flow<List<String>>
+
     @Query(
         """SELECT signId, SUM(CASE WHEN correct THEN 0 ELSE 1 END) AS wrong, COUNT(*) AS total
            FROM attempts WHERE language = :language AND signId IS NOT NULL
