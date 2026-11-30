@@ -128,8 +128,9 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--batch-size", type=int, default=64)
     parser.add_argument("--lr", type=float, default=2e-3)
     parser.add_argument("--width", type=int, default=128)
-    parser.add_argument("--arch", choices=["v1", "v2"], default="v2",
-                        help="v1: точки и скорости; v2: плюс форма кисти (углы пальцев, расстояния)")
+    parser.add_argument("--arch", choices=["v1", "v2", "v3"], default="v2",
+                        help="v1: точки и скорости; v2: плюс форма кисти (углы пальцев, расстояния); "
+                             "v3: плюс движение кисти за 4 и 8 кадров")
     parser.add_argument("--pose-dropout", type=float, default=0.3,
                         help="доля примеров «без плеч в кадре» при обучении (камера близко)")
     parser.add_argument("--val-fraction", type=float, default=0.1, help="доля train-людей под валидацию")

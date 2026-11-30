@@ -12,7 +12,7 @@ tf = pytest.importorskip("tensorflow")
 
 from ml.landmarks.normalize import FEATURE_DIM  # noqa: E402
 from ml.landmarks.normalize import FLAGS, LEFT_HAND, RIGHT_HAND  # noqa: E402
-from ml.train.model import HAND_SHAPE_DIM, AddVelocity, HandShape, build_model  # noqa: E402
+from ml.train.model import HAND_MOTION_DIM, HAND_SHAPE_DIM, AddVelocity, HandMotion, HandShape, build_model  # noqa: E402
 from ml.train.train import check_tflite, export_tflite  # noqa: E402
 
 
@@ -44,12 +44,34 @@ def test_hand_shape_invariant_to_shift_and_scale_and_zero_without_hand():
     np.testing.assert_allclose(np.asarray(HandShape()(moved)), y, atol=1e-4)
 
 
+def test_hand_motion_sees_slow_movement_and_ignores_missing_hand():
+    n = 12
+    x = np.zeros((1, n, FEATURE_DIM), dtype=np.float32)
+    x[0, :, FLAGS.start + 1] = 1.0                     # правая кисть есть, левой нет
+    y_wrist = RIGHT_HAND.start + 1                     # y запястья
+    x[0, :, y_wrist] = np.linspace(0, 1.1, n)          # медленно вниз: 0.1 за кадр
+    x[0, 0, FLAGS.start + 1] = 0.0                     # в первом кадре кисти нет
+    y = np.asarray(HandMotion()(x))
+    assert y.shape == (1, n, 2 * HAND_MOTION_DIM)
+    assert np.allclose(y[..., :HAND_MOTION_DIM], 0)                     # левой кисти нет
+    right = y[0, :, HAND_MOTION_DIM:]
+    assert np.allclose(right[0], 0)                                     # кадр без кисти
+    np.testing.assert_allclose(right[6:, 6 + 1], 0.4, atol=1e-5)        # смещение y запястья за 4 кадра
+    np.testing.assert_allclose(right[9:, 12 + 1], 0.8, atol=1e-5)       # за 8 кадров
+    assert np.allclose(right[1:4, 6 + 1], 0)                            # 4 кадра назад кисти не было
+    np.testing.assert_allclose(right[1:, 1].mean(), 0, atol=1e-5)       # положение от среднего
+
+
 def test_model_shapes_and_tflite(tmp_path: Path):
     _check_model_and_tflite(tmp_path, "v1")
 
 
 def test_model_v2_shapes_and_tflite(tmp_path: Path):
     _check_model_and_tflite(tmp_path, "v2")
+
+
+def test_model_v3_shapes_and_tflite(tmp_path: Path):
+    _check_model_and_tflite(tmp_path, "v3")
 
 
 def _check_model_and_tflite(tmp_path: Path, arch: str):
