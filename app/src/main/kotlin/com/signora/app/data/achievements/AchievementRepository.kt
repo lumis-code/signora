@@ -75,6 +75,8 @@ class AchievementRepository(
         val verifiedLetters: Map<String, Set<String>>,
         val alphabetTotal: Int,
         val aliases: Map<String, String>,
+        /** signId буквы алфавита → буква. */
+        val letterBySign: Map<String, String>,
     )
     private var scopeCache: CourseScope? = null
 
@@ -93,8 +95,13 @@ class AchievementRepository(
             level.letters.map { it.legacyLessonId }.filter { it.isNotEmpty() && it != level.id }.map { it to level.id }
         }.toMap()
         val total = alphabet.sumOf { it.letters.size }.takeIf { it > 0 } ?: ALPHABET_LETTERS
-        CourseScope(real, verified, total, aliases).also { scopeCache = it }
+        val letterBySign = levels.flatMap { it.letters }.associate { it.signId to it.char }
+        CourseScope(real, verified, total, aliases, letterBySign).also { scopeCache = it }
     }
+
+    /** Буквы, которые засчитал распознаватель (попытки «practice» с оценкой модели). */
+    private suspend fun aiLetters(s: CourseScope): Set<String> =
+        db.progressDao().aiVerifiedSignsNow(SignLanguages.RSL_ID).mapNotNull { s.letterBySign[it] }.toSet()
 
     private suspend fun dailyGoal(): Int = profiles?.profile?.first()?.dailyGoal?.minutes ?: DailyGoal.REGULAR.minutes
 
@@ -103,7 +110,7 @@ class AchievementRepository(
 
     private suspend fun stats(runs: List<LessonRunEntity>, frozen: Set<LocalDate>, goal: Int): AchievementStats {
         val s = scope()
-        return AchievementRules.stats(records(runs), frozen, s.realLessonIds, s.verifiedLetters, s.alphabetTotal, goal, zone(), s.aliases)
+        return AchievementRules.stats(records(runs), frozen, s.realLessonIds, s.verifiedLetters, s.alphabetTotal, goal, zone(), s.aliases, aiLetters(s))
     }
 
     /** Состояние для экрана. Обновляется само, когда меняется журнал или открывается достижение. */
@@ -139,7 +146,7 @@ class AchievementRepository(
         db.withTransaction {
             val runs = dao.runsNow()
             val frozen = dao.freezeUsesNow().map { LocalDate.parse(it.day) }.toSet()
-            val st = AchievementRules.stats(records(runs), frozen, s.realLessonIds, s.verifiedLetters, s.alphabetTotal, dailyGoal(), zone(), s.aliases)
+            val st = AchievementRules.stats(records(runs), frozen, s.realLessonIds, s.verifiedLetters, s.alphabetTotal, dailyGoal(), zone(), s.aliases, aiLetters(s))
             val unlocked = dao.allNow().map { it.id }.toSet()
             val t = now()
             AchievementRules.newlyUnlocked(st, unlocked).filter { def ->

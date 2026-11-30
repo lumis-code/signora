@@ -21,6 +21,10 @@ interface ContentRepository {
     suspend fun realLessonIds(): Set<String> = emptySet()
     /** Жесты, для которых есть учебный материал в настоящих уроках (не демо, не заглушка). */
     suspend fun materialSignIds(): Set<String> = emptySet()
+    /** Жесты, которые реально проверяет распознаватель (ИИ). */
+    suspend fun recognizableSignIds(): Set<String> = emptySet()
+    /** Жесты, у которых есть обучающее видео (не заглушка). */
+    suspend fun videoSignIds(): Set<String> = emptySet()
 }
 
 /**
@@ -29,7 +33,11 @@ interface ContentRepository {
  * - assets/mock/course-<язык>.json и assets/mock/lessons/<id>.json — MOCK DATA (зона app/).
  * Настоящий урок с тем же id всегда важнее демо.
  */
-class AssetContentRepository(private val assets: AssetManager) : ContentRepository {
+class AssetContentRepository(
+    private val assets: AssetManager,
+    /** Жесты, которые реально проверяет распознаватель (из RecognizerProvider.coverage). */
+    private val recognizable: () -> Set<String> = { emptySet() },
+) : ContentRepository {
     private val mutex = Mutex()
     private val lessonCache = mutableMapOf<String, Lesson?>()
     private val courseCache = mutableMapOf<String, Course?>()
@@ -42,8 +50,9 @@ class AssetContentRepository(private val assets: AssetManager) : ContentReposito
 
     override suspend fun availableLessonIds(language: String): Set<String> {
         val files = io { (list(REAL_DIR) + list("$MOCK_DIR/lessons")).toSet() }
-        // Уровни алфавита: можно пройти, если хотя бы для одной буквы есть учебный материал.
-        val signs = materialSignIds()
+        // Уровни алфавита: можно пройти, если хотя бы у одной буквы есть учебный материал
+        // или её проверяет распознаватель (видео для этого не обязательно).
+        val signs = materialSignIds() + recognizableSignIds()
         val levels = course(language)?.modules.orEmpty().flatMap { it.lessons }
             .filter { l -> l.letters.isNotEmpty() && l.letters.any { it.signId in signs } }.map { it.id }
         return files + levels
@@ -56,7 +65,7 @@ class AssetContentRepository(private val assets: AssetManager) : ContentReposito
     override suspend fun lesson(id: String): Lesson? {
         val course = course("rsl")
         val level = course?.let { LevelLessonBuilder.findLevel(it, id) }
-        if (level != null) return LevelLessonBuilder.build(level.first, level.second, course.language, materials())
+        if (level != null) return LevelLessonBuilder.build(level.first, level.second, course.language, materials(), recognizableSignIds())
         return file(id)
     }
 
@@ -80,6 +89,11 @@ class AssetContentRepository(private val assets: AssetManager) : ContentReposito
     }
 
     override suspend fun materialSignIds(): Set<String> = materials().keys
+
+    override suspend fun recognizableSignIds(): Set<String> = io { recognizable() }
+
+    override suspend fun videoSignIds(): Set<String> =
+        materials().filterValues { it.video != LetterMaterials.PLACEHOLDER }.keys
 
     override suspend fun realLessonIds(): Set<String> = io { list(REAL_DIR).toSet() }
 

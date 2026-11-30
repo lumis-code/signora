@@ -84,7 +84,10 @@ class RoomAttemptLog(
     }
 
     override fun summary(language: String): Flow<ProgressSummary> =
-        combine(dao.runs(), dao.weakSigns(language, limit = 20), frozenDays, dao.practisedSigns(language, LessonSession.PRACTICE_SELF)) { runs, weak, frozen, practised ->
+        combine(
+            dao.runs(), dao.weakSigns(language, limit = 20), frozenDays,
+            dao.practisedSigns(language, LessonSession.PRACTICE_SELF), dao.aiVerifiedSigns(language),
+        ) { runs, weak, frozen, practised, verified ->
             val mine = runs.filter { it.language == language }.map {
                 LessonRun(it.lessonId, it.language, it.startedAtMs, it.finishedAtMs, it.xp, it.correctFirstTry, it.graded)
             }
@@ -95,6 +98,7 @@ class RoomAttemptLog(
                 streakDays = ProgressMath.streakDays(mine.map { it.finishedAtMs }, today(), zone(), frozen),
                 weakSignIds = weak.map { it.signId },
                 practisedSignIds = practised.toSet(),
+                aiVerifiedSignIds = verified.toSet(),
             )
         }
 

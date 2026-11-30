@@ -79,6 +79,7 @@ androidComponents {
 
 dependencies {
     implementation(project(":core:recognition-api"))
+    implementation(project(":recognition"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

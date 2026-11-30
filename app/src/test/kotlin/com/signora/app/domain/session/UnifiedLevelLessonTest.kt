@@ -47,7 +47,7 @@ class UnifiedLevelLessonTest {
         )
         val intro = l.exercises.first() as Exercise.LetterIntro
         assertEquals(listOf("А", "Б", "В"), intro.cards.map { it.char })
-        assertEquals(listOf(true, false, false), intro.cards.map { it.hasMaterial })
+        assertEquals(listOf(true, false, false), intro.cards.map { it.available })
         // У букв без материала нет ни видео, ни описания.
         assertTrue(intro.cards.drop(1).all { it.video == null && it.explanation == null })
         assertEquals(1, l.level!!.number)
@@ -248,7 +248,7 @@ class UnifiedLevelLessonTest {
         assertEquals(2, a.questions)
         assertEquals(2, a.correctFirstTry)
         assertTrue(a.practised)
-        r.letters.drop(1).forEach { assertFalse(it.hasMaterial); assertEquals(0, it.questions); assertFalse(it.practised) }
+        r.letters.drop(1).forEach { assertFalse(it.available); assertEquals(0, it.questions); assertFalse(it.practised) }
         assertEquals(setOf("letter_a"), r.practisedSignIds)
         assertEquals(s.total, s.done)
     }
@@ -262,5 +262,31 @@ class UnifiedLevelLessonTest {
         assertFalse("practice" in types)
         // Знакомство и «материал готовится» в журнал попыток не попадают.
         assertFalse("letter_intro" in types || "material_pending" in types)
+    }
+
+    @Test
+    fun `камера с ИИ - подсказка после неудачи, засчитано ИИ отдельно от тренировки`() {
+        val s = LessonSession(level1(), 2)
+        var failedOnce = false
+        while (!s.isFinished) {
+            when (val e = s.current!!) {
+                is Exercise.Recognize -> s.answer(Answer.Option(e.answer))
+                is Exercise.Practice -> {
+                    val ok = failedOnce
+                    val g = s.answer(Answer.Camera(com.signora.app.domain.check.CheckResult(ok, if (ok) 0.9f else 0.2f, hints = if (ok) emptyList() else listOf("Руку почти не видно."))))
+                    assertTrue(g.aiChecked)
+                    if (!ok) { assertEquals(listOf("Руку почти не видно."), g.hints); failedOnce = true }
+                }
+                else -> s.answer(Answer.Acknowledge)
+            }
+            s.next()
+        }
+        val r = s.result()
+        // Неудача у камеры вернулась позже, со второй попытки ИИ засчитал.
+        assertTrue(failedOnce)
+        assertEquals(setOf("letter_a"), r.aiVerifiedSignIds)
+        assertTrue(r.letters[0].aiVerified)
+        assertTrue(r.letters[0].practised)
+        assertEquals(1, r.mistakesCorrected)
     }
 }

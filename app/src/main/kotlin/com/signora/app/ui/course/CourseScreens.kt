@@ -281,7 +281,7 @@ private fun LettersRow(level: LessonItem) {
     Row(horizontalArrangement = Arrangement.spacedBy(SignifyTheme.spacing.sm)) {
         level.letters.forEach { l ->
             val materialText = stringResource(if (l.ready) R.string.letter_material_ready else R.string.letter_material_soon)
-            val practisedText = stringResource(R.string.letter_practised)
+            val practisedText = stringResource(if (l.aiVerified) R.string.letter_ai_verified else R.string.letter_practised)
             val cd = stringResource(R.string.letter_tile_cd, l.char, materialText) + if (l.practised) ", $practisedText" else ""
             Column(
                 Modifier.width(104.dp).semantics(mergeDescendants = true) { contentDescription = cd },

@@ -81,9 +81,10 @@ private fun IntroCardView(card: IntroCard) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(SignifyTheme.spacing.sm),
     ) {
-        BigLetter(card.char, available = card.hasMaterial)
-        if (card.hasMaterial) {
-            // Видео — только из настоящего урока; пока его нет, SignVideo честно пишет «скоро».
+        BigLetter(card.char, available = card.available)
+        if (card.available) {
+            // Видео — только из настоящего урока; пока его нет, SignVideo честно пишет
+            // «Обучающее видео скоро появится». Урок от этого не блокируется.
             SignVideo(card.video ?: "placeholder", card.char)
             card.explanation?.let { SectionCard { Text(it) } }
         } else {

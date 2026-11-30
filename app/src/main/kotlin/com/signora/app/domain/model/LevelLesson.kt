@@ -16,13 +16,29 @@ package com.signora.app.domain.model
  */
 enum class LessonStage(val number: Int) { LEARN(1), RECOGNIZE(2), PRACTICE(3), REVIEW(4) }
 
-/** Буква уровня и есть ли для неё учебный материал. */
-data class LetterInfo(val char: String, val signId: String, val hasMaterial: Boolean)
+/**
+ * Буква уровня. Ресурсы буквы проверяются НЕЗАВИСИМО:
+ * - [hasMaterial] — есть настоящий урок с этим жестом (вопрос, подсказка, описание);
+ * - [hasVideo] — есть обучающее видео (не заглушка);
+ * - [recognizable] — жест проверяет распознаватель (ИИ).
+ * Букву можно пройти ([available]), если есть урок или распознавание; видео не обязательно.
+ */
+data class LetterInfo(
+    val char: String,
+    val signId: String,
+    val hasMaterial: Boolean,
+    val recognizable: Boolean = false,
+    val hasVideo: Boolean = false,
+) {
+    val available: Boolean get() = hasMaterial || recognizable
+}
 
 /** Уровень из букв внутри урока: номер (с 1) и буквы. */
 data class LevelInfo(val number: Int, val letters: List<LetterInfo>) {
+    /** Буквы с уроком (по ним есть вопросы «что означает жест»). */
     val withMaterial: List<LetterInfo> get() = letters.filter { it.hasMaterial }
     val withoutMaterial: List<LetterInfo> get() = letters.filterNot { it.hasMaterial }
+    val available: List<LetterInfo> get() = letters.filter { it.available }
 }
 
 /**
@@ -69,25 +85,36 @@ object LetterMaterials {
 
 object LevelLessonBuilder {
     /**
-     * Собрать урок уровня. null — для уровня нет никакого учебного материала:
-     * такой уровень показывается как «материал готовится», урок не собирается.
-     * [number] — номер уровня с 1.
+     * Собрать урок уровня. null — ни одну букву уровня нельзя учить (нет ни урока, ни распознавания):
+     * такой уровень показывается как «материал готовится».
+     * [number] — номер уровня с 1; [recognizable] — жесты, которые реально проверяет распознаватель.
+     * Видео не обязательно: без него показывается «Обучающее видео скоро появится».
      */
-    fun build(level: LessonRef, number: Int, language: String, materials: Map<String, LetterMaterial>): Lesson? {
+    fun build(
+        level: LessonRef,
+        number: Int,
+        language: String,
+        materials: Map<String, LetterMaterial>,
+        recognizable: Set<String> = emptySet(),
+    ): Lesson? {
         if (level.letters.isEmpty()) return null
-        val infos = level.letters.map { LetterInfo(it.char, it.signId, it.signId in materials) }
-        if (infos.none { it.hasMaterial }) return null
+        val infos = level.letters.map {
+            val m = materials[it.signId]
+            LetterInfo(it.char, it.signId, m != null, it.signId in recognizable, m != null && m.video != LetterMaterials.PLACEHOLDER)
+        }
+        if (infos.none { it.available }) return null
 
         val exercises = mutableListOf<Exercise>()
         val stages = mutableListOf<LessonStage>()
         fun add(e: Exercise, s: LessonStage) { exercises += e; stages += s }
 
-        // 1. Знакомство: все буквы уровня по порядку, у букв без материала — честная карточка.
+        // 1. Знакомство: все буквы уровня по порядку. Видео и описание — только настоящие;
+        // нет видео — заглушка «скоро появится»; букву нельзя учить вовсе — «материал готовится».
         add(
             Exercise.LetterIntro(
-                level.letters.map { l ->
+                level.letters.zip(infos).map { (l, info) ->
                     val m = materials[l.signId]
-                    IntroCard(l.char, l.signId, m != null, m?.video, m?.explanation)
+                    IntroCard(l.char, l.signId, info.available, m?.video?.takeIf { info.hasVideo }, m?.explanation)
                 },
             ),
             LessonStage.LEARN,
@@ -95,11 +122,12 @@ object LevelLessonBuilder {
         // 2. Различаем буквы: вопрос только для букв с материалом и только со смысловыми вариантами.
         val questions = infos.filter { it.hasMaterial }.mapNotNull { question(it, infos, materials) }
         questions.forEach { add(it, LessonStage.RECOGNIZE) }
-        // 3. Камера: каждая буква по очереди; без материала — не просим показать неизвестный жест.
-        level.letters.forEach { l ->
+        // 3. Камера: каждая буква по очереди (проверка ИИ, если распознаватель знает жест).
+        // Букву нельзя учить вовсе — не просим показать неизвестный жест.
+        level.letters.zip(infos).forEach { (l, info) ->
             val m = materials[l.signId]
             add(
-                if (m != null) Exercise.Practice(l.signId, m.video, m.hint, explanation = null, target = l.char)
+                if (info.available) Exercise.Practice(l.signId, m?.video ?: LetterMaterials.PLACEHOLDER, m?.hint, explanation = null, target = l.char)
                 else Exercise.MaterialPending(l.char, l.signId),
                 LessonStage.PRACTICE,
             )

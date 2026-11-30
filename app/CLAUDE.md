@@ -17,7 +17,7 @@
 
 ## Устройство
 - Kotlin, Jetpack Compose, CameraX, kotlinx-serialization. Пакет `com.signora.app`.
-- Выбор распознавателя в одном месте: `RecognizerProvider`. Пока там `FakeSignRecognizer`.
+- Выбор распознавателя в одном месте: `RecognizerProvider`. Сейчас там `MediaPipeSignRecognizer` Алихана (модуль `:recognition`).
 - Неизвестный `type` упражнения пропускать, не падать.
 - `video: "placeholder"` показывать серым блоком.
 - Тексты для ученика на русском, простые.

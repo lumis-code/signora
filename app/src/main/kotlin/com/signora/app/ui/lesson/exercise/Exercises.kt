@@ -153,7 +153,7 @@ fun PracticeExercise(
     onPracticed: () -> Unit,
     onStart: () -> Unit,
     onSkip: () -> Unit,
-    onFrame: (Bitmap, Long) -> Unit,
+    onFrame: (Bitmap, Long, Int) -> Unit,
 ) {
     // «Я готов» доступна только когда камера реально показывает изображение.
     var cameraStatus by remember { mutableStateOf(CameraStatus.Starting) }

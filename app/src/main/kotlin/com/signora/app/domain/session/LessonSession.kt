@@ -48,6 +48,8 @@ class LessonSession(
     private val solved = linkedSetOf<Int>()
     private val tries = mutableMapOf<Int, Int>()
     private val practised = linkedSetOf<String>()
+    private val aiVerified = linkedSetOf<String>()
+    private val aiAttempted = linkedSetOf<String>()
     private var correctFirstTry = 0
     private var originalsDone = 0
     private var xp = 0
@@ -90,7 +92,10 @@ class LessonSession(
             if (!clean) { wrongOnce += key; open += key }
             else if (key in open) { open -= key; corrected += key }
         }
-        if (grade.unchecked) exercise.signIds.firstOrNull()?.let { practised += it }
+        // Буква тренировалась у камеры: сама (без ИИ) или с проверкой ИИ. Засчитано ИИ — отдельно.
+        if (grade.unchecked || grade.aiChecked) exercise.signIds.firstOrNull()?.let { practised += it }
+        if (grade.aiChecked && grade.correct) exercise.signIds.firstOrNull()?.let { aiVerified += it }
+        if (grade.aiChecked) exercise.signIds.firstOrNull()?.let { aiAttempted += it }
         if (exercise !is Exercise.LetterIntro && exercise !is Exercise.MaterialPending) {
             onAttempt(
                 Attempt(
@@ -107,6 +112,26 @@ class LessonSession(
             )
         }
         return grade
+    }
+
+    /** Можно ли сразу повторить текущую попытку у камеры (после неудачи, пока не кончились попытки). */
+    val canRetryNow: Boolean get() {
+        val g = lastGrade ?: return false
+        val item = head ?: return false
+        if (lesson.exercises[item.index] !is Exercise.Practice || g.correct || g.skipped || g.unchecked) return false
+        return (tries[item.retryOf ?: item.index] ?: 0) < MAX_ATTEMPTS
+    }
+
+    /**
+     * Камера не засчитала жест — ученик хочет попробовать сразу ещё раз. Это следующая попытка
+     * того же задания (не новый вопрос): точность с первого раза не меняется, лимит попыток общий.
+     */
+    fun retryNow(): Boolean {
+        if (!canRetryNow) return false
+        val item = queue.first()
+        queue[0] = item.copy(attempt = item.attempt + 1, retryOf = item.retryOf ?: item.index)
+        lastGrade = null
+        return true
     }
 
     /** Перейти к следующему заданию. Ошибка планируется на повтор через несколько заданий. */
@@ -158,11 +183,13 @@ class LessonSession(
             LetterStat(
                 char = l.char,
                 signId = l.signId,
-                hasMaterial = l.hasMaterial,
+                available = l.available,
                 questions = mine.size,
                 correctFirstTry = mine.count { it !in wrongOnce },
                 solved = mine.count { it in solved },
                 practised = l.signId in practised,
+                aiVerified = l.signId in aiVerified,
+                aiAttempted = l.signId in aiAttempted,
             )
         }
         return LessonResult(
@@ -179,6 +206,7 @@ class LessonSession(
             unresolved = unresolved.map { lesson.exercises[it] },
             solved = asked.count { it in solved },
             practisedSignIds = practised.toSet(),
+            aiVerifiedSignIds = aiVerified.toSet(),
             letters = letters,
         )
     }
@@ -197,14 +225,19 @@ class LessonSession(
 data class LetterStat(
     val char: String,
     val signId: String,
-    val hasMaterial: Boolean,
+    /** Букву можно учить (есть урок или распознавание). */
+    val available: Boolean,
     /** Вопросов по букве (первые показы). */
     val questions: Int,
     val correctFirstTry: Int,
     /** Вопросов, решённых в итоге (в том числе с повтора). */
     val solved: Int,
-    /** Ученик потренировал букву перед камерой (без ИИ-проверки). */
+    /** Ученик потренировал букву перед камерой (сам или с проверкой ИИ). */
     val practised: Boolean,
+    /** Распознаватель засчитал жест. Это не «освоение»: модель — прототип и может ошибаться. */
+    val aiVerified: Boolean = false,
+    /** Была попытка с проверкой ИИ (засчитанная или нет). */
+    val aiAttempted: Boolean = false,
 )
 
 data class LessonResult(
@@ -225,6 +258,7 @@ data class LessonResult(
     /** Вопросов, решённых в итоге (первая попытка или повтор). */
     val solved: Int = graded,
     val practisedSignIds: Set<String> = emptySet(),
+    val aiVerifiedSignIds: Set<String> = emptySet(),
     val letters: List<LetterStat> = emptyList(),
 ) {
     /** Точность с первого раза. */

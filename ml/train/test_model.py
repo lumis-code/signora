@@ -1,0 +1,71 @@
+"""Модель собирается, обучается шаг, конвертируется в TFLite и даёт те же ответы.
+
+Нужен TensorFlow, без него тесты пропускаются.
+"""
+
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+tf = pytest.importorskip("tensorflow")
+
+from ml.landmarks.normalize import FEATURE_DIM  # noqa: E402
+from ml.landmarks.normalize import FLAGS, LEFT_HAND, RIGHT_HAND  # noqa: E402
+from ml.train.model import HAND_SHAPE_DIM, AddVelocity, HandShape, build_model  # noqa: E402
+from ml.train.train import check_tflite, export_tflite  # noqa: E402
+
+
+def test_velocity_layer():
+    x = np.arange(2 * 3 * 2, dtype=np.float32).reshape(2, 3, 2)
+    y = np.asarray(AddVelocity()(x))
+    assert y.shape == (2, 3, 4)
+    np.testing.assert_allclose(y[:, 0, 2:], 0)                    # в первом кадре скорость 0
+    np.testing.assert_allclose(y[:, 1:, 2:], x[:, 1:] - x[:, :-1])
+
+
+def _frames_with_hands(n=4, seed=0):
+    rng = np.random.default_rng(seed)
+    x = np.zeros((1, n, FEATURE_DIM), dtype=np.float32)
+    x[0, :, LEFT_HAND] = rng.normal(size=(n, 63))
+    x[0, :, FLAGS.start] = 1.0  # левая есть, правой нет
+    return x
+
+
+def test_hand_shape_invariant_to_shift_and_scale_and_zero_without_hand():
+    x = _frames_with_hands()
+    y = np.asarray(HandShape()(x))
+    assert y.shape == (1, 4, 2 * HAND_SHAPE_DIM)
+    assert np.allclose(y[..., HAND_SHAPE_DIM:], 0)            # правой кисти нет
+    assert np.abs(y[..., :15]).max() <= 1 + 1e-5              # косинусы
+    moved = x.copy()
+    pts = moved[0, :, LEFT_HAND].reshape(4, 21, 3) * 2.5 + np.array([0.3, -0.7, 0.1])
+    moved[0, :, LEFT_HAND] = pts.reshape(4, 63)
+    np.testing.assert_allclose(np.asarray(HandShape()(moved)), y, atol=1e-4)
+
+
+def test_model_shapes_and_tflite(tmp_path: Path):
+    _check_model_and_tflite(tmp_path, "v1")
+
+
+def test_model_v2_shapes_and_tflite(tmp_path: Path):
+    _check_model_and_tflite(tmp_path, "v2")
+
+
+def _check_model_and_tflite(tmp_path: Path, arch: str):
+    model = build_model(num_classes=5, frames=16, width=32, arch=arch)
+    model.compile(optimizer="adam", loss="sparse_categorical_crossentropy")
+    x = np.random.default_rng(0).normal(size=(8, 16, FEATURE_DIM)).astype(np.float32)
+    model.fit(x, np.arange(8) % 5, epochs=1, verbose=0)
+    probs = model.predict(x, verbose=0)
+    assert probs.shape == (8, 5)
+    np.testing.assert_allclose(probs.sum(1), 1, atol=1e-5)
+
+    path = tmp_path / "model.tflite"
+    assert export_tflite(model, path) > 0
+    assert check_tflite(path, x, probs) < 1e-4
+
+    model.save(tmp_path / "m.keras")
+    import keras
+    again = keras.models.load_model(tmp_path / "m.keras")
+    np.testing.assert_allclose(again.predict(x, verbose=0), probs, atol=1e-6)

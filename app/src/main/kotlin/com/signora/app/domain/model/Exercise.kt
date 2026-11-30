@@ -95,7 +95,7 @@ sealed interface Exercise {
      */
     data class LetterIntro(val cards: List<IntroCard>) : Exercise {
         override val type = "letter_intro"
-        override val signIds = cards.filter { it.hasMaterial }.map { it.signId }
+        override val signIds = cards.filter { it.available }.map { it.signId }
         override val explanation: String? = null
         override val graded = false
     }
@@ -112,11 +112,14 @@ sealed interface Exercise {
     }
 }
 
-/** Карточка знакомства с буквой. [video] и [explanation] — только из настоящего урока. */
+/**
+ * Карточка знакомства с буквой. [available] — букву можно учить (есть урок или её проверяет ИИ);
+ * [video] и [explanation] — только из настоящего урока (null — видео ещё не загружено).
+ */
 data class IntroCard(
     val char: String,
     val signId: String,
-    val hasMaterial: Boolean,
+    val available: Boolean,
     val video: String?,
     val explanation: String?,
 )

@@ -102,7 +102,7 @@ class MainPathTest {
 
             // Этап 2: различаем буквы; честно сказано, что материал только для А. Ошибаемся.
             waitFor("Этап 2 из 5 · Различаем буквы")
-            waitFor("Пока различаем только: А", substring = true)
+            waitFor("Вопросы по видео пока только для: А", substring = true)
             waitFor("Что означает этот жест?")
             click("Б")
             waitFor("Пока неверно")
@@ -110,13 +110,13 @@ class MainPathTest {
             waitFor("Этот вопрос вернётся чуть позже.")
             click("Продолжить")
 
-            // Этап 3: камера. А — тренировка без ИИ; Б и В — материал готовится, жест не просим.
+            // Этап 3: камера с проверкой ИИ (у эмулятора нет руки в кадре — пропускаем честно).
+            // Б и В — материал готовится, жест не просим.
             waitFor("Этап 3 из 5 · Показываем перед камерой")
             waitFor("Покажи букву А")
-            waitFor("ИИ-проверка жестов пока не подключена")
-            compose.waitUntil(15_000) { runCatching { compose.onNodeWithText("Я потренировался").assertIsEnabled() }.isSuccess }
-            click("Я потренировался")
-            waitFor("Тренировка засчитана")
+            waitFor("Я готов")
+            click("Не могу сейчас")
+            waitFor("Пропустили")
             click("Продолжить")
             waitFor("Материал для этой буквы готовится", substring = true)
             click("Дальше")
@@ -140,12 +140,12 @@ class MainPathTest {
             click("Продолжить")
             waitFor("Пройден")
             waitFor("Пройти ещё раз")
-            waitFor("Тренировалась")
         }
-        // Урок уровня записан одним прохождением, тренировка «А» — отдельно от проверки ИИ.
+        // Урок уровня записан одним прохождением; пропуск камеры — не тренировка и не проверка ИИ.
         val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as SignoraApp
         val summary = runBlocking { app.container.attemptLog.summary("rsl").first() }
         assertTrue("alphabet-01" in summary.completedLessonIds)
-        assertEquals(setOf("letter_a"), summary.practisedSignIds)
+        assertTrue(summary.practisedSignIds.isEmpty())
+        assertTrue(summary.aiVerifiedSignIds.isEmpty())
     }
 }

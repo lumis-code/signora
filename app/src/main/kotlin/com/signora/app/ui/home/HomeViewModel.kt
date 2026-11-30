@@ -35,7 +35,15 @@ enum class LessonStatus { Done, Next, Available, ComingSoon }
  * - проверка ИИ и «освоение» пока не существуют: распознавание не подключено,
  *   поэтому приложение нигде не называет букву проверенной или освоенной.
  */
-data class LetterItem(val char: String, val ready: Boolean, val practised: Boolean = false)
+data class LetterItem(
+    val char: String,
+    /** Букву можно учить: есть урок или её проверяет распознаватель. */
+    val ready: Boolean,
+    val practised: Boolean = false,
+    val aiVerified: Boolean = false,
+    /** Есть обучающее видео. Без него урок всё равно проходится. */
+    val hasVideo: Boolean = false,
+)
 
 data class LessonItem(
     val id: String,
@@ -45,8 +53,8 @@ data class LessonItem(
     /** Буквы уровня (пусто, если уровень не про дактиль). */
     val letters: List<LetterItem> = emptyList(),
 ) {
-    /** Часть букв уровня ещё без учебного материала. */
-    val partial: Boolean get() = letters.isNotEmpty() && letters.any { !it.ready }
+    /** У части букв уровня ещё нет обучающего видео (урок от этого не блокируется). */
+    val partial: Boolean get() = letters.isNotEmpty() && letters.any { !it.hasVideo }
     /** Сколько букв уровня с учебным материалом. */
     val lettersReady: Int get() = letters.count { it.ready }
 }
@@ -105,11 +113,11 @@ class HomeViewModel(
             val static = flow {
                 val course = catalog.courseFor(language) ?: error("course not found: $language")
                 val available = content.availableLessonIds(language)
-                // Жесты с учебным материалом в настоящих уроках: по ним видно, какие буквы готовы.
-                emit(Triple(course, available, content.materialSignIds()))
+                // Буква готова, если есть урок или её проверяет распознаватель; видео — отдельно.
+                emit(Triple(course, available, Resources(content.materialSignIds() + content.recognizableSignIds(), content.videoSignIds())))
             }
-            combine(static, log.summary(language)) { (course, available, signs), summary ->
-                UiState.Ready(overview(profile, course, available, summary, signs)) as UiState<LearningOverview>
+            combine(static, log.summary(language)) { (course, available, res), summary ->
+                UiState.Ready(overview(profile, course, available, summary, res.ready, res.video)) as UiState<LearningOverview>
             }
         }
     }
@@ -120,6 +128,8 @@ class HomeViewModel(
         retry.value++
     }
 
+    private data class Resources(val ready: Set<String>, val video: Set<String>)
+
     companion object {
         /** Чистая функция: курс + прогресс → то, что видит ученик. */
         fun overview(
@@ -127,8 +137,10 @@ class HomeViewModel(
             course: Course,
             available: Set<String>,
             summary: ProgressSummary,
-            /** Жесты с учебным материалом в настоящих уроках (для готовности букв). */
+            /** Жесты, которые можно учить: есть урок или распознавание. */
             materialSigns: Set<String> = emptySet(),
+            /** Жесты с обучающим видео. */
+            videoSigns: Set<String> = emptySet(),
         ): LearningOverview {
             val plan = PlanGenerator.build(profile, course, available, summary.completedLessonIds)
             // Уровень из букв пройден по своему уроку (или, в старой версии, по урокам всех букв).
@@ -150,7 +162,12 @@ class HomeViewModel(
                                 // «Тренировалась» — только для букв с материалом: тренировка по заглушке
                                 // (в старой версии) не говорит, что ученик видел настоящий жест.
                                 val ready = l.signId in materialSigns
-                                LetterItem(l.char, ready, ready && l.signId in summary.practisedSignIds)
+                                LetterItem(
+                                    l.char, ready,
+                                    practised = ready && (l.signId in summary.practisedSignIds || l.signId in summary.aiVerifiedSignIds),
+                                    aiVerified = ready && l.signId in summary.aiVerifiedSignIds,
+                                    hasVideo = l.signId in videoSigns,
+                                )
                             },
                             status = when {
                                 // Пройденный уровень остаётся пройденным, даже если урок сейчас недоступен.

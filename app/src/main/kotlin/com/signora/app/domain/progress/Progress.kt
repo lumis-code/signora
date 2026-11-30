@@ -44,4 +44,6 @@ data class ProgressSummary(
     val weakSignIds: List<String> = emptyList(),
     /** Жесты, которые ученик тренировал перед камерой (без ИИ-проверки). Не «выучены», не «проверены». */
     val practisedSignIds: Set<String> = emptySet(),
+    /** Жесты, которые засчитал распознаватель (ИИ). Не «освоение». */
+    val aiVerifiedSignIds: Set<String> = emptySet(),
 )

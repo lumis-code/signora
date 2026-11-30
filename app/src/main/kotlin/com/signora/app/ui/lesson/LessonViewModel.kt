@@ -47,6 +47,8 @@ sealed interface LessonUi {
         val xp: Int,
         /** Этап урока уровня (null — обычный урок). */
         val stage: LessonStage? = null,
+        /** После неудачи у камеры можно сразу попробовать ещё раз. */
+        val canRetry: Boolean = false,
         val level: LevelInfo? = null,
     ) : LessonUi
 
@@ -87,6 +89,11 @@ class LessonViewModel(
     private var baseLesson: Lesson? = null
     /** Старые уроки отдельных букв этого уровня (чтобы не дать XP дважды). */
     private var legacyIds: Set<String> = emptySet()
+    /**
+     * Жесты, которые распознаватель реально проверяет. Для остальных камера — тренировка без ИИ:
+     * иначе распознаватель засчитал бы незнакомый жест без проверки.
+     */
+    private var recognizable: Set<String> = emptySet()
     private var step = 0
     @Volatile private var checking = false
 
@@ -97,6 +104,7 @@ class LessonViewModel(
                 _ui.value = LessonUi.NotFound(lessonId)
             } else {
                 baseLesson = lesson
+                recognizable = content.recognizableSignIds()
                 legacyIds = content.course(lesson.language)?.let { c -> LevelLessonBuilder.findLevel(c, lessonId)?.first }
                     ?.let { LevelLessonBuilder.legacyIds(it) }.orEmpty()
                 begin(lesson)
@@ -140,11 +148,19 @@ class LessonViewModel(
     }
 
     /** Кадр с камеры, фоновый поток. */
-    fun onFrame(bitmap: Bitmap, timestampMs: Long) {
+    fun onFrame(bitmap: Bitmap, timestampMs: Long, rotationDegrees: Int = 0) {
         if (!checking) return
-        val result = signCheck.onFrame(bitmap, timestampMs) ?: return
+        val result = signCheck.onFrame(bitmap, timestampMs, rotationDegrees) ?: return
         checking = false
         viewModelScope.launch { answer(Answer.Camera(result)) }
+    }
+
+    /** Камера не засчитала жест: попробовать сразу ещё раз (та же буква, следующая попытка). */
+    fun retryPractice() {
+        val s = session ?: return
+        if (!s.retryNow()) return
+        step++
+        publish()
     }
 
     /** Тренировка без ИИ-проверки: «Я потренировался». */
@@ -211,7 +227,8 @@ class LessonViewModel(
             retryRound = s.isRetryRound,
             grade = s.lastGrade,
             checking = checking,
-            aiCheck = signCheck.aiConnected,
+            aiCheck = signCheck.aiConnected && ex.signIds.firstOrNull() in recognizable,
+            canRetry = s.canRetryNow,
             xp = s.earnedXp,
             stage = s.currentStage,
             level = s.lesson.level,

@@ -197,7 +197,7 @@ private fun Playing(state: LessonUi.Playing, vm: LessonViewModel, onExit: () -> 
             enter = slideInVertically(tween(SignifyMotion.STANDARD_MS)) { it } + fadeIn(tween(SignifyMotion.QUICK_MS)),
             exit = slideOutVertically(tween(SignifyMotion.QUICK_MS)) { it } + fadeOut(tween(SignifyMotion.QUICK_MS)),
         ) {
-            shownFeedback?.let { (ex, g) -> Feedback(ex, g, onContinue = vm::next) }
+            shownFeedback?.let { (ex, g) -> Feedback(ex, g, onContinue = vm::next, onRetry = if (state.canRetry) vm::retryPractice else null) }
         }
     }
 }
@@ -230,7 +230,7 @@ private fun ExerciseContent(state: LessonUi.Playing, vm: LessonViewModel) {
 
 /** Панель после ответа: верно/неверно, правильный ответ, объяснение. */
 @Composable
-private fun Feedback(exercise: Exercise, grade: Grade, onContinue: () -> Unit) {
+private fun Feedback(exercise: Exercise, grade: Grade, onContinue: () -> Unit, onRetry: (() -> Unit)? = null) {
     val colors = SignifyTheme.colors
     val (title, icon, container, content) = when {
         !exercise.graded -> Quad(stringResource(R.string.fb_remembered), Icons.Filled.CheckCircle, colors.successContainer, colors.onSuccessContainer)
@@ -257,12 +257,15 @@ private fun Feedback(exercise: Exercise, grade: Grade, onContinue: () -> Unit) {
             if (exercise.graded && !grade.correct && !grade.skipped && grade.correctAnswer != null) {
                 Text(stringResource(R.string.fb_right_answer, grade.correctAnswer ?: ""), style = MaterialTheme.typography.titleMedium)
             }
+            // Подсказка распознавателя после неудачи: что поправить («Руку почти не видно…»).
+            if (!grade.correct && !grade.skipped) grade.hints.forEach { Text(it, style = MaterialTheme.typography.titleSmall) }
             if (exercise.graded && !grade.correct && !grade.skipped) {
                 Text(stringResource(R.string.fb_back_later))
             }
             if (grade.correct && grade.fixedMistakes > 0) {
                 Text(stringResource(R.string.fb_dialog_fixed, grade.fixedMistakes))
             }
+            if (grade.aiChecked && grade.correct) Text(stringResource(R.string.fb_ai_checked))
             if (grade.unchecked) {
                 Text(stringResource(R.string.fb_unchecked))
             } else if (exercise.graded) {
@@ -276,6 +279,11 @@ private fun Feedback(exercise: Exercise, grade: Grade, onContinue: () -> Unit) {
                 containerColor = if (good) colors.success else MaterialTheme.colorScheme.error,
                 contentColor = if (good) colors.onSuccess else MaterialTheme.colorScheme.onError,
             )
+            // Камера не засчитала жест: можно сразу попробовать ещё раз.
+            onRetry?.let {
+                Spacer(Modifier.height(SignifyTheme.spacing.xs))
+                SecondaryButton(stringResource(R.string.practice_retry), it)
+            }
         }
     }
 }

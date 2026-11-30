@@ -167,4 +167,12 @@ class AchievementRulesTest {
         val review = AchievementRules.stats(listOf(run("alphabet-letter_g~review", day0)), emptySet(), real, verified, 33, 10, zone, aliases)
         assertEquals(1, review.reviewDays)
     }
+
+    @Test
+    fun `буквы, засчитанные ИИ, считаются выученными, но не дважды`() {
+        val runs = listOf(run("alphabet-01", day0))
+        val s = AchievementRules.stats(runs, emptySet(), real, verified, 33, 10, zone, aiVerifiedLetters = setOf("А", "Б", "В", "Г"))
+        // «А» — и по уроку, и по ИИ: одна буква. Итого А, Б, В, Г.
+        assertEquals(4, s.lettersLearned)
+    }
 }

@@ -41,7 +41,7 @@
     <string name="demo">DEMO</string>
     <string name="demo_cd">Demo data, not a real sign</string>
     <string name="video_cd">Sign video: %1$s</string>
-    <string name="video_soon">Sign video coming soon</string>
+    <string name="video_soon">Learning video coming soon</string>
     <string name="empty">Nothing here yet</string>
     <string name="loading">Loading</string>
     <string name="error_title">Something went wrong</string>
@@ -265,7 +265,7 @@
     <string name="ex_recall_hint">Show the sign, then open the reference and compare.</string>
     <string name="ex_show_reference">Show reference</string>
     <string name="ex_practice_title">Repeat the sign</string>
-    <string name="ex_ai_off">AI sign checking isn’t connected yet</string>
+    <string name="ex_ai_off">Automatic check for this sign is not connected yet</string>
     <string name="ex_ai_off_text">Show the sign in front of the camera and compare yourself with the reference. Soon the app will check signs by itself.</string>
     <string name="ex_practiced">I practiced</string>
     <string name="ex_cant_now">Can’t right now</string>
@@ -375,7 +375,7 @@
     <string name="ach_xp_1000_desc">Earn 1,000 XP from lessons</string>
     <string name="ach_xp_5000">XP Master</string>
     <string name="ach_xp_5000_desc">Earn 5,000 XP from lessons</string>
-    <string name="level_partial_note">Learning material for some letters is still being prepared. In the lesson they are shown honestly, without a sign, and are not part of the questions.</string>
+    <string name="level_partial_note">Learning videos for some letters will come later. You can take the lesson without them: the camera checks the sign.</string>
     <string name="level_replay_no_xp">Replays are for practice: they give no XP.</string>
     <string name="letter_material_ready">Ready</string>
     <string name="letter_material_soon">Preparing</string>
@@ -389,8 +389,8 @@
     <string name="stage_recognize">Tell the letters apart</string>
     <string name="stage_practice">Show it to the camera</string>
     <string name="stage_review">Mixed review</string>
-    <string name="stage_partial_recognize">For now only: %1$s. Material for %2$s is being prepared.</string>
-    <string name="stage_partial_review">Review is partly available: %1$s. Material for %2$s is being prepared.</string>
+    <string name="stage_partial_recognize">Video questions only for: %1$s for now. %2$s have no video yet — we will practise them at the camera.</string>
+    <string name="stage_partial_review">Video review only for: %1$s for now. We will review %2$s at the camera.</string>
     <string name="intro_card_n">Letter %1$d of %2$d</string>
     <string name="intro_no_material_title">Material is being prepared</string>
     <string name="intro_no_material_text">Native signers will record the video and description of this sign. Until then we neither show it nor ask about it.</string>
@@ -408,10 +408,16 @@
     <string name="stats_unresolved">Not corrected yet</string>
     <string name="stats_practised">Letters practised</string>
     <string name="stats_letter_questions">%1$d of %2$d on first try</string>
-    <string name="stats_letter_no_questions">No questions yet</string>
     <string name="stats_letter_practised">practised on camera</string>
     <string name="stats_letter_pending">Material in preparation</string>
     <string name="stats_note">These are your exercise results in this lesson. The sign was not checked by AI, and this does not mean the letter is mastered.</string>
+    <string name="fb_ai_checked">The sign was checked by an AI model. It is a prototype and can make mistakes.</string>
+    <string name="stats_letter_ai_verified">accepted by AI</string>
+    <string name="stats_note_ai">These are your exercise results in this lesson. The sign was checked by an AI model — a prototype that can make mistakes. This does not mean the letter is mastered.</string>
+    <string name="letter_ai_verified">Accepted by AI</string>
+    <string name="practice_retry">Try again</string>
+    <string name="stats_letter_ai_failed">not accepted by AI yet</string>
+    <string name="stats_letter_camera_skipped">camera skipped</string>
     <plurals name="days">
         <item quantity="one">%d day</item>
         <item quantity="other">%d days</item>

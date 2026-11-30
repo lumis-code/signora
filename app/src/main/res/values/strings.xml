@@ -42,7 +42,7 @@
     <string name="demo">ДЕМО</string>
     <string name="demo_cd">Демонстрационные данные, не настоящий жест</string>
     <string name="video_cd">Видео жеста: %1$s</string>
-    <string name="video_soon">Видео жеста скоро появится</string>
+    <string name="video_soon">Обучающее видео скоро появится</string>
     <string name="empty">Здесь пока ничего нет</string>
     <string name="loading">Загрузка</string>
     <string name="error_title">Что-то пошло не так</string>
@@ -266,7 +266,7 @@
     <string name="ex_recall_hint">Покажи жест, затем открой эталон и сравни.</string>
     <string name="ex_show_reference">Показать эталон</string>
     <string name="ex_practice_title">Повтори жест</string>
-    <string name="ex_ai_off">ИИ-проверка жестов пока не подключена</string>
+    <string name="ex_ai_off">Автоматическая проверка этого жеста пока не подключена</string>
     <string name="ex_ai_off_text">Покажи жест перед камерой и сравни себя с эталоном. Скоро приложение будет проверять жест само.</string>
     <string name="ex_practiced">Я потренировался</string>
     <string name="ex_cant_now">Не могу сейчас</string>
@@ -376,7 +376,7 @@
     <string name="ach_xp_1000_desc">Заработай 1000 XP за уроки</string>
     <string name="ach_xp_5000">Мастер опыта</string>
     <string name="ach_xp_5000_desc">Заработай 5000 XP за уроки</string>
-    <string name="level_partial_note">Для некоторых букв учебный материал ещё готовится. В уроке они показаны честно, без жеста, и в вопросы не входят.</string>
+    <string name="level_partial_note">Обучающие видео для некоторых букв появятся позже. Урок можно пройти и без них: жест проверит камера.</string>
     <string name="level_replay_no_xp">Повтор — для практики: опыт за него не начисляется.</string>
     <string name="letter_material_ready">Готова</string>
     <string name="letter_material_soon">Готовится</string>
@@ -390,8 +390,8 @@
     <string name="stage_recognize">Различаем буквы</string>
     <string name="stage_practice">Показываем перед камерой</string>
     <string name="stage_review">Повторяем вперемешку</string>
-    <string name="stage_partial_recognize">Пока различаем только: %1$s. Материал для %2$s готовится.</string>
-    <string name="stage_partial_review">Повторение доступно частично: %1$s. Материал для %2$s готовится.</string>
+    <string name="stage_partial_recognize">Вопросы по видео пока только для: %1$s. Для %2$s видео ещё нет — их отработаем у камеры.</string>
+    <string name="stage_partial_review">Повторение по видео пока только для: %1$s. %2$s повторим у камеры.</string>
     <string name="intro_card_n">Буква %1$d из %2$d</string>
     <string name="intro_no_material_title">Материал готовится</string>
     <string name="intro_no_material_text">Видео и описание этого жеста запишут носители жестового языка. Пока мы его не показываем и не спрашиваем.</string>
@@ -409,10 +409,16 @@
     <string name="stats_unresolved">Пока не исправлено</string>
     <string name="stats_practised">Букв потренировано</string>
     <string name="stats_letter_questions">%1$d из %2$d с первого раза</string>
-    <string name="stats_letter_no_questions">Вопросов пока нет</string>
     <string name="stats_letter_practised">тренировка у камеры</string>
     <string name="stats_letter_pending">Материал готовится</string>
     <string name="stats_note">Это результаты упражнений в уроке. Жест не проверялся ИИ, и это ещё не значит, что буква освоена.</string>
+    <string name="fb_ai_checked">Жест проверила ИИ-модель. Это прототип: она может ошибаться.</string>
+    <string name="stats_letter_ai_verified">засчитано ИИ</string>
+    <string name="stats_note_ai">Это результаты упражнений в уроке. Жест проверяла ИИ-модель — прототип, она может ошибаться. Это ещё не значит, что буква освоена.</string>
+    <string name="letter_ai_verified">Засчитано ИИ</string>
+    <string name="practice_retry">Попробовать ещё раз</string>
+    <string name="stats_letter_ai_failed">ИИ пока не засчитал</string>
+    <string name="stats_letter_camera_skipped">камера пропущена</string>
     <plurals name="days">
         <item quantity="one">%d день</item>
         <item quantity="few">%d дня</item>

@@ -108,6 +108,13 @@ interface ProgressDao {
     )
     fun practisedSigns(language: String, selfType: String): Flow<List<String>>
 
+    /** Жесты, которые засчитал распознаватель: попытка «practice» с оценкой модели. */
+    @Query("SELECT DISTINCT signId FROM attempts WHERE language = :language AND signId IS NOT NULL AND correct AND exerciseType = 'practice' AND score IS NOT NULL")
+    fun aiVerifiedSigns(language: String): Flow<List<String>>
+
+    @Query("SELECT DISTINCT signId FROM attempts WHERE language = :language AND signId IS NOT NULL AND correct AND exerciseType = 'practice' AND score IS NOT NULL")
+    suspend fun aiVerifiedSignsNow(language: String): List<String>
+
     @Query(
         """SELECT signId, SUM(CASE WHEN correct THEN 0 ELSE 1 END) AS wrong, COUNT(*) AS total
            FROM attempts WHERE language = :language AND signId IS NOT NULL

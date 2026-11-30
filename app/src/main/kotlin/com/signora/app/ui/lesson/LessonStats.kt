@@ -42,8 +42,8 @@ fun LessonStatsCard(result: LessonResult, xpText: String, modifier: Modifier = M
         StatRow(stringResource(R.string.stats_corrected), "${result.mistakesCorrected}")
         if (result.unresolved.isNotEmpty()) StatRow(stringResource(R.string.stats_unresolved), "${result.unresolved.size}")
         if (result.letters.isNotEmpty()) {
-            val withMaterial = result.letters.count { it.hasMaterial }
-            StatRow(stringResource(R.string.stats_practised), stringResource(R.string.n_of_m, result.letters.count { it.practised }, withMaterial))
+            val available = result.letters.count { it.available }
+            StatRow(stringResource(R.string.stats_practised), stringResource(R.string.n_of_m, result.letters.count { it.practised }, available))
         }
         StatRow(stringResource(R.string.result_xp), xpText)
         if (result.letters.isNotEmpty()) {
@@ -51,7 +51,7 @@ fun LessonStatsCard(result: LessonResult, xpText: String, modifier: Modifier = M
             result.letters.forEach { LetterRow(it) }
             Spacer(Modifier.height(SignifyTheme.spacing.xs))
             Text(
-                stringResource(R.string.stats_note),
+                stringResource(if (result.letters.any { it.aiVerified }) R.string.stats_note_ai else R.string.stats_note),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -74,13 +74,17 @@ private fun StatRow(label: String, value: String) {
 private fun LetterRow(stat: LetterStat) {
     val scheme = MaterialTheme.colorScheme
     val detail = when {
-        !stat.hasMaterial -> stringResource(R.string.stats_letter_pending)
+        !stat.available -> stringResource(R.string.stats_letter_pending)
         else -> buildList {
+            if (stat.questions > 0) add(stringResource(R.string.stats_letter_questions, stat.correctFirstTry, stat.questions))
             add(
-                if (stat.questions > 0) stringResource(R.string.stats_letter_questions, stat.correctFirstTry, stat.questions)
-                else stringResource(R.string.stats_letter_no_questions),
+                when {
+                    stat.aiVerified -> stringResource(R.string.stats_letter_ai_verified)
+                    stat.aiAttempted -> stringResource(R.string.stats_letter_ai_failed)
+                    stat.practised -> stringResource(R.string.stats_letter_practised)
+                    else -> stringResource(R.string.stats_letter_camera_skipped)
+                },
             )
-            if (stat.practised) add(stringResource(R.string.stats_letter_practised))
         }.joinToString(" · ")
     }
     val cd = "${stat.char}: $detail"
@@ -89,13 +93,13 @@ private fun LetterRow(stat: LetterStat) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            Modifier.size(36.dp).background(if (stat.hasMaterial) scheme.primaryContainer else scheme.surfaceContainerHighest, MaterialTheme.shapes.small),
+            Modifier.size(36.dp).background(if (stat.available) scheme.primaryContainer else scheme.surfaceContainerHighest, MaterialTheme.shapes.small),
             contentAlignment = Alignment.Center,
         ) {
-            Text(stat.char, style = MaterialTheme.typography.titleMedium, color = if (stat.hasMaterial) scheme.onPrimaryContainer else scheme.onSurfaceVariant)
+            Text(stat.char, style = MaterialTheme.typography.titleMedium, color = if (stat.available) scheme.onPrimaryContainer else scheme.onSurfaceVariant)
         }
         Spacer(Modifier.width(SignifyTheme.spacing.sm))
-        Text(detail, color = if (stat.hasMaterial) scheme.onSurface else scheme.onSurfaceVariant)
+        Text(detail, color = if (stat.available) scheme.onSurface else scheme.onSurfaceVariant)
     }
 }
 

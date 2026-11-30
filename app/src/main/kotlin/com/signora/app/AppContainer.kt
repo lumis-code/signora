@@ -33,7 +33,9 @@ class AppContainer(context: Context) {
 
     val auth: AuthRepository = LocalAuthRepository(store)
     val profile: ProfileRepository = DataStoreProfileRepository(store)
-    val content: ContentRepository = AssetContentRepository(app.assets)
+    /** Жесты, которые реально проверяет распознаватель (читается один раз, в фоне). */
+    val recognitionCoverage: Map<String, String> by lazy { com.signora.app.recognition.RecognizerProvider.coverage(app) }
+    val content: ContentRepository = AssetContentRepository(app.assets, recognizable = { recognitionCoverage.keys })
     /** Каталог жестовых языков и курсов. Сейчас локальный; серверный подключается здесь. */
     val catalog: CourseCatalog = LocalCourseCatalog(content)
     /** Язык интерфейса (не путать с изучаемым жестовым языком в профиле). */

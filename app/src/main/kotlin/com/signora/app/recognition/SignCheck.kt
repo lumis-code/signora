@@ -30,9 +30,9 @@ class SignCheck(private val recognizer: SignRecognizer) {
     }
 
     /** Кадр с камеры (фоновый поток). Возвращает результат, когда распознаватель решил. */
-    fun onFrame(bitmap: Bitmap, timestampMs: Long): CheckResult? {
+    fun onFrame(bitmap: Bitmap, timestampMs: Long, rotationDegrees: Int = 0): CheckResult? {
         if (!active) return null
-        recognizer.submit(FrameInput(timestampMs, bitmap))
+        recognizer.submit(FrameInput(timestampMs, bitmap, rotationDegrees))
         val result = recognizer.result() ?: return null
         stop()
         return toCheckResult(result)

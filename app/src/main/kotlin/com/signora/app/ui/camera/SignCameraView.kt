@@ -73,7 +73,7 @@ enum class CameraStatus { NoPermission, Starting, Streaming, Failed }
 @Composable
 fun SignCameraView(
     analyzing: Boolean,
-    onFrame: (Bitmap, Long) -> Unit,
+    onFrame: (Bitmap, Long, Int) -> Unit,
     modifier: Modifier = Modifier,
     /** Сообщает текущее состояние камеры. */
     onStatusChange: (CameraStatus) -> Unit = {},
@@ -146,7 +146,7 @@ fun SignCameraView(
             .build()
         analysis.setAnalyzer(executor) { image ->
             image.use {
-                if (currentAnalyzing) currentOnFrame(it.toBitmap(), it.imageInfo.timestamp / 1_000_000)
+                if (currentAnalyzing) currentOnFrame(it.toBitmap(), it.imageInfo.timestamp / 1_000_000, it.imageInfo.rotationDegrees)
             }
         }
         val streamObserver = Observer<PreviewView.StreamState> { s ->

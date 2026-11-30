@@ -122,6 +122,8 @@ object AchievementRules {
         dailyGoalMinutes: Int,
         zone: ZoneId,
         aliases: Map<String, String> = emptyMap(),
+        /** Буквы, которые засчитал распознаватель (ИИ) в пройденных уроках. */
+        aiVerifiedLetters: Set<String> = emptySet(),
     ): AchievementStats {
         fun canon(id: String): String {
             val base = id.removeSuffix(REVIEW_SUFFIX)
@@ -145,8 +147,8 @@ object AchievementRules {
             lessonsCompleted = completed.size,
             // Буквы — по самим прохождениям (до замены id): старый урок буквы без материала
             // не делает «выученными» буквы всего уровня.
-            lettersLearned = raw.filter { !it.lessonId.endsWith(REVIEW_SUFFIX) }
-                .flatMap { verifiedLetters[it.lessonId].orEmpty() }.toSet().size,
+            lettersLearned = (raw.filter { !it.lessonId.endsWith(REVIEW_SUFFIX) }
+                .flatMap { verifiedLetters[it.lessonId].orEmpty() } + aiVerifiedLetters).toSet().size,
             alphabetTotal = alphabetTotal,
             dailyGoalDays = minutesByDay.count { (_, m) -> dailyGoalMinutes > 0 && m >= dailyGoalMinutes },
             bestStreak = longestStreak(streakDays, frozenDays),

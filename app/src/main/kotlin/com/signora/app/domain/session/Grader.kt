@@ -36,6 +36,10 @@ data class Grade(
     val unchecked: Boolean = false,
     /** Сколько ошибок ученик исправил по ходу задания (диалог). */
     val fixedMistakes: Int = 0,
+    /** Подсказки распознавателя после неудачной попытки (на русском). */
+    val hints: List<String> = emptyList(),
+    /** Ответ проверил распознаватель (ИИ), а не сам ученик. */
+    val aiChecked: Boolean = false,
 )
 
 /** Проверяет ответ. Чистая функция, отдельно от экранов. */
@@ -55,7 +59,12 @@ object Grader {
             Grade(correct = ok, score = if (ok) 1f else 0f, correctAnswer = exercise.prompt)
         }
         is Exercise.Practice -> when (answer) {
-            is Answer.Camera -> Grade(correct = answer.result.recognized, score = answer.result.confidence)
+            is Answer.Camera -> Grade(
+                correct = answer.result.recognized,
+                score = answer.result.confidence,
+                hints = answer.result.hints,
+                aiChecked = true,
+            )
             Answer.Practiced -> Grade(correct = true, unchecked = true)
             else -> Grade(correct = false, skipped = true)
         }

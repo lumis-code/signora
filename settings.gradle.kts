@@ -18,6 +18,7 @@ rootProject.name = "Signora"
 
 // :app                  приложение (Ассем)
 // :core:recognition-api общий интерфейс SignRecognizer (Ассем + Алихан)
-// :recognition          настоящий распознаватель (Алихан) — подключим, когда появится модуль
+// :recognition          настоящий распознаватель (Алихан)
 include(":app")
 include(":core:recognition-api")
+include(":recognition")
