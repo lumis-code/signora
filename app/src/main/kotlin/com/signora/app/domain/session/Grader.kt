@@ -45,7 +45,7 @@ data class Grade(
 /** Проверяет ответ. Чистая функция, отдельно от экранов. */
 object Grader {
     fun grade(exercise: Exercise, answer: Answer): Grade = when (exercise) {
-        is Exercise.WatchLearn, is Exercise.LetterIntro, is Exercise.MaterialPending -> Grade(correct = true)
+        is Exercise.WatchLearn, is Exercise.LetterIntro, is Exercise.MaterialPending, is Exercise.WordIntro -> Grade(correct = true)
         is Exercise.Recognize -> {
             val picked = (answer as? Answer.Option)?.text
             Grade(correct = picked == exercise.answer, correctAnswer = exercise.answer)
@@ -85,7 +85,7 @@ object XpRules {
     const val PRACTICE_UNCHECKED = 5
 
     fun base(exercise: Exercise): Int = when (exercise) {
-        is Exercise.WatchLearn, is Exercise.LetterIntro -> 2
+        is Exercise.WatchLearn, is Exercise.LetterIntro, is Exercise.WordIntro -> 2
         is Exercise.MaterialPending -> 0
         is Exercise.Practice -> 15
         else -> 10

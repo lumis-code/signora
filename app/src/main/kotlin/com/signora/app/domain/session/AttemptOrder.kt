@@ -23,6 +23,8 @@ object AttemptOrder {
         if (lesson.stages.size == lesson.exercises.size) {
             val recognize = shuffleBlock(indices, lesson, LessonStage.RECOGNIZE, rng, avoid = null)
             shuffleBlock(indices, lesson, LessonStage.REVIEW, rng, avoid = recognize)
+            LessonStage.entries.filter { it.shuffled && it != LessonStage.RECOGNIZE && it != LessonStage.REVIEW }
+                .forEach { shuffleBlock(indices, lesson, it, rng, avoid = null) }
         }
         val answerPos = mutableMapOf<String, Int>()
         val exercises = indices.map { i -> shuffleOptions(lesson.exercises[i], rng, answerPos) }
@@ -41,7 +43,7 @@ object AttemptOrder {
         val positions = indices.indices.filter { lesson.stages[indices[it]] == stage }
         if (positions.isEmpty()) return emptyList()
         var block = positions.map { indices[it] }.shuffled(rng)
-        fun signs(b: List<Int>) = b.map { lesson.exercises[it].signIds.firstOrNull() }
+        fun signs(b: List<Int>) = b.map { lesson.exercises[it].itemIds.firstOrNull() }
         // Повторение не должно идти тем же порядком, что первый этап.
         if (avoid != null && block.size > 1 && signs(block) == avoid) block = block.drop(1) + block.first()
         positions.forEachIndexed { k, pos -> indices[pos] = block[k] }

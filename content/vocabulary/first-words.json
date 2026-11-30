@@ -1,0 +1,406 @@
+{
+  "format": 1,
+  "version": 1,
+  "id": "first-words",
+  "language": "rsl",
+  "title": "Первые слова",
+  "note": "ЧЕРНОВИК (DRAFT). Временный список слов главы: id, слово, короткий перевод. Жесты РЖЯ здесь НЕ описаны и не проверены носителями; видео нет — его добавит Акбота. Поля meaning/example — справочные черновики, в уроке не показываются. Инструкция: app/docs/first-words.md",
+  "words": [
+    {
+      "id": "pron_ya",
+      "word": "Я",
+      "translation": "I",
+      "category": "pronoun",
+      "meaning": "Так человек говорит о самом себе.",
+      "example": "«Я учу жестовый язык».",
+      "explanation": null,
+      "status": "DRAFT",
+      "author": null,
+      "source": null,
+      "gesture": {
+        "signId": null,
+        "explanation": null,
+        "validated": false,
+        "validatedBy": null
+      },
+      "media": {
+        "video": null,
+        "poster": null,
+        "source": null
+      },
+      "recognition": {
+        "classId": null
+      },
+      "materials": []
+    },
+    {
+      "id": "pron_ty",
+      "word": "Ты",
+      "translation": "you (informal)",
+      "category": "pronoun",
+      "meaning": "Так обращаются к собеседнику на «ты».",
+      "example": "«Ты придёшь завтра?»",
+      "explanation": null,
+      "status": "DRAFT",
+      "author": null,
+      "source": null,
+      "gesture": {
+        "signId": null,
+        "explanation": null,
+        "validated": false,
+        "validatedBy": null
+      },
+      "media": {
+        "video": null,
+        "poster": null,
+        "source": null
+      },
+      "recognition": {
+        "classId": null
+      },
+      "materials": []
+    },
+    {
+      "id": "pron_on",
+      "word": "Он",
+      "translation": "he",
+      "category": "pronoun",
+      "meaning": "Так говорят о мужчине или мальчике, о котором идёт речь.",
+      "example": "«Это мой брат. Он учится в школе».",
+      "explanation": null,
+      "status": "DRAFT",
+      "author": null,
+      "source": null,
+      "gesture": {
+        "signId": null,
+        "explanation": null,
+        "validated": false,
+        "validatedBy": null
+      },
+      "media": {
+        "video": null,
+        "poster": null,
+        "source": null
+      },
+      "recognition": {
+        "classId": null
+      },
+      "materials": []
+    },
+    {
+      "id": "pron_ona",
+      "word": "Она",
+      "translation": "she",
+      "category": "pronoun",
+      "meaning": "Так говорят о женщине или девочке, о которой идёт речь.",
+      "example": "«Это моя сестра. Она работает врачом».",
+      "explanation": null,
+      "status": "DRAFT",
+      "author": null,
+      "source": null,
+      "gesture": {
+        "signId": null,
+        "explanation": null,
+        "validated": false,
+        "validatedBy": null
+      },
+      "media": {
+        "video": null,
+        "poster": null,
+        "source": null
+      },
+      "recognition": {
+        "classId": null
+      },
+      "materials": []
+    },
+    {
+      "id": "greet_privet",
+      "word": "Привет",
+      "translation": "hi (informal)",
+      "category": "greeting",
+      "meaning": "Неформальное приветствие: так здороваются с другом.",
+      "example": "«Привет! Как дела?»",
+      "explanation": null,
+      "status": "DRAFT",
+      "author": null,
+      "source": null,
+      "gesture": {
+        "signId": null,
+        "explanation": null,
+        "validated": false,
+        "validatedBy": null
+      },
+      "media": {
+        "video": null,
+        "poster": null,
+        "source": null
+      },
+      "recognition": {
+        "classId": null
+      },
+      "materials": []
+    },
+    {
+      "id": "greet_poka",
+      "word": "Пока",
+      "translation": "bye",
+      "category": "greeting",
+      "meaning": "Неформальное прощание: так прощаются с другом.",
+      "example": "«Пока! До завтра!»",
+      "explanation": null,
+      "status": "DRAFT",
+      "author": null,
+      "source": null,
+      "gesture": {
+        "signId": null,
+        "explanation": null,
+        "validated": false,
+        "validatedBy": null
+      },
+      "media": {
+        "video": null,
+        "poster": null,
+        "source": null
+      },
+      "recognition": {
+        "classId": null
+      },
+      "materials": []
+    },
+    {
+      "id": "greet_zdravstvuyte",
+      "word": "Здравствуйте",
+      "translation": "hello (formal)",
+      "category": "greeting",
+      "meaning": "Вежливое приветствие: так здороваются со взрослым или незнакомым человеком.",
+      "example": "«Здравствуйте! Можно войти?»",
+      "explanation": null,
+      "status": "DRAFT",
+      "author": null,
+      "source": null,
+      "gesture": {
+        "signId": null,
+        "explanation": null,
+        "validated": false,
+        "validatedBy": null
+      },
+      "media": {
+        "video": null,
+        "poster": null,
+        "source": null
+      },
+      "recognition": {
+        "classId": null
+      },
+      "materials": []
+    },
+    {
+      "id": "polite_spasibo",
+      "word": "Спасибо",
+      "translation": "thank you",
+      "category": "politeness",
+      "meaning": "Так благодарят за помощь, подарок или услугу.",
+      "example": "«Спасибо за помощь!»",
+      "explanation": null,
+      "status": "DRAFT",
+      "author": null,
+      "source": null,
+      "gesture": {
+        "signId": null,
+        "explanation": null,
+        "validated": false,
+        "validatedBy": null
+      },
+      "media": {
+        "video": null,
+        "poster": null,
+        "source": null
+      },
+      "recognition": {
+        "classId": null
+      },
+      "materials": []
+    },
+    {
+      "id": "polite_pozhaluysta",
+      "word": "Пожалуйста",
+      "translation": "please / you’re welcome",
+      "category": "politeness",
+      "meaning": "Так вежливо просят о чём-то, а ещё так отвечают на «спасибо».",
+      "example": "«Дай, пожалуйста, ручку». — «Спасибо!» — «Пожалуйста!»",
+      "explanation": null,
+      "status": "DRAFT",
+      "author": null,
+      "source": null,
+      "gesture": {
+        "signId": null,
+        "explanation": null,
+        "validated": false,
+        "validatedBy": null
+      },
+      "media": {
+        "video": null,
+        "poster": null,
+        "source": null
+      },
+      "recognition": {
+        "classId": null
+      },
+      "materials": []
+    },
+    {
+      "id": "polite_izvini",
+      "word": "Извини",
+      "translation": "sorry",
+      "category": "politeness",
+      "meaning": "Так просят прощения у друга или знакомого.",
+      "example": "«Извини, я опоздал».",
+      "explanation": null,
+      "status": "DRAFT",
+      "author": null,
+      "source": null,
+      "gesture": {
+        "signId": null,
+        "explanation": null,
+        "validated": false,
+        "validatedBy": null
+      },
+      "media": {
+        "video": null,
+        "poster": null,
+        "source": null
+      },
+      "recognition": {
+        "classId": null
+      },
+      "materials": []
+    },
+    {
+      "id": "resp_da",
+      "word": "Да",
+      "translation": "yes",
+      "category": "response",
+      "meaning": "Утвердительный ответ на вопрос.",
+      "example": "«Ты учишь жестовый язык?» — «Да».",
+      "explanation": null,
+      "status": "DRAFT",
+      "author": null,
+      "source": null,
+      "gesture": {
+        "signId": null,
+        "explanation": null,
+        "validated": false,
+        "validatedBy": null
+      },
+      "media": {
+        "video": null,
+        "poster": null,
+        "source": null
+      },
+      "recognition": {
+        "classId": null
+      },
+      "materials": []
+    },
+    {
+      "id": "resp_net",
+      "word": "Нет",
+      "translation": "no",
+      "category": "response",
+      "meaning": "Отрицательный ответ на вопрос.",
+      "example": "«Ты устал?» — «Нет».",
+      "explanation": null,
+      "status": "DRAFT",
+      "author": null,
+      "source": null,
+      "gesture": {
+        "signId": null,
+        "explanation": null,
+        "validated": false,
+        "validatedBy": null
+      },
+      "media": {
+        "video": null,
+        "poster": null,
+        "source": null
+      },
+      "recognition": {
+        "classId": null
+      },
+      "materials": []
+    },
+    {
+      "id": "resp_horosho",
+      "word": "Хорошо",
+      "translation": "okay, fine",
+      "category": "response",
+      "meaning": "Так говорят, что всё в порядке или что вы не против предложения.",
+      "example": "«Встретимся в пять?» — «Хорошо».",
+      "explanation": null,
+      "status": "DRAFT",
+      "author": null,
+      "source": null,
+      "gesture": {
+        "signId": null,
+        "explanation": null,
+        "validated": false,
+        "validatedBy": null
+      },
+      "media": {
+        "video": null,
+        "poster": null,
+        "source": null
+      },
+      "recognition": {
+        "classId": null
+      },
+      "materials": []
+    }
+  ],
+  "levels": [
+    {
+      "id": "words-01",
+      "title": "Местоимения",
+      "words": [
+        "pron_ya",
+        "pron_ty",
+        "pron_on",
+        "pron_ona"
+      ]
+    },
+    {
+      "id": "words-02",
+      "title": "Приветствия",
+      "words": [
+        "greet_privet",
+        "greet_poka",
+        "greet_zdravstvuyte"
+      ]
+    },
+    {
+      "id": "words-03",
+      "title": "Вежливость",
+      "words": [
+        "polite_spasibo",
+        "polite_pozhaluysta",
+        "polite_izvini"
+      ]
+    },
+    {
+      "id": "words-04",
+      "title": "Простые ответы",
+      "words": [
+        "resp_da",
+        "resp_net",
+        "resp_horosho"
+      ]
+    },
+    {
+      "id": "words-05",
+      "title": "Повторение",
+      "words": [],
+      "review": true
+    }
+  ]
+}

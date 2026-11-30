@@ -123,7 +123,9 @@ class LessonViewModel(
         val exercise = s.current ?: return
         s.answer(answer)
         // «Посмотри и запомни» не проверяется: сразу к следующему заданию, без панели ответа.
-        if (!exercise.graded) next() else publish()
+        // Камера, где проверка жеста недоступна: «Дальше» — просто следующее задание (ничего не засчитано).
+        val unavailableSkip = exercise is Exercise.Practice && !exercise.selfPractice && answer == Answer.Skip
+        if (!exercise.graded || unavailableSkip) next() else publish()
     }
 
     /**

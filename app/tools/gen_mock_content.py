@@ -112,6 +112,17 @@ def review_lesson():
             "formatVersion": 2, "mock": True, "exercises": ex}
 
 
+def first_words():
+    # Глава 2 «Первые слова»: уровни берём из словаря Акботы (content/vocabulary/first-words.json),
+    # чтобы id и названия уровней были в одном месте. Сами слова в курс не копируем.
+    vocab = json.loads((ROOT / "content" / "vocabulary" / "first-words.json").read_text(encoding="utf-8"))
+    return {"id": "first-words", "title": vocab["title"],
+            "description": "Местоимения, приветствия, вежливость и простые ответы: значение слов",
+            "goals": ["COMMUNICATION", "PERSONAL", "WORK", "EDUCATION"], "stub": False,
+            "outcomes": ["Понимать значение первых слов", "Различать похожие слова по ситуации"],
+            "lessons": [{"id": l["id"], "title": l["title"]} for l in vocab["levels"]]}
+
+
 def stub(mid, title, description, goals):
     return {"id": mid, "title": title, "description": description, "goals": goals, "stub": True,
             "outcomes": [], "lessons": []}
@@ -161,7 +172,7 @@ def course():
              "goals": ["COMMUNICATION", "EDUCATION", "WORK", "PERSONAL"], "stub": False,
              "outcomes": ["Узнавать буквы дактиля", "Показывать буквы перед камерой"],
              "lessons": levels},
-            stub("greetings", "Приветствия и знакомство", "Привет, как дела, как тебя зовут", ["COMMUNICATION", "PERSONAL"]),
+            first_words(),
             stub("family", "Люди и семья", "Члены семьи, люди вокруг", ["COMMUNICATION"]),
             stub("numbers", "Числа и время", "Счёт, часы, дни недели", ["WORK", "EDUCATION"]),
             stub("emotions", "Эмоции", "Чувства и настроение", ["COMMUNICATION"]),

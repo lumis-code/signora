@@ -71,9 +71,34 @@ val copyLessons = tasks.register<CopyLessonsTask>("copyLessons") {
     lessonsDir.set(rootProject.layout.projectDirectory.dir("content/lessons"))
 }
 
+/** Словари глав из слов: content/vocabulary/ → assets/vocabulary/ (только читаем). */
+abstract class CopyVocabularyTask : DefaultTask() {
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val vocabularyDir: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        val target = outputDir.get().asFile.resolve("vocabulary")
+        target.deleteRecursively()
+        target.mkdirs()
+        vocabularyDir.get().asFile
+            .listFiles { f -> f.extension == "json" }
+            ?.forEach { it.copyTo(target.resolve(it.name), overwrite = true) }
+    }
+}
+
+val copyVocabulary = tasks.register<CopyVocabularyTask>("copyVocabulary") {
+    vocabularyDir.set(rootProject.layout.projectDirectory.dir("content/vocabulary"))
+}
+
 androidComponents {
     onVariants { variant ->
         variant.sources.assets?.addGeneratedSourceDirectory(copyLessons, CopyLessonsTask::outputDir)
+        variant.sources.assets?.addGeneratedSourceDirectory(copyVocabulary, CopyVocabularyTask::outputDir)
     }
 }
 

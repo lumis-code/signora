@@ -435,7 +435,12 @@ private fun LevelNode(e: PathEntry.Node, onOpenLevel: (String) -> Unit) {
                             Text(l.char, style = MaterialTheme.typography.titleLarge, color = if (l.ready) fg else fg.copy(alpha = 0.45f))
                         }
                     }
-                } else Text(level.title.substringAfterLast(' '), style = MaterialTheme.typography.headlineMedium, color = fg)
+                } else Text(
+                    // Короткое название (как «А» в «Буква А») — крупно; длинное не влезет в кружок — номер уровня.
+                    level.title.substringAfterLast(' ').takeIf { it.length <= 3 } ?: "${e.index + 1}",
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = fg,
+                )
             }
         }
         Text(

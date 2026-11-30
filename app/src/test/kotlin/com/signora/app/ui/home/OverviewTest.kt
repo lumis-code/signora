@@ -26,7 +26,9 @@ class OverviewTest {
         assertEquals(LessonStatus.Next, alphabet[0].status)
         assertTrue(alphabet.drop(1).all { it.status == LessonStatus.ComingSoon })
         assertEquals("alphabet-01", o.nextLesson?.id)
-        assertTrue(o.modules.drop(1).all { it.stub })
+        // Глава 2 — настоящая, главы 3–8 — заглушки.
+        assertFalse(o.modules[1].stub)
+        assertTrue(o.modules.drop(2).all { it.stub })
         assertEquals(0.5f, o.dailyProgress)
     }
 

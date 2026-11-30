@@ -50,6 +50,9 @@ class LessonSession(
     private val practised = linkedSetOf<String>()
     private val aiVerified = linkedSetOf<String>()
     private val aiAttempted = linkedSetOf<String>()
+    private val itemAsked = mutableMapOf<String, Int>()
+    private val itemFirstTry = mutableMapOf<String, Int>()
+    private val itemWrong = linkedSetOf<String>()
     private var correctFirstTry = 0
     private var originalsDone = 0
     private var xp = 0
@@ -91,12 +94,22 @@ class LessonSession(
             if (grade.correct) solved += key
             if (!clean) { wrongOnce += key; open += key }
             else if (key in open) { open -= key; corrected += key }
+            // Ошибки исправлены внутри самого задания (диалог) — тоже «исправлено».
+            if (grade.correct && grade.fixedMistakes > 0 && key in open) { open -= key; corrected += key }
+            // По словам: первый показ вопроса о слове — вопрос; ошибка — по слову.
+            if (item.retryOf == null) exercise.itemIds.forEach { id ->
+                itemAsked[id] = (itemAsked[id] ?: 0) + 1
+                val wrongHere = !grade.correct || grade.fixedMistakes > 0
+                if (!wrongHere) itemFirstTry[id] = (itemFirstTry[id] ?: 0) + 1 else itemWrong += id
+            }
         }
         // Буква тренировалась у камеры: сама (без ИИ) или с проверкой ИИ. Засчитано ИИ — отдельно.
         if (grade.unchecked || grade.aiChecked) exercise.signIds.firstOrNull()?.let { practised += it }
         if (grade.aiChecked && grade.correct) exercise.signIds.firstOrNull()?.let { aiVerified += it }
         if (grade.aiChecked) exercise.signIds.firstOrNull()?.let { aiAttempted += it }
-        if (exercise !is Exercise.LetterIntro && exercise !is Exercise.MaterialPending) {
+        // В журнал попыток — только настоящие попытки: не знакомство, не «материал готовится»
+        // и не пропуск камеры (пропуск — не ошибка и не делает жест «слабым»).
+        if (exercise !is Exercise.LetterIntro && exercise !is Exercise.MaterialPending && exercise !is Exercise.WordIntro && !grade.skipped) {
             onAttempt(
                 Attempt(
                     timestampMs = clock(),
@@ -152,7 +165,7 @@ class LessonSession(
 
     private fun scheduleRetry(key: Int, attempt: Int) {
         val original = lesson.exercises[key]
-        val sign = original.signIds.firstOrNull()
+        val sign = original.itemIds.firstOrNull()
         // Тот же жест и так спросят позже (не сразу) — этот вопрос и станет повтором.
         val later = queue.indexOfFirst { it.retryOf == null && it.index !in asked && sameQuestion(lesson.exercises[it.index], original) }
         if (later >= MIN_GAP - 1) {
@@ -164,12 +177,12 @@ class LessonSession(
         val gap = MIN_GAP + rng.nextInt(2)
         var p = gap.coerceAtMost(queue.size)
         while (p < queue.size && !lesson.exercises[queue[p].index].graded) p++
-        while (p in 1 until queue.size && lesson.exercises[queue[p - 1].index].signIds.firstOrNull() == sign) p++
+        while (p in 1 until queue.size && lesson.exercises[queue[p - 1].index].itemIds.firstOrNull() == sign) p++
         queue.add(p.coerceAtMost(queue.size), Item(key, attempt, retryOf = key, copy = true))
     }
 
     private fun sameQuestion(a: Exercise, b: Exercise) =
-        a.type == b.type && a.graded && a.signIds.isNotEmpty() && a.signIds == b.signIds
+        a.graded && a.itemIds.size == 1 && a.itemIds == b.itemIds && a.type == b.type
 
     private fun counts(e: Exercise, g: Grade) = e.graded && !g.skipped && !g.unchecked
 
@@ -208,6 +221,16 @@ class LessonSession(
             practisedSignIds = practised.toSet(),
             aiVerifiedSignIds = aiVerified.toSet(),
             letters = letters,
+            words = lesson.vocabulary?.words.orEmpty().map { w ->
+                WordStat(
+                    id = w.id,
+                    word = w.word,
+                    isNew = w.isNew,
+                    questions = itemAsked[w.id] ?: 0,
+                    correctFirstTry = itemFirstTry[w.id] ?: 0,
+                    needsPractice = w.id in itemWrong,
+                )
+            }.filter { it.questions > 0 },
         )
     }
 
@@ -240,6 +263,21 @@ data class LetterStat(
     val aiAttempted: Boolean = false,
 )
 
+/**
+ * Итог по слову: только ответы в этом уроке. Это не «освоение» слова и тем более не жеста:
+ * в главе из слов пока только текстовые задания на смысл.
+ */
+data class WordStat(
+    val id: String,
+    val word: String,
+    val isNew: Boolean,
+    /** Сколько раз слово встретилось в заданиях (первые показы). */
+    val questions: Int,
+    val correctFirstTry: Int,
+    /** Была ошибка — слово стоит потренировать ещё. */
+    val needsPractice: Boolean,
+)
+
 data class LessonResult(
     val lessonId: String,
     val language: String,
@@ -260,6 +298,7 @@ data class LessonResult(
     val practisedSignIds: Set<String> = emptySet(),
     val aiVerifiedSignIds: Set<String> = emptySet(),
     val letters: List<LetterStat> = emptyList(),
+    val words: List<WordStat> = emptyList(),
 ) {
     /** Точность с первого раза. */
     val accuracy: Float get() = if (graded == 0) 1f else correctFirstTry.toFloat() / graded
@@ -270,7 +309,7 @@ data class LessonResult(
     /** Короткий урок «Повторить ошибки». */
     fun mistakesLesson(base: Lesson): Lesson? =
         if (mistakes.isEmpty()) null
-        else base.copy(id = "${base.id}$REVIEW_SUFFIX", title = "Повторение ошибок", exercises = mistakes, stages = emptyList(), level = null)
+        else base.copy(id = "${base.id}$REVIEW_SUFFIX", title = "Повторение ошибок", exercises = mistakes, stages = emptyList(), level = null, vocabulary = null)
 
     companion object {
         const val REVIEW_SUFFIX = "~review"

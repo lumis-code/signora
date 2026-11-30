@@ -47,7 +47,9 @@ class ContentParserTest {
         assertEquals(8, course.modules.size)
         assertTrue(course.mock)
         assertFalse(course.modules.first().stub)
-        assertTrue(course.modules.drop(1).all { it.stub })
+        // Глава 2 «Первые слова» — настоящая (текстовая), главы 3–8 — заглушки.
+        assertFalse(course.modules[1].stub)
+        assertTrue(course.modules.drop(2).all { it.stub })
         // Уровень = один урок; уровень 1 сохранил id alphabet-01.
         assertEquals("alphabet-01", course.modules.first().lessons.first().id)
         assertEquals("alphabet-level-02", course.modules.first().lessons[1].id)

@@ -1,5 +1,6 @@
 package com.signora.app.ui.lesson
 
+import com.signora.app.ui.lesson.exercise.WordIntroExercise
 import com.signora.app.ui.lesson.exercise.MaterialPendingExercise
 import com.signora.app.ui.lesson.exercise.LetterIntroExercise
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -218,6 +219,7 @@ private fun ExerciseContent(state: LessonUi.Playing, vm: LessonViewModel) {
         is Exercise.ChooseSign -> ChooseSignExercise(ex, mock, revealed, vm::answer)
         is Exercise.Recall -> RecallExercise(ex, mock, revealed, vm::answer)
         is Exercise.LetterIntro -> LetterIntroExercise(ex) { vm.answer(Answer.Acknowledge) }
+        is Exercise.WordIntro -> WordIntroExercise(ex) { vm.answer(Answer.Acknowledge) }
         is Exercise.MaterialPending -> MaterialPendingExercise(ex) { vm.answer(Answer.Acknowledge) }
         is Exercise.Practice -> PracticeExercise(
             exercise = ex, mock = mock, revealed = revealed, checking = state.checking,
@@ -294,6 +296,7 @@ private data class Quad<A, B, C, D>(val a: A, val b: B, val c: C, val d: D)
 private fun ResultScreen(state: LessonUi.Finished, onReview: () -> Unit, onClose: () -> Unit) {
     val r = state.result
     val level = if (state.isReview) null else state.lesson.level
+    val vocab = if (state.isReview) null else state.lesson.vocabulary
     val minutes = ((r.finishedAtMs - r.startedAtMs) / 60_000).coerceAtLeast(1)
     Box(Modifier.fillMaxSize()) {
     Column(
@@ -307,6 +310,7 @@ private fun ResultScreen(state: LessonUi.Finished, onReview: () -> Unit, onClose
             when {
                 state.isReview -> stringResource(R.string.result_review_done)
                 level != null -> stringResource(R.string.result_level_n_done, level.number)
+                vocab != null -> stringResource(R.string.result_level_n_done, vocab.number)
                 else -> stringResource(R.string.result_level_done)
             },
             style = MaterialTheme.typography.headlineMedium,
@@ -330,7 +334,8 @@ private fun ResultScreen(state: LessonUi.Finished, onReview: () -> Unit, onClose
                     style = MaterialTheme.typography.titleLarge,
                 )
             }
-            Stat(stringResource(R.string.result_accuracy), stringResource(R.string.percent, (r.accuracy * 100).toInt()), Modifier.weight(1f))
+            // Точность — только если были проверенные ответы (иначе «100%» ничего не значит).
+            if (r.graded > 0) Stat(stringResource(R.string.result_accuracy), stringResource(R.string.percent, (r.accuracy * 100).toInt()), Modifier.weight(1f))
             Stat(stringResource(R.string.result_time), stringResource(R.string.minutes_short, minutes.toInt()), Modifier.weight(1f))
         }
         when (state.award?.kind) {
@@ -343,7 +348,12 @@ private fun ResultScreen(state: LessonUi.Finished, onReview: () -> Unit, onClose
             else -> Unit
         }
         // Итоги урока: с первого раза, исправленные ошибки, тренировка и строки по буквам.
-        LessonStatsCard(r, state.award?.let { stringResource(R.string.result_xp_value, it.xp) } ?: "…")
+        LessonStatsCard(
+            r,
+            state.award?.let { stringResource(R.string.result_xp_value, it.xp) } ?: "…",
+            newGestures = vocab?.words?.count { it.isNew }?.takeIf { vocab.words.isNotEmpty() },
+            gestureCheckNote = vocab != null && r.graded == 0,
+        )
         state.newAchievements.forEach { AchievementInlineCard(it) }
         if (r.newSignIds.isNotEmpty()) {
             Text(stringResource(R.string.result_new_signs, r.newSignIds.size), style = MaterialTheme.typography.titleMedium)

@@ -1,5 +1,6 @@
 package com.signora.app.ui.lesson
 
+import com.signora.app.domain.session.WordStat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,18 +35,45 @@ import com.signora.app.ui.theme.SignifyTheme
  * и строки по буквам. Только реальные результаты упражнений: не «освоение» и не проверка ИИ.
  */
 @Composable
-fun LessonStatsCard(result: LessonResult, xpText: String, modifier: Modifier = Modifier) {
+fun LessonStatsCard(
+    result: LessonResult,
+    xpText: String,
+    modifier: Modifier = Modifier,
+    /** Глава из слов: сколько новых жестов было в уроке. */
+    newGestures: Int? = null,
+    /** Глава из слов: проверка жестов недоступна — короткая честная пометка. */
+    gestureCheckNote: Boolean = false,
+) {
     SignifyCard(modifier.fillMaxWidth()) {
         Text(stringResource(R.string.stats_title), style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(SignifyTheme.spacing.sm))
-        StatRow(stringResource(R.string.stats_first_try), stringResource(R.string.n_of_m, result.correctFirstTry, result.graded))
-        StatRow(stringResource(R.string.stats_corrected), "${result.mistakesCorrected}")
+        // Проверенных ответов не было (например, проверка жестов ещё недоступна) — без «0 из 0».
+        if (result.graded > 0) {
+            StatRow(stringResource(R.string.stats_first_try), stringResource(R.string.n_of_m, result.correctFirstTry, result.graded))
+            StatRow(stringResource(R.string.stats_corrected), "${result.mistakesCorrected}")
+        }
+        newGestures?.let { StatRow(stringResource(R.string.stats_new_gestures), "$it") }
         if (result.unresolved.isNotEmpty()) StatRow(stringResource(R.string.stats_unresolved), "${result.unresolved.size}")
         if (result.letters.isNotEmpty()) {
             val available = result.letters.count { it.available }
             StatRow(stringResource(R.string.stats_practised), stringResource(R.string.n_of_m, result.letters.count { it.practised }, available))
         }
+        if (result.words.isNotEmpty()) StatRow(stringResource(R.string.stats_words_practised), "${result.words.size}")
         StatRow(stringResource(R.string.result_xp), xpText)
+        if (gestureCheckNote) {
+            Spacer(Modifier.height(SignifyTheme.spacing.xs))
+            Text(stringResource(R.string.stats_gesture_check_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (result.words.isNotEmpty()) {
+            HorizontalDivider(Modifier.padding(vertical = SignifyTheme.spacing.sm))
+            result.words.forEach { WordRow(it) }
+            Spacer(Modifier.height(SignifyTheme.spacing.xs))
+            Text(
+                stringResource(R.string.stats_note_ai),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         if (result.letters.isNotEmpty()) {
             HorizontalDivider(Modifier.padding(vertical = SignifyTheme.spacing.sm))
             result.letters.forEach { LetterRow(it) }
@@ -67,6 +95,26 @@ private fun StatRow(label: String, value: String) {
     ) {
         Text(label, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(value, style = MaterialTheme.typography.titleMedium)
+    }
+}
+
+/** Строка по слову: «3 из 3 с первого раза» или «нужно ещё потренировать». */
+@Composable
+private fun WordRow(stat: WordStat) {
+    val scheme = MaterialTheme.colorScheme
+    val c = SignifyTheme.colors
+    val detail = stringResource(R.string.stats_letter_questions, stat.correctFirstTry, stat.questions)
+    val mark = stringResource(if (stat.needsPractice) R.string.stats_word_needs_practice else R.string.stats_word_first_try)
+    val cd = "${stat.word}: $detail, $mark"
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 4.dp).semantics(mergeDescendants = true) { contentDescription = cd },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(stat.word, style = MaterialTheme.typography.titleMedium)
+            Text(detail, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+        }
+        com.signora.app.ui.designsystem.StatusBadge(mark, if (stat.needsPractice) c.warning else c.success)
     }
 }
 
@@ -112,11 +160,14 @@ fun StageHeader(stage: LessonStage, level: LevelInfo?, modifier: Modifier = Modi
             LessonStage.RECOGNIZE -> R.string.stage_recognize
             LessonStage.PRACTICE -> R.string.stage_practice
             LessonStage.REVIEW -> R.string.stage_review
+            LessonStage.WORDS_LEARN -> R.string.stage_words_learn
+            LessonStage.WORDS_PRACTICE -> R.string.stage_words_practice
+            LessonStage.WORDS_REVIEW -> R.string.stage_words_review
         },
     )
     Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(
-            stringResource(R.string.stage_n_of, stage.number, STAGES, title),
+            if (stage.total > 0) stringResource(R.string.stage_n_of, stage.number, stage.total, title) else title,
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.primary,
         )
@@ -133,5 +184,3 @@ fun StageHeader(stage: LessonStage, level: LevelInfo?, modifier: Modifier = Modi
     }
 }
 
-/** Пятый этап — экран итога. */
-const val STAGES = 5

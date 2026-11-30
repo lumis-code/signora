@@ -3,6 +3,8 @@ package com.signora.app.data.content
 import com.signora.app.domain.model.LetterMaterial
 import com.signora.app.domain.model.LetterMaterials
 import com.signora.app.domain.model.LevelLessonBuilder
+import com.signora.app.domain.model.VocabularyChapter
+import com.signora.app.domain.model.VocabularyLessonBuilder
 import android.content.res.AssetManager
 import com.signora.app.domain.model.Course
 import com.signora.app.domain.model.Lesson
@@ -25,6 +27,8 @@ interface ContentRepository {
     suspend fun recognizableSignIds(): Set<String> = emptySet()
     /** Жесты, у которых есть обучающее видео (не заглушка). */
     suspend fun videoSignIds(): Set<String> = emptySet()
+    /** Уроки глав из слов (текстовые задания), их можно проходить. */
+    suspend fun textLessonIds(): Set<String> = emptySet()
 }
 
 /**
@@ -55,7 +59,7 @@ class AssetContentRepository(
         val signs = materialSignIds() + recognizableSignIds()
         val levels = course(language)?.modules.orEmpty().flatMap { it.lessons }
             .filter { l -> l.letters.isNotEmpty() && l.letters.any { it.signId in signs } }.map { it.id }
-        return files + levels
+        return files + levels + textLessonIds()
     }
 
     /**
@@ -66,8 +70,19 @@ class AssetContentRepository(
         val course = course("rsl")
         val level = course?.let { LevelLessonBuilder.findLevel(it, id) }
         if (level != null) return LevelLessonBuilder.build(level.first, level.second, course.language, materials(), recognizableSignIds())
+        // Уровень главы из слов: собираем из словаря (content/vocabulary).
+        vocabularies().firstOrNull { v -> v.levels.any { it.id == id } }?.let { return VocabularyLessonBuilder.build(it, id) }
         return file(id)
     }
+
+    private var vocabularyCache: List<VocabularyChapter>? = null
+
+    /** Словари глав из слов: json-файлы в assets/vocabulary (копия content/vocabulary). Битый файл пропускаем. */
+    private suspend fun vocabularies(): List<VocabularyChapter> = vocabularyCache ?: io {
+        list(VOCAB_DIR).mapNotNull { name -> read("$VOCAB_DIR/$name.json")?.let { runCatching { VocabularyParser.parse(it) }.getOrNull() } }
+    }.also { vocabularyCache = it }
+
+    override suspend fun textLessonIds(): Set<String> = vocabularies().flatMap { v -> v.levels.map { it.id } }.toSet()
 
     private suspend fun file(id: String): Lesson? = mutex.withLock {
         lessonCache.getOrPut(id) {
@@ -107,6 +122,7 @@ class AssetContentRepository(
 
     private companion object {
         const val REAL_DIR = "lessons"
+        const val VOCAB_DIR = "vocabulary"
         const val MOCK_DIR = "mock"
     }
 }

@@ -265,16 +265,42 @@
       ]
     },
     {
-      "id": "greetings",
-      "title": "Приветствия и знакомство",
-      "description": "Привет, как дела, как тебя зовут",
+      "id": "first-words",
+      "title": "Первые слова",
+      "description": "Местоимения, приветствия, вежливость и простые ответы: значение слов",
       "goals": [
         "COMMUNICATION",
-        "PERSONAL"
+        "PERSONAL",
+        "WORK",
+        "EDUCATION"
       ],
-      "stub": true,
-      "outcomes": [],
-      "lessons": []
+      "stub": false,
+      "outcomes": [
+        "Понимать значение первых слов",
+        "Различать похожие слова по ситуации"
+      ],
+      "lessons": [
+        {
+          "id": "words-01",
+          "title": "Местоимения"
+        },
+        {
+          "id": "words-02",
+          "title": "Приветствия"
+        },
+        {
+          "id": "words-03",
+          "title": "Вежливость"
+        },
+        {
+          "id": "words-04",
+          "title": "Простые ответы"
+        },
+        {
+          "id": "words-05",
+          "title": "Повторение"
+        }
+      ]
     },
     {
       "id": "family",

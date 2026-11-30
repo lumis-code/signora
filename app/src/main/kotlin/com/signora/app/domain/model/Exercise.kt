@@ -10,6 +10,11 @@ sealed interface Exercise {
     val type: String
     /** Какие жесты тренирует задание (для журнала попыток и повторения). */
     val signIds: List<String>
+    /**
+     * Что проверяет задание: жесты или слова словаря (для итога урока и повтора ошибок).
+     * У текстовых заданий жестов нет: [signIds] пуст, а здесь — id слов.
+     */
+    val itemIds: List<String> get() = signIds
     /** Объяснение после ответа. Пишет автор урока. */
     val explanation: String?
     /** Нужно ли ответить, или задание просто показывает материал. */
@@ -67,11 +72,22 @@ sealed interface Exercise {
         val video: String,
         val hint: String?,
         override val explanation: String?,
-        /** Что показать крупно (буква уровня). null — как в обычном уроке. */
+        /** Что показать крупно (буква уровня или слово). null — как в обычном уроке. */
         val target: String? = null,
+        /**
+         * Можно ли без ИИ засчитать «Я потренировался». У букв — да (есть эталон урока);
+         * у слов — нет: без видео-эталона и проверки ИИ засчитывать нечего, экран честно пишет,
+         * что проверка недоступна, и задание просто пропускается (без XP).
+         */
+        val selfPractice: Boolean = true,
+        /** Цель — слово (а не буква): другая подпись на экране. */
+        val word: Boolean = false,
+        /** id для итога по словам (id слова); null — [signId]. */
+        val itemId: String? = null,
     ) : Exercise {
         override val type = "practice"
         override val signIds = listOf(signId)
+        override val itemIds get() = listOf(itemId ?: signId)
     }
 
     /** Диалог: реплики собеседника и ходы ученика. */
@@ -96,6 +112,18 @@ sealed interface Exercise {
     data class LetterIntro(val cards: List<IntroCard>) : Exercise {
         override val type = "letter_intro"
         override val signIds = cards.filter { it.available }.map { it.signId }
+        override val explanation: String? = null
+        override val graded = false
+    }
+
+    /**
+     * Глава из слов, «Новый жест»: слово крупно и место для видео жеста. Не проверяется.
+     * Жест не выдумываем: пока видео нет, место для него пустое.
+     */
+    data class WordIntro(val card: WordCard) : Exercise {
+        override val type = "word_intro"
+        override val signIds = emptyList<String>()
+        override val itemIds = listOf(card.id)
         override val explanation: String? = null
         override val graded = false
     }
