@@ -40,8 +40,9 @@ class RecognitionCoverageTest {
     }
 
     @Test
-    fun `по нынешнему signs csv распознаётся только А`() {
-        assertEquals(mapOf("letter_a" to "А"), RecognitionCoverage.compute(realCsv, labels))
+    fun `по content signs csv распознаются все 33 буквы курса`() {
+        val coverage = RecognitionCoverage.compute(realCsv, labels)
+        letters.forEach { assertEquals(it.signId, it.char, coverage[it.signId]) }
     }
 
     @Test
@@ -129,5 +130,28 @@ class RecognitionCoverageTest {
         // Точность с первого раза: 2 из 3 буквы — повторы её не завышают.
         assertEquals(3, r.graded)
         assertEquals(2, r.correctFirstTry)
+    }
+
+    @Test
+    fun `все 11 уровней проходятся до конца по настоящему signs csv, без видео`() {
+        val real = RecognitionCoverage.compute(realCsv, labels).keys
+        levels.forEachIndexed { i, lv ->
+            val lesson = LevelLessonBuilder.build(lv, i + 1, "rsl", materials, real)
+            assertNotNull(lv.id, lesson)
+            val s = LessonSession(lesson!!, i.toLong())
+            var guard = 0
+            while (!s.isFinished) {
+                check(guard++ < 100)
+                when (val e = s.current) {
+                    is Exercise.Practice -> s.answer(Answer.Camera(CheckResult(true, 0.9f)))
+                    is Exercise.Recognize -> s.answer(Answer.Option(e.answer))
+                    else -> s.answer(Answer.Acknowledge)
+                }
+                s.next()
+            }
+            val r = s.result()
+            assertEquals(lv.id, r.lessonId)
+            assertTrue(r.letters.all { it.aiVerified })
+        }
     }
 }
