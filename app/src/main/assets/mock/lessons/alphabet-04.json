@@ -1,0 +1,158 @@
+{
+  "id": "alphabet-04",
+  "title": "Буквы И, Й, К, Л, М",
+  "language": "rsl",
+  "formatVersion": 2,
+  "mock": true,
+  "exercises": [
+    {
+      "type": "watch_learn",
+      "signId": "letter_i",
+      "video": "placeholder",
+      "meaning": "И",
+      "explanation": "Буква И в дактиле. ДЕМО: описание формы руки и движения добавит носитель РЖЯ."
+    },
+    {
+      "type": "watch_learn",
+      "signId": "letter_y_short",
+      "video": "placeholder",
+      "meaning": "Й",
+      "explanation": "Буква Й в дактиле. ДЕМО: описание формы руки и движения добавит носитель РЖЯ."
+    },
+    {
+      "type": "watch_learn",
+      "signId": "letter_k",
+      "video": "placeholder",
+      "meaning": "К",
+      "explanation": "Буква К в дактиле. ДЕМО: описание формы руки и движения добавит носитель РЖЯ."
+    },
+    {
+      "type": "watch_learn",
+      "signId": "letter_l",
+      "video": "placeholder",
+      "meaning": "Л",
+      "explanation": "Буква Л в дактиле. ДЕМО: описание формы руки и движения добавит носитель РЖЯ."
+    },
+    {
+      "type": "watch_learn",
+      "signId": "letter_m",
+      "video": "placeholder",
+      "meaning": "М",
+      "explanation": "Буква М в дактиле. ДЕМО: описание формы руки и движения добавит носитель РЖЯ."
+    },
+    {
+      "type": "recognize",
+      "signId": "letter_i",
+      "video": "placeholder",
+      "options": [
+        "И",
+        "Л",
+        "К"
+      ],
+      "answer": "И",
+      "explanation": "Это буква И."
+    },
+    {
+      "type": "recognize",
+      "signId": "letter_y_short",
+      "video": "placeholder",
+      "options": [
+        "К",
+        "Й",
+        "Л"
+      ],
+      "answer": "Й",
+      "explanation": "Это буква Й."
+    },
+    {
+      "type": "recognize",
+      "signId": "letter_k",
+      "video": "placeholder",
+      "options": [
+        "М",
+        "И",
+        "К"
+      ],
+      "answer": "К",
+      "explanation": "Это буква К."
+    },
+    {
+      "type": "recognize",
+      "signId": "letter_l",
+      "video": "placeholder",
+      "options": [
+        "Й",
+        "К",
+        "Л"
+      ],
+      "answer": "Л",
+      "explanation": "Это буква Л."
+    },
+    {
+      "type": "recognize",
+      "signId": "letter_m",
+      "video": "placeholder",
+      "options": [
+        "К",
+        "М",
+        "Л"
+      ],
+      "answer": "М",
+      "explanation": "Это буква М."
+    },
+    {
+      "type": "choose_sign",
+      "prompt": "И",
+      "options": [
+        {
+          "signId": "letter_y_short",
+          "video": "placeholder"
+        },
+        {
+          "signId": "letter_i",
+          "video": "placeholder"
+        },
+        {
+          "signId": "letter_m",
+          "video": "placeholder"
+        }
+      ],
+      "answer": "letter_i",
+      "explanation": "Верный жест — буква И."
+    },
+    {
+      "type": "choose_sign",
+      "prompt": "Й",
+      "options": [
+        {
+          "signId": "letter_y_short",
+          "video": "placeholder"
+        },
+        {
+          "signId": "letter_m",
+          "video": "placeholder"
+        },
+        {
+          "signId": "letter_i",
+          "video": "placeholder"
+        }
+      ],
+      "answer": "letter_y_short",
+      "explanation": "Верный жест — буква Й."
+    },
+    {
+      "type": "recall",
+      "signId": "letter_m",
+      "video": "placeholder",
+      "prompt": "М",
+      "explanation": "Сравни свой жест с эталоном буквы М."
+    },
+    {
+      "type": "practice",
+      "signId": "letter_i",
+      "video": "placeholder",
+      "hint": "Покажи букву И перед камерой",
+      "explanation": "Проверка камерой пока демонстрационная: засчитывает любой жест."
+    }
+  ]
+}

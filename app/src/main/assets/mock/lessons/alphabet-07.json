@@ -1,0 +1,158 @@
+{
+  "id": "alphabet-07",
+  "title": "Буквы Ч, Ш, Щ, Ъ, Ы",
+  "language": "rsl",
+  "formatVersion": 2,
+  "mock": true,
+  "exercises": [
+    {
+      "type": "watch_learn",
+      "signId": "letter_ch",
+      "video": "placeholder",
+      "meaning": "Ч",
+      "explanation": "Буква Ч в дактиле. ДЕМО: описание формы руки и движения добавит носитель РЖЯ."
+    },
+    {
+      "type": "watch_learn",
+      "signId": "letter_sh",
+      "video": "placeholder",
+      "meaning": "Ш",
+      "explanation": "Буква Ш в дактиле. ДЕМО: описание формы руки и движения добавит носитель РЖЯ."
+    },
+    {
+      "type": "watch_learn",
+      "signId": "letter_shch",
+      "video": "placeholder",
+      "meaning": "Щ",
+      "explanation": "Буква Щ в дактиле. ДЕМО: описание формы руки и движения добавит носитель РЖЯ."
+    },
+    {
+      "type": "watch_learn",
+      "signId": "letter_hard_sign",
+      "video": "placeholder",
+      "meaning": "Ъ",
+      "explanation": "Буква Ъ в дактиле. ДЕМО: описание формы руки и движения добавит носитель РЖЯ."
+    },
+    {
+      "type": "watch_learn",
+      "signId": "letter_y",
+      "video": "placeholder",
+      "meaning": "Ы",
+      "explanation": "Буква Ы в дактиле. ДЕМО: описание формы руки и движения добавит носитель РЖЯ."
+    },
+    {
+      "type": "recognize",
+      "signId": "letter_ch",
+      "video": "placeholder",
+      "options": [
+        "Ч",
+        "Щ",
+        "Ш"
+      ],
+      "answer": "Ч",
+      "explanation": "Это буква Ч."
+    },
+    {
+      "type": "recognize",
+      "signId": "letter_sh",
+      "video": "placeholder",
+      "options": [
+        "Ш",
+        "Ы",
+        "Ъ"
+      ],
+      "answer": "Ш",
+      "explanation": "Это буква Ш."
+    },
+    {
+      "type": "recognize",
+      "signId": "letter_shch",
+      "video": "placeholder",
+      "options": [
+        "Ч",
+        "Щ",
+        "Ш"
+      ],
+      "answer": "Щ",
+      "explanation": "Это буква Щ."
+    },
+    {
+      "type": "recognize",
+      "signId": "letter_hard_sign",
+      "video": "placeholder",
+      "options": [
+        "Ъ",
+        "Ы",
+        "Щ"
+      ],
+      "answer": "Ъ",
+      "explanation": "Это буква Ъ."
+    },
+    {
+      "type": "recognize",
+      "signId": "letter_y",
+      "video": "placeholder",
+      "options": [
+        "Ш",
+        "Ч",
+        "Ы"
+      ],
+      "answer": "Ы",
+      "explanation": "Это буква Ы."
+    },
+    {
+      "type": "choose_sign",
+      "prompt": "Ч",
+      "options": [
+        {
+          "signId": "letter_ch",
+          "video": "placeholder"
+        },
+        {
+          "signId": "letter_shch",
+          "video": "placeholder"
+        },
+        {
+          "signId": "letter_hard_sign",
+          "video": "placeholder"
+        }
+      ],
+      "answer": "letter_ch",
+      "explanation": "Верный жест — буква Ч."
+    },
+    {
+      "type": "choose_sign",
+      "prompt": "Ш",
+      "options": [
+        {
+          "signId": "letter_y",
+          "video": "placeholder"
+        },
+        {
+          "signId": "letter_sh",
+          "video": "placeholder"
+        },
+        {
+          "signId": "letter_shch",
+          "video": "placeholder"
+        }
+      ],
+      "answer": "letter_sh",
+      "explanation": "Верный жест — буква Ш."
+    },
+    {
+      "type": "recall",
+      "signId": "letter_y",
+      "video": "placeholder",
+      "prompt": "Ы",
+      "explanation": "Сравни свой жест с эталоном буквы Ы."
+    },
+    {
+      "type": "practice",
+      "signId": "letter_ch",
+      "video": "placeholder",
+      "hint": "Покажи букву Ч перед камерой",
+      "explanation": "Проверка камерой пока демонстрационная: засчитывает любой жест."
+    }
+  ]
+}

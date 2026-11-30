@@ -2,6 +2,7 @@
 <resources>
     <!-- Тема окна до запуска Compose. Цвета экранов задаются в ui/theme. -->
     <style name="Theme.Signora" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/brand_cream</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>

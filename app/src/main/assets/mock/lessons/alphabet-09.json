@@ -1,0 +1,142 @@
+{
+  "id": "alphabet-09",
+  "title": "Повторение: весь алфавит",
+  "language": "rsl",
+  "formatVersion": 2,
+  "mock": true,
+  "exercises": [
+    {
+      "type": "recognize",
+      "signId": "letter_k",
+      "video": "placeholder",
+      "options": [
+        "Ю",
+        "Ь",
+        "Й",
+        "К"
+      ],
+      "answer": "К",
+      "explanation": "Это буква К."
+    },
+    {
+      "type": "recognize",
+      "signId": "letter_g",
+      "video": "placeholder",
+      "options": [
+        "Б",
+        "Ч",
+        "Л",
+        "Г"
+      ],
+      "answer": "Г",
+      "explanation": "Это буква Г."
+    },
+    {
+      "type": "recognize",
+      "signId": "letter_o",
+      "video": "placeholder",
+      "options": [
+        "Ю",
+        "Д",
+        "Ф",
+        "О"
+      ],
+      "answer": "О",
+      "explanation": "Это буква О."
+    },
+    {
+      "type": "recognize",
+      "signId": "letter_yo",
+      "video": "placeholder",
+      "options": [
+        "Б",
+        "Ё",
+        "Й",
+        "Е"
+      ],
+      "answer": "Ё",
+      "explanation": "Это буква Ё."
+    },
+    {
+      "type": "recognize",
+      "signId": "letter_p",
+      "video": "placeholder",
+      "options": [
+        "Я",
+        "Ц",
+        "К",
+        "П"
+      ],
+      "answer": "П",
+      "explanation": "Это буква П."
+    },
+    {
+      "type": "recognize",
+      "signId": "letter_z",
+      "video": "placeholder",
+      "options": [
+        "П",
+        "З",
+        "Я",
+        "Ы"
+      ],
+      "answer": "З",
+      "explanation": "Это буква З."
+    },
+    {
+      "type": "conversation",
+      "title": "Знакомство: имя дактилем",
+      "explanation": "Имена часто показывают дактилем, буква за буквой.",
+      "turns": [
+        {
+          "speaker": "partner",
+          "signIds": [
+            "letter_a",
+            "letter_n",
+            "letter_ya"
+          ],
+          "video": "placeholder",
+          "caption": "Собеседник показывает своё имя дактилем"
+        },
+        {
+          "speaker": "learner",
+          "prompt": "Как зовут собеседника?",
+          "options": [
+            "ЯНА",
+            "АНЯ",
+            "ОЛЯ"
+          ],
+          "answer": "АНЯ"
+        },
+        {
+          "speaker": "partner",
+          "signIds": [
+            "letter_d",
+            "letter_i",
+            "letter_m",
+            "letter_a"
+          ],
+          "video": "placeholder",
+          "caption": "Теперь показывает имя друга"
+        },
+        {
+          "speaker": "learner",
+          "prompt": "Как зовут друга?",
+          "options": [
+            "ДИМА",
+            "ДИНА",
+            "МИЛА"
+          ],
+          "answer": "ДИМА"
+        }
+      ]
+    },
+    {
+      "type": "practice",
+      "signId": "letter_f",
+      "video": "placeholder",
+      "hint": "Покажи букву Ф перед камерой",
+      "explanation": "Проверка камерой пока демонстрационная."
+    }
+  ]
+}

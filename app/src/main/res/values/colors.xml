@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Цвета для окна и иконки до запуска Compose. Остальное — в ui/theme/Theme.kt. -->
+    <color name="brand_coral">#F06A5C</color>
+    <color name="brand_cream">#FBF0EA</color>
+    <color name="brand_night">#1C1412</color>
+</resources>

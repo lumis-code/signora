@@ -1,0 +1,348 @@
+{
+  "id": "rsl-basics",
+  "language": "rsl",
+  "title": "Русский жестовый язык",
+  "mock": true,
+  "demoLessons": [
+    "alphabet-02",
+    "alphabet-03",
+    "alphabet-04",
+    "alphabet-05",
+    "alphabet-06",
+    "alphabet-07",
+    "alphabet-08",
+    "alphabet-09"
+  ],
+  "modules": [
+    {
+      "id": "alphabet",
+      "title": "Алфавит",
+      "description": "Дактиль: ручная азбука из 33 букв, по 3 буквы в уровне",
+      "goals": [
+        "COMMUNICATION",
+        "EDUCATION",
+        "WORK",
+        "PERSONAL"
+      ],
+      "stub": false,
+      "outcomes": [
+        "Узнавать буквы дактиля",
+        "Показывать буквы перед камерой"
+      ],
+      "lessons": [
+        {
+          "id": "alphabet-01",
+          "title": "Буквы А, Б, В",
+          "letters": [
+            {
+              "char": "А",
+              "sign": "letter_a",
+              "legacyLesson": "alphabet-01"
+            },
+            {
+              "char": "Б",
+              "sign": "letter_b",
+              "legacyLesson": "alphabet-letter_b"
+            },
+            {
+              "char": "В",
+              "sign": "letter_v",
+              "legacyLesson": "alphabet-letter_v"
+            }
+          ],
+          "goal": "Узнать буквы А, Б и В в дактиле и показать их перед камерой"
+        },
+        {
+          "id": "alphabet-level-02",
+          "title": "Буквы Г, Д, Е",
+          "letters": [
+            {
+              "char": "Г",
+              "sign": "letter_g",
+              "legacyLesson": "alphabet-letter_g"
+            },
+            {
+              "char": "Д",
+              "sign": "letter_d",
+              "legacyLesson": "alphabet-letter_d"
+            },
+            {
+              "char": "Е",
+              "sign": "letter_ye",
+              "legacyLesson": "alphabet-letter_ye"
+            }
+          ]
+        },
+        {
+          "id": "alphabet-level-03",
+          "title": "Буквы Ё, Ж, З",
+          "letters": [
+            {
+              "char": "Ё",
+              "sign": "letter_yo",
+              "legacyLesson": "alphabet-letter_yo"
+            },
+            {
+              "char": "Ж",
+              "sign": "letter_zh",
+              "legacyLesson": "alphabet-letter_zh"
+            },
+            {
+              "char": "З",
+              "sign": "letter_z",
+              "legacyLesson": "alphabet-letter_z"
+            }
+          ]
+        },
+        {
+          "id": "alphabet-level-04",
+          "title": "Буквы И, Й, К",
+          "letters": [
+            {
+              "char": "И",
+              "sign": "letter_i",
+              "legacyLesson": "alphabet-letter_i"
+            },
+            {
+              "char": "Й",
+              "sign": "letter_y_short",
+              "legacyLesson": "alphabet-letter_y_short"
+            },
+            {
+              "char": "К",
+              "sign": "letter_k",
+              "legacyLesson": "alphabet-letter_k"
+            }
+          ]
+        },
+        {
+          "id": "alphabet-level-05",
+          "title": "Буквы Л, М, Н",
+          "letters": [
+            {
+              "char": "Л",
+              "sign": "letter_l",
+              "legacyLesson": "alphabet-letter_l"
+            },
+            {
+              "char": "М",
+              "sign": "letter_m",
+              "legacyLesson": "alphabet-letter_m"
+            },
+            {
+              "char": "Н",
+              "sign": "letter_n",
+              "legacyLesson": "alphabet-letter_n"
+            }
+          ]
+        },
+        {
+          "id": "alphabet-level-06",
+          "title": "Буквы О, П, Р",
+          "letters": [
+            {
+              "char": "О",
+              "sign": "letter_o",
+              "legacyLesson": "alphabet-letter_o"
+            },
+            {
+              "char": "П",
+              "sign": "letter_p",
+              "legacyLesson": "alphabet-letter_p"
+            },
+            {
+              "char": "Р",
+              "sign": "letter_r",
+              "legacyLesson": "alphabet-letter_r"
+            }
+          ]
+        },
+        {
+          "id": "alphabet-level-07",
+          "title": "Буквы С, Т, У",
+          "letters": [
+            {
+              "char": "С",
+              "sign": "letter_s",
+              "legacyLesson": "alphabet-letter_s"
+            },
+            {
+              "char": "Т",
+              "sign": "letter_t",
+              "legacyLesson": "alphabet-letter_t"
+            },
+            {
+              "char": "У",
+              "sign": "letter_u",
+              "legacyLesson": "alphabet-letter_u"
+            }
+          ]
+        },
+        {
+          "id": "alphabet-level-08",
+          "title": "Буквы Ф, Х, Ц",
+          "letters": [
+            {
+              "char": "Ф",
+              "sign": "letter_f",
+              "legacyLesson": "alphabet-letter_f"
+            },
+            {
+              "char": "Х",
+              "sign": "letter_kh",
+              "legacyLesson": "alphabet-letter_kh"
+            },
+            {
+              "char": "Ц",
+              "sign": "letter_ts",
+              "legacyLesson": "alphabet-letter_ts"
+            }
+          ]
+        },
+        {
+          "id": "alphabet-level-09",
+          "title": "Буквы Ч, Ш, Щ",
+          "letters": [
+            {
+              "char": "Ч",
+              "sign": "letter_ch",
+              "legacyLesson": "alphabet-letter_ch"
+            },
+            {
+              "char": "Ш",
+              "sign": "letter_sh",
+              "legacyLesson": "alphabet-letter_sh"
+            },
+            {
+              "char": "Щ",
+              "sign": "letter_shch",
+              "legacyLesson": "alphabet-letter_shch"
+            }
+          ]
+        },
+        {
+          "id": "alphabet-level-10",
+          "title": "Буквы Ъ, Ы, Ь",
+          "letters": [
+            {
+              "char": "Ъ",
+              "sign": "letter_hard_sign",
+              "legacyLesson": "alphabet-letter_hard_sign"
+            },
+            {
+              "char": "Ы",
+              "sign": "letter_y",
+              "legacyLesson": "alphabet-letter_y"
+            },
+            {
+              "char": "Ь",
+              "sign": "letter_soft_sign",
+              "legacyLesson": "alphabet-letter_soft_sign"
+            }
+          ]
+        },
+        {
+          "id": "alphabet-level-11",
+          "title": "Буквы Э, Ю, Я",
+          "letters": [
+            {
+              "char": "Э",
+              "sign": "letter_e",
+              "legacyLesson": "alphabet-letter_e"
+            },
+            {
+              "char": "Ю",
+              "sign": "letter_yu",
+              "legacyLesson": "alphabet-letter_yu"
+            },
+            {
+              "char": "Я",
+              "sign": "letter_ya",
+              "legacyLesson": "alphabet-letter_ya"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "greetings",
+      "title": "Приветствия и знакомство",
+      "description": "Привет, как дела, как тебя зовут",
+      "goals": [
+        "COMMUNICATION",
+        "PERSONAL"
+      ],
+      "stub": true,
+      "outcomes": [],
+      "lessons": []
+    },
+    {
+      "id": "family",
+      "title": "Люди и семья",
+      "description": "Члены семьи, люди вокруг",
+      "goals": [
+        "COMMUNICATION"
+      ],
+      "stub": true,
+      "outcomes": [],
+      "lessons": []
+    },
+    {
+      "id": "numbers",
+      "title": "Числа и время",
+      "description": "Счёт, часы, дни недели",
+      "goals": [
+        "WORK",
+        "EDUCATION"
+      ],
+      "stub": true,
+      "outcomes": [],
+      "lessons": []
+    },
+    {
+      "id": "emotions",
+      "title": "Эмоции",
+      "description": "Чувства и настроение",
+      "goals": [
+        "COMMUNICATION"
+      ],
+      "stub": true,
+      "outcomes": [],
+      "lessons": []
+    },
+    {
+      "id": "everyday",
+      "title": "Повседневное общение",
+      "description": "Магазин, транспорт, дом",
+      "goals": [
+        "WORK"
+      ],
+      "stub": true,
+      "outcomes": [],
+      "lessons": []
+    },
+    {
+      "id": "questions",
+      "title": "Вопросы и ответы",
+      "description": "Кто, что, где, когда",
+      "goals": [
+        "EDUCATION"
+      ],
+      "stub": true,
+      "outcomes": [],
+      "lessons": []
+    },
+    {
+      "id": "conversations",
+      "title": "Диалоги из жизни",
+      "description": "Живые разговоры",
+      "goals": [
+        "COMMUNICATION",
+        "WORK"
+      ],
+      "stub": true,
+      "outcomes": [],
+      "lessons": []
+    }
+  ]
+}

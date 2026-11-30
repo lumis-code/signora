@@ -51,13 +51,14 @@ class LocalAuthRepository(private val store: DataStore<Preferences>) : AuthRepos
     }
 
     override suspend fun signUp(name: String, email: String, password: String): Result<User> {
-        if (name.isBlank()) return Result.failure(IllegalArgumentException("Напиши своё имя"))
+        if (name.isBlank()) return Result.failure(IllegalArgumentException(AuthError.NAME_REQUIRED))
         validate(email, password)?.let { return Result.failure(IllegalArgumentException(it)) }
         val user = User(name = name.trim(), email = email.trim())
         save(user)
         return Result.success(user)
     }
 
+    // Имя гостя на экране берётся из ресурсов по GUEST_EMAIL; здесь хранится служебное значение.
     override suspend fun continueAsGuest() = save(User(name = "Гость", email = GUEST_EMAIL))
 
     override suspend fun signOut() {
@@ -69,8 +70,8 @@ class LocalAuthRepository(private val store: DataStore<Preferences>) : AuthRepos
     }
 
     private fun validate(email: String, password: String): String? = when {
-        !email.contains('@') -> "Проверь email"
-        password.length < 6 -> "Пароль: минимум 6 символов"
+        !email.contains('@') -> AuthError.EMAIL_INVALID
+        password.length < 6 -> AuthError.PASSWORD_SHORT
         else -> null
     }
 
@@ -80,4 +81,12 @@ class LocalAuthRepository(private val store: DataStore<Preferences>) : AuthRepos
         private val NAME = stringPreferencesKey("user_name")
         private val EMAIL = stringPreferencesKey("user_email")
     }
+}
+
+
+/** Коды ошибок входа. Текст для ученика — в string resources (AuthScreen). */
+object AuthError {
+    const val NAME_REQUIRED = "name_required"
+    const val EMAIL_INVALID = "email_invalid"
+    const val PASSWORD_SHORT = "password_short"
 }
