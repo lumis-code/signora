@@ -1,5 +1,9 @@
 package com.signora.app.data.achievements
 
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.first
+import com.signora.app.domain.profile.DailyGoal
+import com.signora.app.data.profile.ProfileRepository
 import androidx.room.withTransaction
 import com.signora.app.data.content.ContentRepository
 import com.signora.app.data.db.AchievementEntity
@@ -49,28 +53,47 @@ class AchievementRepository(
     private val db: SignoraDatabase,
     private val content: ContentRepository,
     private val catalog: CourseCatalog,
+    /** Профиль: нужна дневная цель (достижение «Первый день»). null — цель по умолчанию. */
+    private val profiles: ProfileRepository? = null,
     private val zone: () -> ZoneId = { ZoneId.systemDefault() },
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     private val dao get() = db.achievementDao()
     private val mutex = Mutex()
 
-    /** Что считается уроком: настоящие уроки РЖЯ и уровни главы «Алфавит». Читается один раз. */
-    private data class CourseScope(val realLessonIds: Set<String>, val alphabetLessonIds: List<String>)
+    /**
+     * Что считается обучением:
+     * - уроки: настоящие уроки РЖЯ (файлы) и уроки букв алфавита, в том числе по шаблону
+     *   (ученик их действительно проходит; демо-уроки из Настроек не считаются);
+     * - буквы: только те, у которых в файле урока буквы есть настоящий материал (жест буквы
+     *   встречается в заданиях). Урок по шаблону букву «выученной» не делает.
+     * Читается один раз за запуск.
+     */
+    private data class CourseScope(val realLessonIds: Set<String>, val verifiedLetters: Map<String, Set<String>>, val alphabetTotal: Int)
     private var scopeCache: CourseScope? = null
 
     private suspend fun scope(): CourseScope = scopeCache ?: run {
         val course = catalog.courseFor(SignLanguages.RSL_ID)
-        val alphabet = course?.modules?.firstOrNull { it.id == ALPHABET_CHAPTER }?.lessons?.map { it.id }.orEmpty()
-        CourseScope(content.realLessonIds(), alphabet).also { scopeCache = it }
+        val files = content.realLessonIds()
+        val alphabet = course?.modules?.firstOrNull { it.id == ALPHABET_CHAPTER }?.lessons.orEmpty()
+        val letters = alphabet.flatMap { it.letters }.filter { it.lessonId.isNotEmpty() }
+        val real = files + letters.map { it.lessonId }
+        val verified = letters.filter { it.lessonId in files }.associate { l ->
+            val signs = content.lesson(l.lessonId)?.exercises?.flatMap { it.signIds }.orEmpty().toSet()
+            l.lessonId to (if (l.signId in signs) setOf(l.char) else emptySet())
+        }
+        val total = alphabet.sumOf { it.letters.size }.takeIf { it > 0 } ?: ALPHABET_LETTERS
+        CourseScope(real, verified, total).also { scopeCache = it }
     }
 
-    private fun records(runs: List<LessonRunEntity>) =
-        runs.map { RunRecord(it.lessonId, it.language, it.finishedAtMs, it.xp, it.correctFirstTry, it.graded) }
+    private suspend fun dailyGoal(): Int = profiles?.profile?.first()?.dailyGoal?.minutes ?: DailyGoal.REGULAR.minutes
 
-    private suspend fun stats(runs: List<LessonRunEntity>, frozen: Set<LocalDate>): AchievementStats {
+    private fun records(runs: List<LessonRunEntity>) =
+        runs.map { RunRecord(it.lessonId, it.language, it.startedAtMs, it.finishedAtMs, it.xp, it.correctFirstTry, it.graded) }
+
+    private suspend fun stats(runs: List<LessonRunEntity>, frozen: Set<LocalDate>, goal: Int): AchievementStats {
         val s = scope()
-        return AchievementRules.stats(records(runs), frozen, s.realLessonIds, s.alphabetLessonIds, zone())
+        return AchievementRules.stats(records(runs), frozen, s.realLessonIds, s.verifiedLetters, s.alphabetTotal, goal, zone())
     }
 
     /** Состояние для экрана. Обновляется само, когда меняется журнал или открывается достижение. */
@@ -78,9 +101,10 @@ class AchievementRepository(
         dao.runs(),
         dao.freezeUses().map { list -> list.map { LocalDate.parse(it.day) }.toSet() },
         dao.all(),
-    ) { runs, frozen, unlocked -> Triple(runs, frozen, unlocked) }
-        .map { (runs, frozen, unlocked) ->
-            val st = stats(runs, frozen)
+        profiles?.profile?.map { it.dailyGoal.minutes } ?: flowOf(DailyGoal.REGULAR.minutes),
+    ) { runs, frozen, unlocked, goal -> Quad(runs, frozen, unlocked, goal) }
+        .map { (runs, frozen, unlocked, goal) ->
+            val st = stats(runs, frozen, goal)
             val byId = unlocked.associateBy { it.id }
             AchievementsState(
                 items = AchievementCatalog.all.map { def ->
@@ -105,7 +129,7 @@ class AchievementRepository(
         db.withTransaction {
             val runs = dao.runsNow()
             val frozen = dao.freezeUsesNow().map { LocalDate.parse(it.day) }.toSet()
-            val st = AchievementRules.stats(records(runs), frozen, s.realLessonIds, s.alphabetLessonIds, zone())
+            val st = AchievementRules.stats(records(runs), frozen, s.realLessonIds, s.verifiedLetters, s.alphabetTotal, dailyGoal(), zone())
             val unlocked = dao.allNow().map { it.id }.toSet()
             val t = now()
             AchievementRules.newlyUnlocked(st, unlocked).filter { def ->
@@ -118,7 +142,10 @@ class AchievementRepository(
         if (ids.isNotEmpty()) dao.markNoticed(ids)
     }
 
+    private data class Quad<A, B, C, D>(val a: A, val b: B, val c: C, val d: D)
+
     private companion object {
         const val ALPHABET_CHAPTER = "alphabet"
+        const val ALPHABET_LETTERS = 33
     }
 }

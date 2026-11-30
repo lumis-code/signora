@@ -48,7 +48,8 @@ class ContentParserTest {
         assertTrue(course.mock)
         assertFalse(course.modules.first().stub)
         assertTrue(course.modules.drop(1).all { it.stub })
-        assertEquals("alphabet-01", course.modules.first().lessons.first().id)
+        assertEquals("alphabet-level-01", course.modules.first().lessons.first().id)
+        assertEquals("alphabet-01", course.modules.first().lessons.first().letters.first().lessonId)
     }
 
     @Test

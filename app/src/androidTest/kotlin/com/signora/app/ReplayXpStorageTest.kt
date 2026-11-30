@@ -8,6 +8,8 @@ import com.signora.app.data.progress.RoomAttemptLog
 import com.signora.app.domain.progress.LessonRun
 import com.signora.app.domain.session.ReplayXp
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -18,7 +20,7 @@ import java.io.File
 import java.time.LocalDate
 import java.time.ZoneId
 
-/** Повторы урока: 100% → 50% → 0 в тот же день, и «новый журнал» (перезапуск) этого не сбрасывает. */
+/** XP только за первое прохождение: повторы, другие дни, перевод часов и перезапуск дают 0. */
 @RunWith(AndroidJUnit4::class)
 class ReplayXpStorageTest {
     private val zone = ZoneId.of("Asia/Almaty")
@@ -40,20 +42,38 @@ class ReplayXpStorageTest {
         today = { LocalDate.of(2026, 11, 29) },
     )
 
-    private fun run(hour: Int): LessonRun {
-        val t = LocalDate.of(2026, 11, 29).atTime(hour, 0).atZone(zone).toInstant().toEpochMilli()
+    private fun run(hour: Int, date: LocalDate = LocalDate.of(2026, 11, 29)): LessonRun {
+        val t = date.atTime(hour, 0).atZone(zone).toInstant().toEpochMilli()
         return LessonRun("alphabet-01", "rsl", t - 60_000, t, 30, 2, 2)
     }
 
-    @Test fun replaysGiveHalfThenNothingEvenAfterRestart() = runBlocking {
+    @Test fun onlyFirstCompletionGivesXpEvenAfterRestartAndOtherDays() = runBlocking {
         val a = log()
         assertEquals(ReplayXp.Award(30, ReplayXp.Kind.First), a.finishLesson(run(9)))
-        assertEquals(ReplayXp.Award(15, ReplayXp.Kind.Replay), a.finishLesson(run(10)))
-        // «Перезапуск»: новый объект журнала над той же базой.
+        assertEquals(ReplayXp.Award(0, ReplayXp.Kind.Replay), a.finishLesson(run(10)))
+        assertEquals(ReplayXp.Award(0, ReplayXp.Kind.Replay), a.finishLesson(run(11)))
+        // «Перезапуск» (новый объект журнала) и другой день — всё равно 0.
         val b = log()
-        assertEquals(ReplayXp.Award(0, ReplayXp.Kind.NoReward), b.finishLesson(run(11)))
+        assertEquals(ReplayXp.Award(0, ReplayXp.Kind.Replay), b.finishLesson(run(9, LocalDate.of(2026, 12, 15))))
+        // Дату телефона перевели назад — тоже 0.
+        assertEquals(ReplayXp.Award(0, ReplayXp.Kind.Replay), b.finishLesson(run(9, LocalDate.of(2025, 1, 1))))
         // Повторная запись того же прохождения не даёт XP второй раз.
-        assertEquals(15, b.finishLesson(run(10)).xp)
-        assertEquals(45, b.summary("rsl").first().totalXp)
+        assertEquals(30, b.finishLesson(run(9)).xp)
+        assertEquals(30, b.summary("rsl").first().totalXp)
+    }
+
+    @Test fun simultaneousCompletionsAwardOnce() = runBlocking {
+        val a = log()
+        val awards = (0 until 6).map { i -> async { a.finishLesson(run(9 + i % 3, LocalDate.of(2026, 11, 29).plusDays(i / 3L))) } }.awaitAll()
+        assertEquals(30, awards.sumOf { it.xp })
+        assertEquals(1, awards.count { it.kind == ReplayXp.Kind.First })
+    }
+
+    @Test fun existingHistoryCountsAsCompleted() = runBlocking {
+        // Прохождение «из старой версии»: запись уже есть, в том числе с XP за повтор по старым правилам.
+        db.progressDao().insertRun(com.signora.app.data.db.LessonRunEntity(lessonId = "alphabet-01", language = "rsl", startedAtMs = 1, finishedAtMs = 2, xp = 15, correctFirstTry = 1, graded = 1))
+        assertEquals(0, log().finishLesson(run(12)).xp)
+        // Уже начисленный XP не отбирается.
+        assertEquals(15, log().summary("rsl").first().totalXp)
     }
 }

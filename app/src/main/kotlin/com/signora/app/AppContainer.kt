@@ -39,9 +39,10 @@ class AppContainer(context: Context) {
     /** Язык интерфейса (не путать с изучаемым жестовым языком в профиле). */
     val appLocale: AppLocaleStore = AppLocaleStore(app)
     /** Магазин, инвентарь, заморозки серии. Баланс XP считается из того же журнала уроков. */
-    val economy: EconomyRepository by lazy { EconomyRepository(db) }
+    // walletState сразу начинает читать кошелёк, чтобы экраны не мигали «0 XP».
+    val economy: EconomyRepository by lazy { EconomyRepository(db).also { it.walletState } }
     /** Достижения: считаются из того же журнала, награда — XP в общий баланс. */
-    val achievements: AchievementRepository by lazy { AchievementRepository(db, content, catalog) }
+    val achievements: AchievementRepository by lazy { AchievementRepository(db, content, catalog, profile) }
     private val roomLog by lazy { RoomAttemptLog(db.progressDao(), store, frozenDays = economy.frozenDays) }
     val attemptLog: AttemptLog get() = roomLog
     val reminders: Reminders = Reminders(app)

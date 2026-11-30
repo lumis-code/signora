@@ -1,5 +1,6 @@
 package com.signora.app.data.content
 
+import com.signora.app.domain.model.LetterRef
 import com.signora.app.domain.model.ConversationTurn
 import com.signora.app.domain.model.Course
 import com.signora.app.domain.model.CourseModule
@@ -56,7 +57,20 @@ object ContentParser {
                     stub = o.bool("stub"),
                     lessons = o.arr("lessons").mapNotNull { l ->
                         val lo = l as? JsonObject ?: return@mapNotNull null
-                        LessonRef(lo.str("id") ?: return@mapNotNull null, lo.str("title") ?: "", lo.str("goal"))
+                        LessonRef(
+                            lo.str("id") ?: return@mapNotNull null,
+                            lo.str("title") ?: "",
+                            lo.str("goal"),
+                            // Необязательное поле: буквы уровня (символ + id жеста).
+                            letters = lo.arr("letters").mapNotNull { x ->
+                                val xo = x as? JsonObject ?: return@mapNotNull null
+                                LetterRef(
+                                    xo.str("char") ?: return@mapNotNull null,
+                                    xo.str("sign") ?: return@mapNotNull null,
+                                    xo.str("lesson") ?: "",
+                                )
+                            },
+                        )
                     },
                 )
             },

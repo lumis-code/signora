@@ -13,6 +13,8 @@ import com.signora.app.domain.model.Course
 import com.signora.app.domain.model.CourseModule
 import com.signora.app.domain.model.Lesson
 import com.signora.app.domain.model.LessonRef
+import com.signora.app.domain.model.LetterRef
+import com.signora.app.domain.model.Exercise
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.first
@@ -37,15 +39,27 @@ class AchievementRepositoryTest {
 
     private fun at(d: LocalDate, hour: Int = 12) = d.atTime(hour, 0).atZone(zone).toInstant().toEpochMilli()
 
-    /** Курс с главой «Алфавит» из 33 уровней; настоящий урок — только первый. */
+    /**
+     * Курс как в приложении: глава «Алфавит» из 11 уровней по 3 буквы, у каждой буквы свой урок.
+     * Настоящий файл есть только у урока «А» (alphabet-01); остальные 32 — уроки по шаблону.
+     */
     private val content = object : ContentRepository {
-        val alphabet = listOf("alphabet-01") + (2..33).map { "alphabet-letter-%02d".format(it) }
+        val chars = "АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ".map { it.toString() }
+        val levels = (0 until 11).map { n ->
+            val id = "alphabet-level-%02d".format(n + 1)
+            LessonRef(id, id, letters = chars.subList(n * 3, n * 3 + 3).map { c ->
+                LetterRef(c, "sign_$c", if (c == "А") "alphabet-01" else "alphabet-letter-$c")
+            })
+        }
         override suspend fun course(language: String): Course? = if (language != "rsl") null else Course(
             id = "rsl", language = "rsl", title = "РЖЯ", mock = true,
-            modules = listOf(CourseModule("alphabet", "Алфавит", "", emptyList(), emptySet(), alphabet.map { LessonRef(it, it) }, stub = false)),
+            modules = listOf(CourseModule("alphabet", "Алфавит", "", emptyList(), emptySet(), levels, stub = false)),
         )
         override suspend fun availableLessonIds(language: String) = setOf("alphabet-01")
-        override suspend fun lesson(id: String): Lesson? = null
+        override suspend fun lesson(id: String): Lesson? = if (id != "alphabet-01") null else Lesson(
+            "alphabet-01", "А", "rsl", mock = false,
+            exercises = listOf(Exercise.Recognize("sign_А", "placeholder", listOf("А", "Б", "В"), "А", null)),
+        )
         override suspend fun realLessonIds() = setOf("alphabet-01")
     }
 
@@ -60,33 +74,53 @@ class AchievementRepositoryTest {
     @Before fun setUp() { db = SignoraDatabase.inMemory(ctx) }
     @After fun tearDown() = db.close()
 
-    @Test fun firstLessonUnlocksSeveralAndRewardsOnce() = runBlocking {
+    @Test fun firstLessonUnlocksFirstStepsAndRewardsOnce() = runBlocking {
         lesson(LocalDate.of(2026, 11, 20))
         val got = repo().evaluate().map { it.id }.toSet()
-        assertEquals(setOf("first_steps", "first_day", "perfectionist"), got)
-        // Награда: 25 + 25 + 50 = 100 XP к заработанному и к балансу.
+        // Одно проверенное задание — не «идеальный урок»; дневная цель (10 мин) не выполнена.
+        assertEquals(setOf("first_steps"), got)
         val w = economy().wallet.first()
-        assertEquals(30 + 100, w.earnedXp)
-        assertEquals(130, w.balance)
+        assertEquals(30 + 25, w.earnedXp)
+        assertEquals(55, w.balance)
         // Повторная проверка, в том числе «после перезапуска» (новый объект), ничего не добавляет.
         assertTrue(repo().evaluate().isEmpty())
         assertTrue(repo().evaluate().isEmpty())
-        assertEquals(130, economy().wallet.first().earnedXp)
+        assertEquals(55, economy().wallet.first().earnedXp)
+    }
+
+    @Test fun replayingOneLessonDoesNotFarmAchievements() = runBlocking {
+        lesson(LocalDate.of(2026, 10, 31), xp = 30, correct = 3, graded = 3)
+        repeat(60) { i -> lesson(LocalDate.of(2026, 11, 1).plusDays(i / 10L), hour = 8 + i % 10, xp = 0, correct = 3, graded = 3) }
+        val got = repo().evaluate().map { it.id }.toSet()
+        listOf("getting_started", "dedicated_learner", "knowledge_seeker", "learning_enthusiast", "first_five", "sharp_memory", "consistent_practice")
+            .forEach { assertFalse(it, it in got) }
+        val st = repo().state.first()
+        assertEquals(1, st.items.first { it.def.id == "getting_started" }.progress)
+        assertEquals(1, st.items.first { it.def.id == "first_five" }.progress)
+    }
+
+    @Test fun existingUnlockedAchievementsStayUnlocked() = runBlocking {
+        // Достижение, полученное по старым правилам (до обновления), не отбирается и не дублируется.
+        db.achievementDao().insert(com.signora.app.data.db.AchievementEntity("getting_started", 1, 50))
+        lesson(LocalDate.of(2026, 11, 20))
+        repo().evaluate()
+        assertTrue(repo().state.first().items.first { it.def.id == "getting_started" }.unlocked)
+        assertEquals(1, db.achievementDao().allNow().count { it.id == "getting_started" })
     }
 
     @Test fun concurrentEvaluationsGrantOnce() = runBlocking {
         lesson(LocalDate.of(2026, 11, 20))
         val r = repo()
         val results = (1..4).map { async { r.evaluate() } }.awaitAll()
-        assertEquals(3, results.sumOf { it.size })
-        assertEquals(3, db.achievementDao().allNow().size)
+        assertEquals(1, results.sumOf { it.size })
+        assertEquals(1, db.achievementDao().allNow().size)
     }
 
     @Test fun achievementXpDoesNotTriggerXpAchievements() = runBlocking {
-        // 90 XP за уроки + 100 XP наград = 190 «заработано», но «Первая награда» (100 XP за уроки) не открывается.
+        // 90 XP за уроки + 25 XP награды = 115 «заработано», но «Первая награда» (100 XP за уроки) не открывается.
         lesson(LocalDate.of(2026, 11, 20), xp = 90)
         repo().evaluate()
-        assertEquals(190, economy().wallet.first().earnedXp)
+        assertEquals(115, economy().wallet.first().earnedXp)
         assertFalse(db.achievementDao().allNow().any { it.id == "xp_100" })
         lesson(LocalDate.of(2026, 11, 20), hour = 15, xp = 10)
         assertTrue(repo().evaluate().any { it.id == "xp_100" })
@@ -114,10 +148,29 @@ class AchievementRepositoryTest {
         val alphabet = st.items.first { it.def.id == "alphabet_explorer" }
         assertEquals(33, alphabet.target)
         r.evaluate()
-        assertEquals(3, r.unnoticed.first().size)
+        assertEquals(listOf("first_steps"), r.unnoticed.first().map { it.id })
         r.markNoticed(listOf("first_steps"))
-        assertEquals(listOf("first_day", "perfectionist").toSet(), r.unnoticed.first().map { it.id }.toSet())
-        assertEquals(100, r.state.first().rewardXp)
+        assertTrue(r.unnoticed.first().isEmpty())
+        assertEquals(25, r.state.first().rewardXp)
+    }
+
+    @Test fun templateLetterLessonCountsAsLessonButNotAsLearnedLetter() = runBlocking {
+        // Урок буквы «Б» по шаблону: урок пройден («Первые шаги»), но буква не «выучена» —
+        // видео носителя нет, а ИИ-проверки пока нет.
+        lesson(LocalDate.of(2026, 11, 20), id = "alphabet-letter-Б")
+        assertEquals(setOf("first_steps"), repo().evaluate().map { it.id }.toSet())
+        val st = repo().state.first()
+        assertEquals(0, st.items.first { it.def.id == "first_five" }.progress)
+        assertEquals(0, st.items.first { it.def.id == "alphabet_explorer" }.progress)
+    }
+
+    @Test fun lettersOfDifferentLessonsAddUp() = runBlocking {
+        // «А» (настоящий файл) + 4 урока по шаблону: 5 разных уроков, но выучена только «А».
+        lesson(LocalDate.of(2026, 11, 20))
+        listOf("Б", "В", "Г", "Д").forEachIndexed { i, c -> lesson(LocalDate.of(2026, 11, 20), hour = 13 + i, id = "alphabet-letter-$c") }
+        val got = repo().evaluate().map { it.id }.toSet()
+        assertTrue("getting_started" in got)
+        assertEquals(1, repo().state.first().items.first { it.def.id == "first_five" }.progress)
     }
 
     @Test fun demoAndReviewRunsDoNotCount() = runBlocking {

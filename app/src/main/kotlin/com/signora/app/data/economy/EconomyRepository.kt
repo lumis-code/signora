@@ -65,7 +65,9 @@ class EconomyRepository(
      * Кошелёк, который всегда уже прочитан: экраны берут текущее значение сразу,
      * без мигания «0 XP» → «396 XP» при каждом открытии.
      */
-    val walletState: StateFlow<Wallet> = wallet.stateIn(CoroutineScope(SupervisorJob() + Dispatchers.Default), SharingStarted.Eagerly, Wallet())
+    // lazy: фоновая подписка на кошелёк запускается только когда экран её запросил
+    // (иначе каждый экземпляр, например в тестах, держал бы запрос к базе после её закрытия).
+    val walletState: StateFlow<Wallet> by lazy { wallet.stateIn(CoroutineScope(SupervisorJob() + Dispatchers.Default), SharingStarted.Eagerly, Wallet()) }
 
     /** Дни, закрытые заморозкой (для подсчёта серии). */
     val frozenDays: Flow<Set<LocalDate>> = dao.freezeUses().map { list -> list.map { LocalDate.parse(it.day) }.toSet() }

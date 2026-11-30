@@ -32,7 +32,26 @@ data class CourseModule(
 )
 
 /** Уровень главы. Файла урока может ещё не быть: тогда уровень «В разработке». */
-data class LessonRef(val id: String, val title: String, val goal: String? = null)
+data class LessonRef(
+    val id: String,
+    val title: String,
+    val goal: String? = null,
+    /** Буквы, которые этот уровень учит (для глав с дактилем), в порядке курса. */
+    val letters: List<LetterRef> = emptyList(),
+)
+
+/**
+ * Буква дактиля: символ, id жеста (как в уроках и content/signs.csv) и id её урока.
+ * У каждой буквы свой урок и свой прогресс.
+ */
+data class LetterRef(val char: String, val signId: String, val lessonId: String = "")
+
+/**
+ * Какие буквы уровня реально можно выучить: жест буквы есть в настоящем (не демо) файле урока.
+ * Остальные — заглушки «скоро»: материал для них ещё не записан носителями.
+ */
+fun LessonRef.readyLetters(realLessonSignIds: Set<String>): List<LetterRef> =
+    letters.filter { it.signId in realLessonSignIds }
 
 /** Урок, готовый к прохождению. */
 data class Lesson(
@@ -42,4 +61,9 @@ data class Lesson(
     val exercises: List<Exercise>,
     /** MOCK DATA: жесты демонстрационные, не эталон. */
     val mock: Boolean,
+    /**
+     * Урок собран по шаблону (LetterLessonTemplate): ход урока настоящий, а учебного
+     * материала (видео, описания жеста) ещё нет. Это не демо и не проверенный урок.
+     */
+    val scaffold: Boolean = false,
 )

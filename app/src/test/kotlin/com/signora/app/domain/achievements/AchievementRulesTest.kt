@@ -10,27 +10,36 @@ import java.time.ZoneId
 class AchievementRulesTest {
     private val zone = ZoneId.of("Asia/Almaty")
     private val day0 = LocalDate.of(2026, 11, 1)
-    private val real = setOf("alphabet-01", "alphabet-letter-02", "alphabet-letter-03", "alphabet-letter-04", "alphabet-letter-05")
-    private val alphabet = (listOf("alphabet-01") + (2..33).map { "alphabet-letter-%02d".format(it) })
+
+    /**
+     * Модель курса для тестов: уровень 1 настоящий, но с материалом только для «А» (как сейчас);
+     * уровни 2 и 3 — «будущие» настоящие уроки с тремя готовыми буквами каждый.
+     */
+    private val real = setOf("alphabet-01", "alphabet-lesson-02", "alphabet-lesson-03")
+    private val verified = mapOf(
+        "alphabet-01" to setOf("А"),
+        "alphabet-lesson-02" to setOf("Г", "Д", "Е"),
+        "alphabet-lesson-03" to setOf("Ё", "Ж", "З"),
+    )
 
     private fun at(d: LocalDate, hour: Int = 12) = d.atTime(hour, 0).atZone(zone).toInstant().toEpochMilli()
-    private fun run(id: String, d: LocalDate, xp: Int = 30, correct: Int = 1, graded: Int = 1, hour: Int = 12) =
-        RunRecord(id, "rsl", at(d, hour), xp, correct, graded)
+    private fun run(id: String, d: LocalDate, xp: Int = 30, correct: Int = 1, graded: Int = 1, hour: Int = 12, minutes: Int = 1) =
+        RunRecord(id, "rsl", at(d, hour) - minutes * 60_000L, at(d, hour), xp, correct, graded)
 
-    private fun stats(runs: List<RunRecord>, frozen: Set<LocalDate> = emptySet()) =
-        AchievementRules.stats(runs, frozen, real, alphabet, zone)
+    private fun stats(runs: List<RunRecord>, frozen: Set<LocalDate> = emptySet(), goal: Int = 10) =
+        AchievementRules.stats(runs, frozen, real, verified, 33, goal, zone)
 
-    private fun unlocked(runs: List<RunRecord>, frozen: Set<LocalDate> = emptySet(), already: Set<String> = emptySet()) =
-        AchievementRules.newlyUnlocked(stats(runs, frozen), already).map { it.id }.toSet()
+    private fun unlocked(runs: List<RunRecord>, frozen: Set<LocalDate> = emptySet(), already: Set<String> = emptySet(), goal: Int = 10) =
+        AchievementRules.newlyUnlocked(stats(runs, frozen, goal), already).map { it.id }.toSet()
 
     @Test
-    fun `каталог - 19 достижений, id уникальны, награды как в задании`() {
+    fun `каталог - 19 достижений, id и награды не менялись`() {
         val all = AchievementCatalog.all
         assertEquals(19, all.size)
         assertEquals(all.size, all.map { it.id }.toSet().size)
+        assertEquals(2150, all.sumOf { it.reward })
         assertEquals(25, AchievementCatalog.byId("first_steps")!!.reward)
         assertEquals(300, AchievementCatalog.byId("xp_5000")!!.reward)
-        assertEquals(200, AchievementCatalog.byId("alphabet_explorer")!!.reward)
     }
 
     @Test
@@ -39,35 +48,52 @@ class AchievementRulesTest {
     }
 
     @Test
-    fun `первый урок открывает сразу несколько достижений`() {
-        val got = unlocked(listOf(run("alphabet-01", day0, correct = 1, graded = 1)))
-        assertEquals(setOf("first_steps", "first_day", "perfectionist"), got)
+    fun `первый урок открывает только «Первые шаги»`() {
+        // Одно проверенное задание — не мастерство; дневная цель 10 минут не выполнена.
+        assertEquals(setOf("first_steps"), unlocked(listOf(run("alphabet-01", day0))))
     }
 
     @Test
-    fun `уроки - повторы считаются, демо и повтор ошибок нет`() {
-        val runs = List(5) { run("alphabet-01", day0, hour = 8 + it, correct = 0) } +
-            run("alphabet-02", day0) + run("alphabet-01~review", day0)
+    fun `повторы одного урока не дают учебных достижений`() {
+        val runs = List(60) { run("alphabet-01", day0.plusDays(it / 10L), hour = 8 + it % 10, correct = 3, graded = 3) }
         val s = stats(runs)
-        assertEquals(5, s.lessonsCompleted)
-        assertEquals(4, s.repeatedLessons)
-        assertTrue("getting_started" in unlocked(runs))
-        assertFalse("consistent_practice" in unlocked(runs))
-        val more = runs + run("alphabet-01", day0, hour = 20, correct = 0)
-        assertTrue("consistent_practice" in unlocked(more))
+        assertEquals(1, s.lessonsCompleted)
+        assertEquals(1, s.lettersLearned)
+        assertEquals(1, s.perfectLessons)
+        val got = unlocked(runs)
+        listOf("getting_started", "dedicated_learner", "knowledge_seeker", "learning_enthusiast", "first_five", "sharp_memory", "consistent_practice")
+            .forEach { assertFalse(it, it in got) }
     }
 
     @Test
-    fun `буквы - разные уровни алфавита, повтор той же буквы не считается`() {
-        val runs = listOf("alphabet-01", "alphabet-letter-02", "alphabet-letter-03", "alphabet-letter-04").map { run(it, day0) } +
-            run("alphabet-01", day0, hour = 18)
-        assertEquals(4, stats(runs).lettersLearned)
-        assertFalse("first_five" in unlocked(runs))
-        assertTrue("first_five" in unlocked(runs + run("alphabet-letter-05", day0)))
+    fun `уроки - разные настоящие уроки, демо и повтор ошибок не считаются`() {
+        val runs = listOf(
+            run("alphabet-01", day0), run("alphabet-lesson-02", day0), run("alphabet-lesson-03", day0),
+            run("alphabet-02", day0), // демо-урок
+            run("alphabet-01~review", day0),
+        )
+        assertEquals(3, stats(runs).lessonsCompleted)
     }
 
     @Test
-    fun `алфавит - цель из курса, прогресс 1 из 33, пока уроков нет`() {
+    fun `буквы - только с настоящим материалом, заглушки не считаются`() {
+        // Уровень 1 пройден: выучена только «А», хотя в уровне три буквы.
+        assertEquals(1, stats(listOf(run("alphabet-01", day0))).lettersLearned)
+        val three = listOf(run("alphabet-01", day0), run("alphabet-lesson-02", day0))
+        assertEquals(4, stats(three).lettersLearned)
+        assertFalse("first_five" in unlocked(three))
+        assertTrue("first_five" in unlocked(three + run("alphabet-lesson-03", day0)))
+    }
+
+    @Test
+    fun `урок без файла (заглушка) не учит буквы`() {
+        // alphabet-lesson-11 не входит в настоящие уроки: даже запись в журнале ничего не даёт.
+        assertEquals(0, stats(listOf(run("alphabet-lesson-11", day0))).lettersLearned)
+        assertEquals(0, stats(listOf(run("alphabet-lesson-11", day0))).lessonsCompleted)
+    }
+
+    @Test
+    fun `алфавит - цель 33 буквы, сейчас прогресс 1`() {
         val s = stats(listOf(run("alphabet-01", day0)))
         val def = AchievementCatalog.byId("alphabet_explorer")!!
         assertEquals(33, AchievementRules.target(def, s))
@@ -76,61 +102,53 @@ class AchievementRulesTest {
     }
 
     @Test
+    fun `идеальный урок - не меньше 3 проверенных заданий и разные уроки`() {
+        assertEquals(0, stats(listOf(run("alphabet-01", day0, correct = 1, graded = 1))).perfectLessons)
+        assertEquals(0, stats(listOf(run("alphabet-01", day0, correct = 2, graded = 3))).perfectLessons)
+        val perfect = run("alphabet-01", day0, correct = 3, graded = 3)
+        assertTrue("perfectionist" in unlocked(listOf(perfect)))
+        // Пять идеальных повторов одного урока — это один урок.
+        assertEquals(1, stats(List(5) { perfect.copy(finishedAtMs = perfect.finishedAtMs + it) }).perfectLessons)
+    }
+
+    @Test
+    fun `первый день - выполнена дневная цель, а не просто урок`() {
+        assertFalse("first_day" in unlocked(listOf(run("alphabet-01", day0, minutes = 4)), goal = 5))
+        assertTrue("first_day" in unlocked(listOf(run("alphabet-01", day0, minutes = 3), run("alphabet-02", day0, hour = 13, minutes = 2)), goal = 5))
+    }
+
+    @Test
+    fun `повторение ошибок - в разные дни, несколько за день считаются одним`() {
+        val sameDay = List(5) { run("alphabet-01~review", day0, hour = 8 + it) }
+        assertEquals(1, stats(sameDay).reviewDays)
+        val fiveDays = List(5) { run("alphabet-01~review", day0.plusDays(it.toLong())) }
+        assertTrue("consistent_practice" in unlocked(fiveDays))
+        // Повтор ошибок демо-урока не считается.
+        assertEquals(0, stats(List(5) { run("alphabet-02~review", day0.plusDays(it.toLong())) }).reviewDays)
+    }
+
+    @Test
     fun `серия - самая длинная за всё время, заморозка держит, но не прибавляет`() {
-        val runs = (0L..2L).map { run("alphabet-01", day0.plusDays(it)) } // 3 дня
+        val runs = (0L..2L).map { run("alphabet-01", day0.plusDays(it)) }
         assertEquals(3, stats(runs).bestStreak)
-        assertTrue("streak_3" in unlocked(runs))
-        // 1, 2, (заморожен), 4 → серия 3 дня занятий.
         val withFreeze = listOf(run("alphabet-01", day0), run("alphabet-01", day0.plusDays(1)), run("alphabet-01", day0.plusDays(3)))
         assertEquals(3, stats(withFreeze, setOf(day0.plusDays(2))).bestStreak)
         assertEquals(2, stats(withFreeze).bestStreak)
-        // Серия сгорела, но рекорд остался.
-        val broken = runs + run("alphabet-01", day0.plusDays(10))
-        assertEquals(3, stats(broken).bestStreak)
+        assertEquals(3, stats(runs + run("alphabet-01", day0.plusDays(10))).bestStreak)
     }
 
     @Test
-    fun `7 дней подряд открывают и 3, и 7`() {
-        val runs = (0L..6L).map { run("alphabet-01", day0.plusDays(it)) }
-        val got = unlocked(runs)
-        assertTrue("streak_3" in got && "streak_7" in got)
-        assertFalse("streak_14" in got)
-    }
-
-    @Test
-    fun `точность - только уроки без ошибок и с проверенными заданиями`() {
-        val runs = listOf(
-            run("alphabet-01", day0, correct = 1, graded = 1),
-            run("alphabet-01", day0, correct = 0, graded = 1, hour = 13),
-            run("alphabet-01", day0, correct = 0, graded = 0, hour = 14), // ничего не проверялось — не «идеально»
-        )
-        assertEquals(1, stats(runs).perfectLessons)
-        val five = List(5) { run("alphabet-01", day0, hour = 8 + it) }
-        assertTrue("sharp_memory" in unlocked(five))
-    }
-
-    @Test
-    fun `XP - за уроки за всё время, траты и награды не влияют`() {
-        val runs = listOf(run("alphabet-01", day0, xp = 60), run("alphabet-02", day0, xp = 45)) // демо-XP тоже заработаны
+    fun `XP - за уроки за всё время, награды не влияют`() {
+        val runs = listOf(run("alphabet-01", day0, xp = 60), run("alphabet-02", day0, xp = 45))
         assertEquals(105, stats(runs).lessonXp)
         assertTrue("xp_100" in unlocked(runs))
-        assertFalse("xp_500" in unlocked(runs))
-        // Награды за достижения в статистику не входят: она считается только из уроков.
         val once = unlocked(runs)
-        val again = AchievementRules.newlyUnlocked(stats(runs), once)
-        assertTrue(again.isEmpty())
-    }
-
-    @Test
-    fun `уже открытые не открываются повторно`() {
-        val runs = listOf(run("alphabet-01", day0))
-        val first = unlocked(runs)
-        assertTrue(unlocked(runs, already = first).isEmpty())
+        assertTrue(AchievementRules.newlyUnlocked(stats(runs), once).isEmpty())
     }
 
     @Test
     fun `другие жестовые языки не учитываются`() {
-        val asl = RunRecord("alphabet-01", "asl", at(day0), 500, 1, 1)
+        val asl = RunRecord("alphabet-01", "asl", at(day0) - 60_000, at(day0), 500, 3, 3)
         assertTrue(unlocked(listOf(asl)).isEmpty())
     }
 }

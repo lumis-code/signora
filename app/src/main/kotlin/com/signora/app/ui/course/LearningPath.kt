@@ -94,7 +94,7 @@ import kotlin.math.sin
  */
 
 /** Через сколько уровней ставим контрольную точку. */
-private const val CHECKPOINT_EVERY = 5
+private const val CHECKPOINT_EVERY = 4
 private val RowHeight = 104.dp
 private val NodeSize = 76.dp
 private val CurrentNodeSize = 88.dp
@@ -402,7 +402,11 @@ private fun LevelNode(e: PathEntry.Node, onOpenLevel: (String) -> Unit) {
             LessonStatus.ComingSoon -> R.string.level_status_locked
         },
     )
-    val nodeCd = stringResource(R.string.level_node_cd, e.index + 1, level.title, statusText)
+    val baseCd = stringResource(R.string.level_node_cd, e.index + 1, level.title, statusText)
+    // Уровень из букв: сколько букв уже пройдено (уровень пройден, только когда пройдены все).
+    val inProgress = level.letters.isNotEmpty() && level.lettersDone in 1 until level.letters.size
+    val lettersCd = stringResource(R.string.level_letters_done_cd, level.lettersDone, level.letters.size)
+    val nodeCd = if (inProgress) "$baseCd, $lettersCd" else baseCd
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val sink by animateFloatAsState(if (pressed) 1f else 0f, tween(80), label = "sink")
@@ -428,11 +432,22 @@ private fun LevelNode(e: PathEntry.Node, onOpenLevel: (String) -> Unit) {
             when (level.status) {
                 LessonStatus.Done -> Icon(Icons.Filled.Check, null, tint = fg, modifier = Modifier.size(36.dp))
                 LessonStatus.ComingSoon -> Icon(Icons.Filled.Lock, null, tint = fg, modifier = Modifier.size(26.dp))
-                else -> Text(level.title.substringAfterLast(' '), style = MaterialTheme.typography.headlineMedium, color = fg)
+                else -> if (level.letters.isNotEmpty()) {
+                    // Три буквы уровня; уже пройденные — приглушены, чтобы видно было, что осталось.
+                    Row {
+                        level.letters.forEach { l ->
+                            Text(l.char, style = MaterialTheme.typography.titleLarge, color = if (l.completed) fg.copy(alpha = 0.5f) else fg)
+                        }
+                    }
+                } else Text(level.title.substringAfterLast(' '), style = MaterialTheme.typography.headlineMedium, color = fg)
             }
         }
         Text(
-            level.title,
+            when {
+                level.letters.isEmpty() -> level.title
+                inProgress -> "${e.index + 1} · " + level.letters.joinToString(" ") { it.char } + " · ${level.lettersDone}/${level.letters.size}"
+                else -> "${e.index + 1} · " + level.letters.joinToString(" ") { it.char }
+            },
             style = MaterialTheme.typography.labelMedium,
             color = if (level.status == LessonStatus.ComingSoon) scheme.onSurfaceVariant else scheme.onSurface,
             textAlign = TextAlign.Center,

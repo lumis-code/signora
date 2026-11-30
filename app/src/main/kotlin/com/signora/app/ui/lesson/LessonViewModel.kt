@@ -1,5 +1,6 @@
 package com.signora.app.ui.lesson
 
+import com.signora.app.domain.model.LetterLessonTemplate
 import com.signora.app.domain.achievements.AchievementDef
 import com.signora.app.data.achievements.AchievementRepository
 import android.graphics.Bitmap
@@ -51,6 +52,8 @@ sealed interface LessonUi {
         val award: ReplayXp.Award? = null,
         /** Достижения, открытые этим уроком (показываем плашкой на итоге, без диалога). */
         val newAchievements: List<AchievementDef> = emptyList(),
+        /** Урок одной буквы алфавита: её символ (итог «Буква пройдена», а не «Уровень пройден»). */
+        val letter: String? = null,
     ) : LessonUi
 }
 
@@ -69,6 +72,8 @@ class LessonViewModel(
 
     private var session: LessonSession? = null
     private var baseLesson: Lesson? = null
+    /** Буква, если это урок одной буквы алфавита. */
+    private var letter: String? = null
     private var step = 0
     @Volatile private var checking = false
 
@@ -79,6 +84,7 @@ class LessonViewModel(
                 _ui.value = LessonUi.NotFound(lessonId)
             } else {
                 baseLesson = lesson
+                letter = content.course(lesson.language)?.let { LetterLessonTemplate.find(it, lessonId)?.first?.char }
                 begin(lesson)
             }
         }
@@ -156,7 +162,7 @@ class LessonViewModel(
         finishedSession = s
         val result = s.result()
         val isReview = s.lesson.id.endsWith(LessonResult.REVIEW_SUFFIX)
-        val finished = LessonUi.Finished(baseLesson ?: s.lesson, result, isReview)
+        val finished = LessonUi.Finished(baseLesson ?: s.lesson, result, isReview, letter = letter)
         _ui.value = finished
         // NonCancellable: если ученик сразу закроет экран итога, прохождение всё равно запишется.
         viewModelScope.launch(NonCancellable) {

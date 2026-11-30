@@ -4,53 +4,45 @@ import com.signora.app.domain.session.ReplayXp.Kind
 import com.signora.app.domain.session.ReplayXp.PastRun
 import org.junit.Assert.assertEquals
 import org.junit.Test
-import java.time.LocalDate
-import java.time.ZoneId
 
+/** XP — только за первое прохождение урока; любой повтор — 0, в любой день. */
 class ReplayXpTest {
-    private val zone = ZoneId.of("Asia/Almaty")
-    private val day = LocalDate.of(2026, 11, 29)
-    private fun at(d: LocalDate, hour: Int) = d.atTime(hour, 0).atZone(zone).toInstant().toEpochMilli()
-    private fun award(past: List<PastRun>, now: Long, id: String = "alphabet-01") = ReplayXp.award(id, 30, past, now, zone)
+    private fun run(id: String, t: Long, xp: Int = 30) = PastRun(id, t, xp)
+    private fun award(past: List<PastRun>, id: String = "alphabet-01") = ReplayXp.award(id, 30, past)
 
     @Test
     fun `первое прохождение - полный XP`() {
-        assertEquals(ReplayXp.Award(30, Kind.First), award(emptyList(), at(day, 10)))
+        assertEquals(ReplayXp.Award(30, Kind.First), award(emptyList()))
     }
 
     @Test
-    fun `первый повтор за день - половина, дальше ноль`() {
-        val first = PastRun("alphabet-01", at(day, 9), 30)
-        assertEquals(ReplayXp.Award(15, Kind.Replay), award(listOf(first), at(day, 10)))
-        val replay = PastRun("alphabet-01", at(day, 10), 15)
-        assertEquals(ReplayXp.Award(0, Kind.NoReward), award(listOf(first, replay), at(day, 11)))
-        val empty = PastRun("alphabet-01", at(day, 11), 0)
-        assertEquals(ReplayXp.Award(0, Kind.NoReward), award(listOf(first, replay, empty), at(day, 12)))
+    fun `первый и второй повтор - ноль`() {
+        val first = run("alphabet-01", 1_000)
+        assertEquals(ReplayXp.Award(0, Kind.Replay), award(listOf(first)))
+        assertEquals(ReplayXp.Award(0, Kind.Replay), award(listOf(first, run("alphabet-01", 2_000, 0))))
     }
 
     @Test
-    fun `на следующий день повтор снова даёт половину`() {
-        val past = listOf(PastRun("alphabet-01", at(day, 9), 30), PastRun("alphabet-01", at(day, 10), 15))
-        assertEquals(ReplayXp.Award(15, Kind.Replay), award(past, at(day.plusDays(1), 9)))
+    fun `другой день и перевод часов не возвращают XP`() {
+        // Решение не зависит от времени: важен только факт прохождения в журнале.
+        val past = listOf(run("alphabet-01", 1_000))
+        assertEquals(0, award(past).xp)
     }
 
     @Test
-    fun `перевод часов назад не открывает новый день`() {
-        val past = listOf(PastRun("alphabet-01", at(day, 9), 30), PastRun("alphabet-01", at(day, 10), 15))
-        assertEquals(ReplayXp.Award(0, Kind.NoReward), award(past, at(day.minusDays(3), 9)))
+    fun `прохождения до обновления (старые записи с XP за повтор) считаются пройденными`() {
+        val legacy = listOf(run("alphabet-01", 1, 30), run("alphabet-01", 2, 15), run("alphabet-01", 3, 0))
+        assertEquals(Kind.Replay, award(legacy).kind)
     }
 
     @Test
-    fun `повторение ошибок считается повтором своего урока`() {
-        val past = listOf(PastRun("alphabet-01", at(day, 9), 30))
-        assertEquals(Kind.Replay, award(past, at(day, 10), id = "alphabet-01~review").kind)
-        val withReview = past + PastRun("alphabet-01~review", at(day, 10), 15)
-        assertEquals(Kind.NoReward, award(withReview, at(day, 11)).kind)
+    fun `повторение ошибок - это повтор своего урока`() {
+        val past = listOf(run("alphabet-01", 1_000))
+        assertEquals(ReplayXp.Award(0, Kind.Replay), award(past, id = "alphabet-01~review"))
     }
 
     @Test
     fun `другие уроки не влияют`() {
-        val past = listOf(PastRun("alphabet-02", at(day, 9), 30), PastRun("alphabet-02", at(day, 10), 15))
-        assertEquals(Kind.First, award(past, at(day, 11)).kind)
+        assertEquals(Kind.First, award(listOf(run("alphabet-lesson-02", 1)), id = "alphabet-01").kind)
     }
 }

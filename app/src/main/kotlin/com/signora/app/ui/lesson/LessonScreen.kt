@@ -150,6 +150,15 @@ private fun Playing(state: LessonUi.Playing, vm: LessonViewModel, onExit: () -> 
             )
             if (state.lesson.mock) MockBadge()
         }
+        if (state.lesson.scaffold) {
+            // Урок буквы по шаблону: видео носителя ещё нет, честно говорим об этом.
+            Text(
+                stringResource(R.string.lesson_scaffold_note),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = SignifyTheme.spacing.md),
+            )
+        }
         if (state.retryRound) {
             Text(
                 stringResource(R.string.lesson_fixing),
@@ -280,7 +289,11 @@ private fun ResultScreen(state: LessonUi.Finished, onReview: () -> Unit, onClose
         Spacer(Modifier.height(SignifyTheme.spacing.md))
         Mascot(MascotPose.Cheer, 200.dp)
         Text(
-            if (state.isReview) stringResource(R.string.result_review_done) else stringResource(R.string.result_level_done),
+            when {
+                state.isReview -> stringResource(R.string.result_review_done)
+                state.letter != null -> stringResource(R.string.result_letter_done, state.letter)
+                else -> stringResource(R.string.result_level_done)
+            },
             style = MaterialTheme.typography.headlineMedium,
             textAlign = TextAlign.Center,
         )
@@ -303,12 +316,6 @@ private fun ResultScreen(state: LessonUi.Finished, onReview: () -> Unit, onClose
         }
         when (state.award?.kind) {
             ReplayXp.Kind.Replay -> Text(
-                stringResource(R.string.result_replay_half),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-            ReplayXp.Kind.NoReward -> Text(
                 stringResource(R.string.result_replay_none),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -317,7 +324,8 @@ private fun ResultScreen(state: LessonUi.Finished, onReview: () -> Unit, onClose
             else -> Unit
         }
         state.newAchievements.forEach { AchievementInlineCard(it) }
-        if (r.newSignIds.isNotEmpty()) {
+        // В уроке по шаблону жест показан заглушкой: «новым выученным жестом» его не называем.
+        if (r.newSignIds.isNotEmpty() && !state.lesson.scaffold) {
             Text(stringResource(R.string.result_new_signs, r.newSignIds.size), style = MaterialTheme.typography.titleMedium)
         }
         if (r.mistakes.isNotEmpty()) {

@@ -27,12 +27,26 @@ object PlanGenerator {
         DailyGoal.INTENSE -> 3
     }
 
+    /**
+     * Уровни из букв (дактиль) проходятся по буквам: у каждой буквы свой урок.
+     * Уровень доступен, если можно пройти хоть одну его букву, и пройден, когда пройдены все.
+     * Возвращает множества с добавленными id таких уровней.
+     */
+    fun levelSets(course: Course, available: Set<String>, completed: Set<String>): Pair<Set<String>, Set<String>> {
+        val levels = course.modules.flatMap { it.lessons }.filter { it.letters.isNotEmpty() }
+        val avail = levels.filter { l -> l.letters.any { it.lessonId in available } }.map { it.id }
+        val done = levels.filter { l -> l.letters.all { it.lessonId in completed } }.map { it.id }
+        return (available + avail) to (completed + done)
+    }
+
     fun build(
         profile: UserProfile,
         course: Course,
         availableLessonIds: Set<String>,
         completedLessonIds: Set<String>,
     ): LearningPlan {
+        // Уровни из букв учитываем по их буквам (см. levelSets).
+        val (available, completed) = levelSets(course, availableLessonIds, completedLessonIds)
         val modules = course.modules
         val start = profile.placement?.startModuleId?.let { id -> modules.firstOrNull { it.id == id } }
             ?: modules.first()
@@ -50,9 +64,11 @@ object PlanGenerator {
         // берём первый существующий и непройденный.
         val startLesson = profile.placement?.startLessonId
         val ordered = modules.drop(modules.indexOf(start)).flatMap { it.lessons }
-        val fromStart = startLesson?.let { id -> ordered.dropWhile { it.id != id }.ifEmpty { ordered } } ?: ordered
-        val next = fromStart.firstOrNull { it.id in availableLessonIds && it.id !in completedLessonIds }
-            ?: ordered.firstOrNull { it.id in availableLessonIds && it.id !in completedLessonIds }
+        // id из теста может быть id урока буквы (или старым id уровня): ищем уровень, в который он входит.
+        val startRef = startLesson?.let { id -> ordered.firstOrNull { r -> r.id == id || r.letters.any { it.lessonId == id } }?.id }
+        val fromStart = startRef?.let { id -> ordered.dropWhile { it.id != id }.ifEmpty { ordered } } ?: ordered
+        val next = fromStart.firstOrNull { it.id in available && it.id !in completed }
+            ?: ordered.firstOrNull { it.id in available && it.id !in completed }
 
         return LearningPlan(
             startModule = start,

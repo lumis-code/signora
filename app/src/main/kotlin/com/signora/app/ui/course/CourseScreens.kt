@@ -1,5 +1,7 @@
 package com.signora.app.ui.course
 
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.draw.clip
 import com.signora.app.ui.title
 import com.signora.app.domain.model.SignLanguages
 import com.signora.app.R
@@ -143,15 +145,22 @@ fun ChapterScreen(container: AppContainer, chapterId: String, onOpenLevel: (Stri
     }
 }
 
-/** Детали уровня: загружаем урок, чтобы знать число заданий. */
-class LevelViewModel(private val content: ContentRepository, levelId: String) : ViewModel() {
+/**
+ * Детали уровня: загружаем урок, который откроет главная кнопка, чтобы знать число заданий.
+ * У уровня из букв это урок следующей непройденной буквы, у обычного уровня — сам уровень.
+ */
+class LevelViewModel(private val content: ContentRepository) : ViewModel() {
     private val _lesson = MutableStateFlow<Lesson?>(null)
     val lesson: StateFlow<Lesson?> = _lesson
     val loaded = mutableStateOf(false)
+    private var loadedId: String? = null
 
-    init {
+    fun load(id: String) {
+        if (id == loadedId) return
+        loadedId = id
+        loaded.value = false
         viewModelScope.launch {
-            _lesson.value = content.lesson(levelId)
+            _lesson.value = content.lesson(id)
             loaded.value = true
         }
     }
@@ -162,7 +171,7 @@ class LevelViewModel(private val content: ContentRepository, levelId: String) : 
 fun LevelScreen(container: AppContainer, levelId: String, onStart: (String) -> Unit, onBack: () -> Unit) {
     val overview = overviewVm(container)
     val state by overview.state.collectAsStateWithLifecycle()
-    val vm: LevelViewModel = viewModel(key = "level-$levelId", factory = simpleFactory { LevelViewModel(container.content, levelId) })
+    val vm: LevelViewModel = viewModel(key = "level-$levelId", factory = simpleFactory { LevelViewModel(container.content) })
     val lesson by vm.lesson.collectAsStateWithLifecycle()
     ContentWidth {
         StateContent(state, onRetry = overview::retry) { data ->
@@ -176,14 +185,17 @@ fun LevelScreen(container: AppContainer, levelId: String, onStart: (String) -> U
                     EmptyView(stringResource(R.string.level_not_found))
                     return@Column
                 }
-                LevelContent(index, level, lesson, vm.loaded.value, onStart)
+                // Главная кнопка уровня из букв открывает следующую непройденную букву.
+                val target = level.nextLetter?.lessonId ?: level.id
+                LaunchedEffect(target) { vm.load(target) }
+                LevelContent(index, level, target, lesson, vm.loaded.value, onStart)
             }
         }
     }
 }
 
 @Composable
-private fun LevelContent(index: Int, level: LessonItem, lesson: Lesson?, loaded: Boolean, onStart: (String) -> Unit) {
+private fun LevelContent(index: Int, level: LessonItem, target: String, lesson: Lesson?, loaded: Boolean, onStart: (String) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val c = SignifyTheme.colors
     val comingSoon = level.status == LessonStatus.ComingSoon
@@ -203,6 +215,7 @@ private fun LevelContent(index: Int, level: LessonItem, lesson: Lesson?, loaded:
         )
         Text(stringResource(R.string.level_n, index + 1), style = MaterialTheme.typography.labelLarge, color = scheme.onSurfaceVariant)
         Text(level.title, style = MaterialTheme.typography.displaySmall, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
+        if (level.letters.isNotEmpty()) LettersRow(level, enabled = !comingSoon, onOpen = onStart)
         when {
             comingSoon -> {
                 StatusBadge(stringResource(R.string.in_development), scheme.onSurfaceVariant)
@@ -223,17 +236,100 @@ private fun LevelContent(index: Int, level: LessonItem, lesson: Lesson?, loaded:
                     }
                     Row {
                         InfoCell(stringResource(R.string.level_tasks), if (loaded) "${lesson?.exercises?.size ?: 0}" else "…", Modifier.weight(1f))
-                        InfoCell(stringResource(R.string.tab_progress), stringResource(R.string.percent, if (done) 100 else 0), Modifier.weight(1f))
+                        if (level.letters.isNotEmpty()) InfoCell(
+                            stringResource(R.string.level_letters_done),
+                            stringResource(R.string.n_of_m, level.lettersDone, level.letters.size),
+                            Modifier.weight(1f),
+                        ) else InfoCell(stringResource(R.string.tab_progress), stringResource(R.string.percent, if (done) 100 else 0), Modifier.weight(1f))
                     }
                     Spacer(Modifier.height(SignifyTheme.spacing.md))
-                    SignifyProgressBar(if (done) 1f else 0f, color = c.success)
+                    val share = when {
+                        done -> 1f
+                        level.letters.isNotEmpty() -> level.lettersDone.toFloat() / level.letters.size
+                        else -> 0f
+                    }
+                    SignifyProgressBar(share, color = c.success)
                 }
-                if (lesson?.mock == true) StatusBadge(stringResource(R.string.demo), c.warning)
+                if (lesson?.mock == true && !lesson.scaffold) StatusBadge(stringResource(R.string.demo), c.warning)
+                if (level.partial) {
+                    Text(
+                        stringResource(R.string.level_partial_note),
+                        style = MaterialTheme.typography.bodyMedium,
+                        textAlign = TextAlign.Center,
+                        color = scheme.onSurfaceVariant,
+                    )
+                }
+                val next = level.nextLetter
                 PrimaryButton(
-                    if (done) stringResource(R.string.level_again) else stringResource(R.string.level_start),
-                    onClick = { onStart(level.id) },
+                    when {
+                        done -> stringResource(R.string.level_again)
+                        next != null && level.lettersDone > 0 -> stringResource(R.string.level_continue_letter, next.char)
+                        else -> stringResource(R.string.level_start)
+                    },
+                    onClick = { onStart(target) },
                     enabled = lesson != null,
                 )
+                if (level.letters.size > 1) {
+                    Text(
+                        stringResource(R.string.level_pick_letter),
+                        style = MaterialTheme.typography.bodySmall,
+                        textAlign = TextAlign.Center,
+                        color = scheme.onSurfaceVariant,
+                    )
+                }
+                if (done) {
+                    Text(
+                        stringResource(R.string.level_replay_no_xp),
+                        style = MaterialTheme.typography.bodySmall,
+                        textAlign = TextAlign.Center,
+                        color = scheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Буквы уровня. Каждую можно открыть отдельно. Два разных признака не смешиваем:
+ * пройдена ли буква (бейдж) и есть ли для неё видео носителя (подпись снизу).
+ */
+@Composable
+private fun LettersRow(level: LessonItem, enabled: Boolean, onOpen: (String) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val c = SignifyTheme.colors
+    Row(horizontalArrangement = Arrangement.spacedBy(SignifyTheme.spacing.sm)) {
+        level.letters.forEach { l ->
+            val doneText = stringResource(if (l.completed) R.string.letter_done else R.string.letter_not_done)
+            val materialText = stringResource(if (l.ready) R.string.letter_material_ready else R.string.letter_material_soon)
+            val doneCd = stringResource(if (l.completed) R.string.letter_done_cd else R.string.letter_not_done_cd)
+            val cd = stringResource(R.string.letter_tile_cd, l.char, doneCd, materialText)
+            val open = enabled && l.lessonId.isNotEmpty()
+            Column(
+                Modifier
+                    .width(96.dp)
+                    .clip(MaterialTheme.shapes.medium)
+                    .clickable(enabled = open, role = Role.Button) { onOpen(l.lessonId) }
+                    .padding(vertical = 4.dp)
+                    .semantics(mergeDescendants = true) { contentDescription = cd },
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(
+                    Modifier.size(64.dp).background(
+                        when {
+                            l.completed -> c.success.copy(alpha = 0.18f)
+                            open -> scheme.primaryContainer
+                            else -> scheme.surfaceContainerHighest
+                        },
+                        MaterialTheme.shapes.medium,
+                    ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(l.char, style = MaterialTheme.typography.headlineMedium, color = if (open) scheme.onPrimaryContainer else scheme.onSurfaceVariant)
+                }
+                Spacer(Modifier.height(4.dp))
+                StatusBadge(doneText, if (l.completed) c.success else scheme.onSurfaceVariant)
+                Text(materialText, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, textAlign = TextAlign.Center)
             }
         }
     }

@@ -17,7 +17,7 @@
     {
       "id": "alphabet",
       "title": "Алфавит",
-      "description": "Дактиль: ручная азбука из 33 букв",
+      "description": "Дактиль: ручная азбука из 33 букв, по 3 буквы в уровне",
       "goals": [
         "COMMUNICATION",
         "EDUCATION",
@@ -31,137 +31,236 @@
       ],
       "lessons": [
         {
-          "id": "alphabet-01",
-          "title": "Буква А",
-          "goal": "Узнать букву А в дактиле и показать её перед камерой"
+          "id": "alphabet-level-01",
+          "title": "Буквы А, Б, В",
+          "letters": [
+            {
+              "char": "А",
+              "sign": "letter_a",
+              "lesson": "alphabet-01"
+            },
+            {
+              "char": "Б",
+              "sign": "letter_b",
+              "lesson": "alphabet-letter_b"
+            },
+            {
+              "char": "В",
+              "sign": "letter_v",
+              "lesson": "alphabet-letter_v"
+            }
+          ],
+          "goal": "Узнать буквы А, Б и В в дактиле и показать их перед камерой"
         },
         {
-          "id": "alphabet-letter-02",
-          "title": "Буква Б"
+          "id": "alphabet-level-02",
+          "title": "Буквы Г, Д, Е",
+          "letters": [
+            {
+              "char": "Г",
+              "sign": "letter_g",
+              "lesson": "alphabet-letter_g"
+            },
+            {
+              "char": "Д",
+              "sign": "letter_d",
+              "lesson": "alphabet-letter_d"
+            },
+            {
+              "char": "Е",
+              "sign": "letter_ye",
+              "lesson": "alphabet-letter_ye"
+            }
+          ]
         },
         {
-          "id": "alphabet-letter-03",
-          "title": "Буква В"
+          "id": "alphabet-level-03",
+          "title": "Буквы Ё, Ж, З",
+          "letters": [
+            {
+              "char": "Ё",
+              "sign": "letter_yo",
+              "lesson": "alphabet-letter_yo"
+            },
+            {
+              "char": "Ж",
+              "sign": "letter_zh",
+              "lesson": "alphabet-letter_zh"
+            },
+            {
+              "char": "З",
+              "sign": "letter_z",
+              "lesson": "alphabet-letter_z"
+            }
+          ]
         },
         {
-          "id": "alphabet-letter-04",
-          "title": "Буква Г"
+          "id": "alphabet-level-04",
+          "title": "Буквы И, Й, К",
+          "letters": [
+            {
+              "char": "И",
+              "sign": "letter_i",
+              "lesson": "alphabet-letter_i"
+            },
+            {
+              "char": "Й",
+              "sign": "letter_y_short",
+              "lesson": "alphabet-letter_y_short"
+            },
+            {
+              "char": "К",
+              "sign": "letter_k",
+              "lesson": "alphabet-letter_k"
+            }
+          ]
         },
         {
-          "id": "alphabet-letter-05",
-          "title": "Буква Д"
+          "id": "alphabet-level-05",
+          "title": "Буквы Л, М, Н",
+          "letters": [
+            {
+              "char": "Л",
+              "sign": "letter_l",
+              "lesson": "alphabet-letter_l"
+            },
+            {
+              "char": "М",
+              "sign": "letter_m",
+              "lesson": "alphabet-letter_m"
+            },
+            {
+              "char": "Н",
+              "sign": "letter_n",
+              "lesson": "alphabet-letter_n"
+            }
+          ]
         },
         {
-          "id": "alphabet-letter-06",
-          "title": "Буква Е"
+          "id": "alphabet-level-06",
+          "title": "Буквы О, П, Р",
+          "letters": [
+            {
+              "char": "О",
+              "sign": "letter_o",
+              "lesson": "alphabet-letter_o"
+            },
+            {
+              "char": "П",
+              "sign": "letter_p",
+              "lesson": "alphabet-letter_p"
+            },
+            {
+              "char": "Р",
+              "sign": "letter_r",
+              "lesson": "alphabet-letter_r"
+            }
+          ]
         },
         {
-          "id": "alphabet-letter-07",
-          "title": "Буква Ё"
+          "id": "alphabet-level-07",
+          "title": "Буквы С, Т, У",
+          "letters": [
+            {
+              "char": "С",
+              "sign": "letter_s",
+              "lesson": "alphabet-letter_s"
+            },
+            {
+              "char": "Т",
+              "sign": "letter_t",
+              "lesson": "alphabet-letter_t"
+            },
+            {
+              "char": "У",
+              "sign": "letter_u",
+              "lesson": "alphabet-letter_u"
+            }
+          ]
         },
         {
-          "id": "alphabet-letter-08",
-          "title": "Буква Ж"
+          "id": "alphabet-level-08",
+          "title": "Буквы Ф, Х, Ц",
+          "letters": [
+            {
+              "char": "Ф",
+              "sign": "letter_f",
+              "lesson": "alphabet-letter_f"
+            },
+            {
+              "char": "Х",
+              "sign": "letter_kh",
+              "lesson": "alphabet-letter_kh"
+            },
+            {
+              "char": "Ц",
+              "sign": "letter_ts",
+              "lesson": "alphabet-letter_ts"
+            }
+          ]
         },
         {
-          "id": "alphabet-letter-09",
-          "title": "Буква З"
+          "id": "alphabet-level-09",
+          "title": "Буквы Ч, Ш, Щ",
+          "letters": [
+            {
+              "char": "Ч",
+              "sign": "letter_ch",
+              "lesson": "alphabet-letter_ch"
+            },
+            {
+              "char": "Ш",
+              "sign": "letter_sh",
+              "lesson": "alphabet-letter_sh"
+            },
+            {
+              "char": "Щ",
+              "sign": "letter_shch",
+              "lesson": "alphabet-letter_shch"
+            }
+          ]
         },
         {
-          "id": "alphabet-letter-10",
-          "title": "Буква И"
+          "id": "alphabet-level-10",
+          "title": "Буквы Ъ, Ы, Ь",
+          "letters": [
+            {
+              "char": "Ъ",
+              "sign": "letter_hard_sign",
+              "lesson": "alphabet-letter_hard_sign"
+            },
+            {
+              "char": "Ы",
+              "sign": "letter_y",
+              "lesson": "alphabet-letter_y"
+            },
+            {
+              "char": "Ь",
+              "sign": "letter_soft_sign",
+              "lesson": "alphabet-letter_soft_sign"
+            }
+          ]
         },
         {
-          "id": "alphabet-letter-11",
-          "title": "Буква Й"
-        },
-        {
-          "id": "alphabet-letter-12",
-          "title": "Буква К"
-        },
-        {
-          "id": "alphabet-letter-13",
-          "title": "Буква Л"
-        },
-        {
-          "id": "alphabet-letter-14",
-          "title": "Буква М"
-        },
-        {
-          "id": "alphabet-letter-15",
-          "title": "Буква Н"
-        },
-        {
-          "id": "alphabet-letter-16",
-          "title": "Буква О"
-        },
-        {
-          "id": "alphabet-letter-17",
-          "title": "Буква П"
-        },
-        {
-          "id": "alphabet-letter-18",
-          "title": "Буква Р"
-        },
-        {
-          "id": "alphabet-letter-19",
-          "title": "Буква С"
-        },
-        {
-          "id": "alphabet-letter-20",
-          "title": "Буква Т"
-        },
-        {
-          "id": "alphabet-letter-21",
-          "title": "Буква У"
-        },
-        {
-          "id": "alphabet-letter-22",
-          "title": "Буква Ф"
-        },
-        {
-          "id": "alphabet-letter-23",
-          "title": "Буква Х"
-        },
-        {
-          "id": "alphabet-letter-24",
-          "title": "Буква Ц"
-        },
-        {
-          "id": "alphabet-letter-25",
-          "title": "Буква Ч"
-        },
-        {
-          "id": "alphabet-letter-26",
-          "title": "Буква Ш"
-        },
-        {
-          "id": "alphabet-letter-27",
-          "title": "Буква Щ"
-        },
-        {
-          "id": "alphabet-letter-28",
-          "title": "Буква Ъ"
-        },
-        {
-          "id": "alphabet-letter-29",
-          "title": "Буква Ы"
-        },
-        {
-          "id": "alphabet-letter-30",
-          "title": "Буква Ь"
-        },
-        {
-          "id": "alphabet-letter-31",
-          "title": "Буква Э"
-        },
-        {
-          "id": "alphabet-letter-32",
-          "title": "Буква Ю"
-        },
-        {
-          "id": "alphabet-letter-33",
-          "title": "Буква Я"
+          "id": "alphabet-level-11",
+          "title": "Буквы Э, Ю, Я",
+          "letters": [
+            {
+              "char": "Э",
+              "sign": "letter_e",
+              "lesson": "alphabet-letter_e"
+            },
+            {
+              "char": "Ю",
+              "sign": "letter_yu",
+              "lesson": "alphabet-letter_yu"
+            },
+            {
+              "char": "Я",
+              "sign": "letter_ya",
+              "lesson": "alphabet-letter_ya"
+            }
+          ]
         }
       ]
     },

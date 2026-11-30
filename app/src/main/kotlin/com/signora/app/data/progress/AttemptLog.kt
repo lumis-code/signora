@@ -66,8 +66,6 @@ class RoomAttemptLog(
             lessonId = run.lessonId,
             earnedXp = run.xp,
             past = past.map { ReplayXp.PastRun(it.lessonId, it.finishedAtMs, it.xp) },
-            nowMs = run.finishedAtMs,
-            zone = zone(),
         )
         dao.insertRun(
             LessonRunEntity(

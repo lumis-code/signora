@@ -8,7 +8,8 @@ import java.time.ZoneId
  * Достижения. Чистый Kotlin, покрыт тестами.
  *
  * Всё считается из того же журнала, что и прогресс (прохождения уроков, заморозки):
- * второй системы прогресса или XP нет. Награда за достижение — XP, которые добавляются
+ * второй системы прогресса или XP нет. Повтор одного и того же урока не продвигает
+ * «учебные» достижения: считаются разные уроки, выученные буквы и разные дни. Награда за достижение — XP, которые добавляются
  * к «заработано» и балансу, но НЕ участвуют в XP-достижениях (иначе награды запускали бы
  * друг друга по кругу).
  */
@@ -17,20 +18,20 @@ enum class AchievementCategory { LEARNING, CONSISTENCY, MASTERY, XP }
 
 /** Что измеряет достижение. */
 enum class Metric {
-    /** Пройдено уроков (настоящие уроки курса, повторы считаются; демо и «повтор ошибок» — нет). */
+    /** Разные настоящие уроки, пройденные хотя бы раз. Повторы, демо и «повтор ошибок» не считаются. */
     LESSONS_COMPLETED,
-    /** Выучено букв: разные уровни главы «Алфавит», пройденные хотя бы раз. */
+    /** Выученные буквы: буквы пройденных уроков, у которых есть настоящий материал (не заглушки). */
     LETTERS_LEARNED,
-    /** Пройдена вся глава «Алфавит» (цель = число уровней в главе). */
+    /** Выучены все буквы главы «Алфавит» (цель = число букв в главе). */
     ALPHABET_COMPLETE,
-    /** Был хотя бы один день с пройденным уроком. */
-    ACTIVE_DAYS,
+    /** Дни, когда выполнена дневная цель по минутам. */
+    DAILY_GOAL_DAYS,
     /** Самая длинная серия за всё время (дни подряд, как на главной). */
     BEST_STREAK,
-    /** Уроков без единой ошибки (100% точность по проверенным заданиям). */
+    /** Разные уроки, пройденные без ошибок, где проверялось не меньше [AchievementRules.MIN_GRADED] заданий. */
     PERFECT_LESSONS,
-    /** Повторных прохождений уже пройденных уроков. */
-    REPEATED_LESSONS,
+    /** Разные дни, в которые пройдено «повторение ошибок» настоящего урока. */
+    REVIEW_DAYS,
     /** XP, заработанные за уроки за всё время (без наград за достижения; траты не вычитаются). */
     LESSON_XP,
 }
@@ -55,14 +56,14 @@ object AchievementCatalog {
         AchievementDef("first_five", AchievementCategory.LEARNING, Metric.LETTERS_LEARNED, 5, 50),
         AchievementDef("alphabet_explorer", AchievementCategory.LEARNING, Metric.ALPHABET_COMPLETE, 33, 200),
 
-        AchievementDef("first_day", AchievementCategory.CONSISTENCY, Metric.ACTIVE_DAYS, 1, 25),
+        AchievementDef("first_day", AchievementCategory.CONSISTENCY, Metric.DAILY_GOAL_DAYS, 1, 25),
         AchievementDef("streak_3", AchievementCategory.CONSISTENCY, Metric.BEST_STREAK, 3, 50),
         AchievementDef("streak_7", AchievementCategory.CONSISTENCY, Metric.BEST_STREAK, 7, 100),
         AchievementDef("streak_14", AchievementCategory.CONSISTENCY, Metric.BEST_STREAK, 14, 150),
         AchievementDef("streak_30", AchievementCategory.CONSISTENCY, Metric.BEST_STREAK, 30, 300),
 
         AchievementDef("perfectionist", AchievementCategory.MASTERY, Metric.PERFECT_LESSONS, 1, 50),
-        AchievementDef("consistent_practice", AchievementCategory.MASTERY, Metric.REPEATED_LESSONS, 5, 75),
+        AchievementDef("consistent_practice", AchievementCategory.MASTERY, Metric.REVIEW_DAYS, 5, 75),
         AchievementDef("sharp_memory", AchievementCategory.MASTERY, Metric.PERFECT_LESSONS, 5, 150),
 
         AchievementDef("xp_100", AchievementCategory.XP, Metric.LESSON_XP, 100, 25),
@@ -78,6 +79,7 @@ object AchievementCatalog {
 data class RunRecord(
     val lessonId: String,
     val language: String,
+    val startedAtMs: Long,
     val finishedAtMs: Long,
     val xp: Int,
     val correctFirstTry: Int,
@@ -89,10 +91,10 @@ data class AchievementStats(
     val lessonsCompleted: Int = 0,
     val lettersLearned: Int = 0,
     val alphabetTotal: Int = 0,
-    val activeDays: Int = 0,
+    val dailyGoalDays: Int = 0,
     val bestStreak: Int = 0,
     val perfectLessons: Int = 0,
-    val repeatedLessons: Int = 0,
+    val reviewDays: Int = 0,
     val lessonXp: Int = 0,
 )
 
@@ -100,36 +102,45 @@ object AchievementRules {
     /** Изучаемый язык, контент которого сейчас есть. ASL/BSL не учитываются. */
     const val LANGUAGE = "rsl"
     const val REVIEW_SUFFIX = "~review"
+    /** Сколько проверенных заданий нужно, чтобы урок без ошибок считался мастерством. */
+    const val MIN_GRADED = 3
 
     /**
      * Посчитать статистику по журналу.
-     * [realLessonIds] — настоящие уроки курса (без демо), [alphabetLessonIds] — все уровни главы «Алфавит».
+     * [realLessonIds] — настоящие уроки курса (без демо);
+     * [verifiedLetters] — урок → буквы, для которых в его файле есть настоящий материал;
+     * [alphabetTotal] — сколько букв в главе «Алфавит»; [dailyGoalMinutes] — дневная цель ученика.
      */
     fun stats(
         runs: List<RunRecord>,
         frozenDays: Set<LocalDate>,
         realLessonIds: Set<String>,
-        alphabetLessonIds: List<String>,
+        verifiedLetters: Map<String, Set<String>>,
+        alphabetTotal: Int,
+        dailyGoalMinutes: Int,
         zone: ZoneId,
     ): AchievementStats {
         val mine = runs.filter { it.language == LANGUAGE }
         // Настоящие прохождения: не демо и не «повтор ошибок».
         val real = mine.filter { it.lessonId in realLessonIds && !it.lessonId.endsWith(REVIEW_SUFFIX) }
-            .sortedBy { it.finishedAtMs }
-        val seen = mutableSetOf<String>()
-        var repeated = 0
-        real.forEach { if (!seen.add(it.lessonId)) repeated++ }
-        val activeDays = real.map { day(it.finishedAtMs, zone) }.toSet()
+        val completed = real.map { it.lessonId }.toSet()
+        val reviews = mine.filter {
+            it.lessonId.endsWith(REVIEW_SUFFIX) && it.lessonId.removeSuffix(REVIEW_SUFFIX) in realLessonIds
+        }
+        // Минуты по дням — как дневная цель на главной (минимум 1 минута за урок).
+        val minutesByDay = mine.groupBy { day(it.finishedAtMs, zone) }
+            .mapValues { (_, list) -> list.sumOf { ((it.finishedAtMs - it.startedAtMs) / 60_000L).toInt().coerceAtLeast(1) } }
         // Серия — как на главной: по всем урокам языка и дням с заморозкой.
         val streakDays = mine.map { day(it.finishedAtMs, zone) }.toSet()
         return AchievementStats(
-            lessonsCompleted = real.size,
-            lettersLearned = seen.count { it in alphabetLessonIds },
-            alphabetTotal = alphabetLessonIds.size,
-            activeDays = activeDays.size,
+            lessonsCompleted = completed.size,
+            lettersLearned = completed.flatMap { verifiedLetters[it].orEmpty() }.toSet().size,
+            alphabetTotal = alphabetTotal,
+            dailyGoalDays = minutesByDay.count { (_, m) -> dailyGoalMinutes > 0 && m >= dailyGoalMinutes },
             bestStreak = longestStreak(streakDays, frozenDays),
-            perfectLessons = real.count { it.graded > 0 && it.correctFirstTry == it.graded },
-            repeatedLessons = repeated,
+            perfectLessons = real.filter { it.graded >= MIN_GRADED && it.correctFirstTry == it.graded }
+                .map { it.lessonId }.toSet().size,
+            reviewDays = reviews.map { day(it.finishedAtMs, zone) }.toSet().size,
             lessonXp = mine.sumOf { it.xp },
         )
     }
@@ -143,10 +154,10 @@ object AchievementRules {
         val value = when (def.metric) {
             Metric.LESSONS_COMPLETED -> stats.lessonsCompleted
             Metric.LETTERS_LEARNED, Metric.ALPHABET_COMPLETE -> stats.lettersLearned
-            Metric.ACTIVE_DAYS -> stats.activeDays
+            Metric.DAILY_GOAL_DAYS -> stats.dailyGoalDays
             Metric.BEST_STREAK -> stats.bestStreak
             Metric.PERFECT_LESSONS -> stats.perfectLessons
-            Metric.REPEATED_LESSONS -> stats.repeatedLessons
+            Metric.REVIEW_DAYS -> stats.reviewDays
             Metric.LESSON_XP -> stats.lessonXp
         }
         return value.coerceAtMost(target(def, stats))

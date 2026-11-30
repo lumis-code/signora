@@ -117,21 +117,44 @@ def stub(mid, title, description, goals):
             "outcomes": [], "lessons": []}
 
 
+# Глава 1 «Алфавит»: 33 буквы дактиля → 11 уровней по 3 буквы, в порядке LETTERS.
+LESSON_SIZE = 3
+
+
+def letter_lesson_id(char, sign):
+    # Урок буквы. «А» — настоящий урок Акботы (content/lessons/alphabet-01.json): id сохраняем,
+    # на нём уже есть прогресс учеников. Остальные буквы — урок по шаблону в приложении
+    # (LetterLessonTemplate): знакомство, «какая это буква?», практика на камеру. Материал
+    # (видео, описание жеста) для них НЕ выдумываем — его добавит Акбота с носителем РЖЯ.
+    return "alphabet-01" if char == "А" else f"alphabet-{sign}"
+
+
+def alphabet_levels():
+    # Уровень = 3 буквы, у каждой буквы свой урок и свой прогресс.
+    levels = []
+    for n in range(len(LETTERS) // LESSON_SIZE):
+        chunk = LETTERS[n * LESSON_SIZE:(n + 1) * LESSON_SIZE]
+        chars = [c for c, _ in chunk]
+        level = {
+            "id": f"alphabet-level-{n + 1:02d}",
+            "title": "Буквы " + ", ".join(chars),
+            "letters": [{"char": c, "sign": sign, "lesson": letter_lesson_id(c, sign)} for c, sign in chunk],
+        }
+        if n == 0:
+            level["goal"] = "Узнать буквы А, Б и В в дактиле и показать их перед камерой"
+        levels.append(level)
+    return levels
+
+
 def course():
-    # Глава 1 «Алфавит»: один уровень = одна буква дактиля.
-    # Уровень 1 «Буква А» = настоящий урок Акботы (content/lessons/alphabet-01.json).
-    # Уровни 2–33 без файлов: приложение показывает их как «В разработке».
-    # Учебный материал для них НЕ выдумываем — его добавит Акбота с носителем РЖЯ.
-    levels = [{"id": "alphabet-01", "title": "Буква А",
-               "goal": "Узнать букву А в дактиле и показать её перед камерой"}]
-    for i, (letter, _) in enumerate(LETTERS[1:], start=2):
-        levels.append({"id": f"alphabet-letter-{i:02d}", "title": f"Буква {letter}"})
+    levels = alphabet_levels()
+    assert len(levels) == 11 and all(len(l["letters"]) == 3 for l in levels)
     return {
         "id": "rsl-basics", "language": "rsl", "title": "Русский жестовый язык", "mock": True,
         # Демо-уроки со всеми 6 типами заданий: не входят в курс, доступны из Настроек с пометкой ДЕМО.
         "demoLessons": [lid for lid, _, _ in GROUPS] + ["alphabet-09"],
         "modules": [
-            {"id": "alphabet", "title": "Алфавит", "description": "Дактиль: ручная азбука из 33 букв",
+            {"id": "alphabet", "title": "Алфавит", "description": "Дактиль: ручная азбука из 33 букв, по 3 буквы в уровне",
              "goals": ["COMMUNICATION", "EDUCATION", "WORK", "PERSONAL"], "stub": False,
              "outcomes": ["Узнавать буквы дактиля", "Показывать буквы перед камерой"],
              "lessons": levels},

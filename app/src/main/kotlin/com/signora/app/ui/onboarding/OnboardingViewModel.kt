@@ -134,7 +134,10 @@ class OnboardingViewModel(
                 _state.update { it.copy(placementLoading = false, error = UiErrors.COURSE_NOT_FOUND) }
                 return@launch
             }
-            val lessons = course.modules.flatMap { it.lessons }.mapNotNull { content.lesson(it.id) }
+            val lessons = course.modules.flatMap { it.lessons }
+                .flatMap { ref -> listOf(ref.id) + ref.letters.map { it.lessonId } }
+                .filter { it.isNotEmpty() }.distinct()
+                .mapNotNull { content.lesson(it) }
             val test = PlacementTest(course, lessons)
             if (!test.isMeaningful) {
                 _state.update { it.copy(placementLoading = false, course = course, placementUnavailable = true) }

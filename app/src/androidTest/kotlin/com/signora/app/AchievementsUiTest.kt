@@ -72,24 +72,24 @@ class AchievementsFlowTest {
             app.container.appLocale.preset(AppLocale.RU)
             app.container.profile.update { it.copy(onboardingCompleted = true) }
             val t = System.currentTimeMillis()
-            // Настоящий урок «Буква А» без ошибок: «Первые шаги», «Первый день», «Перфекционист».
+            // Первое прохождение уровня 1: по новым правилам открывается только «Первые шаги»
+            // (одно проверенное задание — не «идеальный урок», дневная цель не выполнена).
             app.container.attemptLog.finishLesson(LessonRun("alphabet-01", "rsl", t - 120_000, t - 60_000, 30, 1, 1))
         }
         ActivityScenario.launch(MainActivity::class.java).use {
             // Три уведомления по очереди (открываются при запуске).
-            repeat(3) {
-                waitText("Новое достижение!")
-                click("Отлично")
-            }
+            waitText("Новое достижение!")
+            waitText("Первые шаги")
+            click("Отлично")
             assertTrue(runBlocking { app.container.achievements.unnoticed.first().isEmpty() })
             click("Прогресс")
             click("Достижения")
-            waitText("3 из 19")
-            waitText("+100 XP за достижения")
+            waitText("1 из 19")
+            waitText("+25 XP за достижения")
             compose.onNode(hasScrollAction()).performScrollToNode(hasText("Первые пять"))
             waitText("1 из 5")
         }
-        // Награды пришли в баланс: 30 за урок + 100 за достижения.
-        assertEquals(130, runBlocking { app.container.economy.wallet.first().balance })
+        // Награда пришла в баланс: 30 за урок + 25 за достижение.
+        assertEquals(55, runBlocking { app.container.economy.wallet.first().balance })
     }
 }

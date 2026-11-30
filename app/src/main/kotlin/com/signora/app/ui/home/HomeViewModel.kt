@@ -27,7 +27,30 @@ import kotlinx.coroutines.flow.stateIn
 
 enum class LessonStatus { Done, Next, Available, ComingSoon }
 
-data class LessonItem(val id: String, val title: String, val status: LessonStatus, val goal: String? = null)
+/**
+ * Буква уровня. Четыре разных понятия держим раздельно:
+ * - [completed] — урок буквы пройден (сохранён в журнале);
+ * - [ready] — для буквы есть учебный материал из настоящего урока (не шаблон);
+ * - проверка ИИ и «мастерство» пока не существуют: ИИ-распознавание не подключено,
+ *   поэтому приложение нигде не называет букву проверенной или освоенной.
+ */
+data class LetterItem(val char: String, val ready: Boolean, val lessonId: String = "", val completed: Boolean = false)
+
+data class LessonItem(
+    val id: String,
+    val title: String,
+    val status: LessonStatus,
+    val goal: String? = null,
+    /** Буквы уровня (пусто, если уровень не про дактиль). */
+    val letters: List<LetterItem> = emptyList(),
+) {
+    /** Часть букв уровня ещё без учебного материала (урок идёт по шаблону). */
+    val partial: Boolean get() = letters.isNotEmpty() && letters.any { !it.ready }
+    /** Сколько букв уровня пройдено. */
+    val lettersDone: Int get() = letters.count { it.completed }
+    /** Следующая непройденная буква (или первая, если пройдены все). */
+    val nextLetter: LetterItem? get() = letters.firstOrNull { !it.completed } ?: letters.firstOrNull()
+}
 
 data class ModuleItem(
     val id: String,
@@ -82,10 +105,15 @@ class HomeViewModel(
             val language = profile.signLanguageId
             val static = flow {
                 val course = catalog.courseFor(language) ?: error("course not found: $language")
-                emit(course to content.availableLessonIds(language))
+                val available = content.availableLessonIds(language)
+                // Жесты в настоящих файлах уроков: по ним видно, какие буквы уже можно выучить.
+                val real = content.realLessonIds()
+                val signs = course.modules.flatMap { it.lessons }.flatMap { it.letters }.map { it.lessonId }.filter { it in real }
+                    .associateWith { id -> content.lesson(id)?.exercises?.flatMap { it.signIds }.orEmpty().toSet() }
+                emit(Triple(course, available, signs))
             }
-            combine(static, log.summary(language)) { (course, available), summary ->
-                UiState.Ready(overview(profile, course, available, summary)) as UiState<LearningOverview>
+            combine(static, log.summary(language)) { (course, available, signs), summary ->
+                UiState.Ready(overview(profile, course, available, summary, signs)) as UiState<LearningOverview>
             }
         }
     }
@@ -98,8 +126,17 @@ class HomeViewModel(
 
     companion object {
         /** Чистая функция: курс + прогресс → то, что видит ученик. */
-        fun overview(profile: UserProfile, course: Course, available: Set<String>, summary: ProgressSummary): LearningOverview {
+        fun overview(
+            profile: UserProfile,
+            course: Course,
+            available: Set<String>,
+            summary: ProgressSummary,
+            /** id урока буквы → жесты в его настоящем файле (для готовности букв). */
+            lessonSigns: Map<String, Set<String>> = emptyMap(),
+        ): LearningOverview {
             val plan = PlanGenerator.build(profile, course, available, summary.completedLessonIds)
+            // Уровни из букв: доступен, если есть хоть одна буква; пройден, когда пройдены все три.
+            val (availableAll, completedAll) = PlanGenerator.levelSets(course, available, summary.completedLessonIds)
             val modules = course.modules.mapIndexed { index, m ->
                 ModuleItem(
                     id = m.id,
@@ -113,9 +150,12 @@ class HomeViewModel(
                             id = ref.id,
                             title = ref.title,
                             goal = ref.goal,
+                            letters = ref.letters.map { l ->
+                                LetterItem(l.char, l.signId in lessonSigns[l.lessonId].orEmpty(), l.lessonId, l.lessonId in summary.completedLessonIds)
+                            },
                             status = when {
-                                ref.id !in available -> LessonStatus.ComingSoon
-                                ref.id in summary.completedLessonIds -> LessonStatus.Done
+                                ref.id !in availableAll -> LessonStatus.ComingSoon
+                                ref.id in completedAll -> LessonStatus.Done
                                 ref.id == plan.nextLessonId -> LessonStatus.Next
                                 else -> LessonStatus.Available
                             },
