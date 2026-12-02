@@ -40,11 +40,17 @@ class Dataset:
     ids: list[str]                        # attachment_id
     classes: list[str]
     skipped: dict = field(default_factory=dict)
+    source: Optional[np.ndarray] = None   # номер файла разметки (0 — основной датасет)
+
+    def __post_init__(self):
+        if self.source is None:
+            self.source = np.zeros(len(self.sequences), dtype=np.int64)
 
     def subset(self, mask: np.ndarray) -> "Dataset":
         idx = np.flatnonzero(mask)
         return Dataset([self.sequences[i] for i in idx], self.labels[idx], self.users[idx],
-                       self.is_train[idx], [self.ids[i] for i in idx], self.classes, self.skipped)
+                       self.is_train[idx], [self.ids[i] for i in idx], self.classes, self.skipped,
+                       self.source[idx])
 
     def __len__(self) -> int:
         return len(self.sequences)
@@ -57,14 +63,41 @@ def read_annotations(path: Path) -> list[dict]:
     return list(csv.DictReader(text.splitlines(), delimiter=delimiter))
 
 
-def load_dataset(landmarks_dir: Path, annotations: Path, limit: Optional[int] = None) -> Dataset:
-    """Склеивает разметку с .npy из extract.py (имя .npy = attachment_id)."""
-    rows = read_annotations(annotations)
+def _merge_annotations(paths) -> list[dict]:
+    """Склеивает разметку нескольких датасетов (например, Bukva и буквы из Slovo).
+
+    - классы берутся из первого файла, строки с другими классами пропускаются (в Slovo 1000 жестов);
+    - видео, которое уже было в предыдущем файле (тот же attachment_id), пропускается;
+    - train/test решает первое появление человека: кто в тесте Bukva, тот в тесте и со своими видео из Slovo.
+    """
+    merged, seen_ids, user_train = [], set(), {}
+    classes = None
+    for source, path in enumerate(paths):
+        rows = read_annotations(path)
+        if classes is None:
+            classes = {r["text"] for r in rows}
+        for r in rows:
+            if r["attachment_id"] in seen_ids or r["text"] not in classes:
+                continue
+            seen_ids.add(r["attachment_id"])
+            user = r.get("user_id", "")
+            train = user_train.setdefault(user, str(r.get("train", "True")).strip().lower() == "true")
+            merged.append({**r, "train": str(train), "_source": source})
+    return merged
+
+
+def load_dataset(landmarks_dir: Path, annotations, limit: Optional[int] = None) -> Dataset:
+    """Склеивает разметку с .npy из extract.py (имя .npy = attachment_id).
+
+    annotations: один файл или список файлов (см. _merge_annotations).
+    """
+    paths = [annotations] if isinstance(annotations, (str, Path)) else list(annotations)
+    rows = _merge_annotations(paths)
     files = {p.stem: p for p in Path(landmarks_dir).rglob("*.npy")}
     classes = label_order(r["text"] for r in rows)
     index = {c: i for i, c in enumerate(classes)}
 
-    seqs, labels, users, train, ids = [], [], [], [], []
+    seqs, labels, users, train, ids, sources = [], [], [], [], [], []
     skipped = {"нет .npy": 0, "пустое": 0, "нет рук ни в одном кадре": 0}
     for r in rows:
         path = files.get(r["attachment_id"])
@@ -81,12 +114,13 @@ def load_dataset(landmarks_dir: Path, annotations: Path, limit: Optional[int] = 
         seqs.append(x.astype(np.float32))
         labels.append(index[r["text"]])
         users.append(r.get("user_id", ""))
-        train.append(str(r.get("train", "True")).strip().lower() == "true")
+        train.append(r["train"].strip().lower() == "true")
         ids.append(r["attachment_id"])
+        sources.append(r["_source"])
         if limit is not None and len(seqs) >= limit:
             break
     return Dataset(seqs, np.array(labels, dtype=np.int64), np.array(users), np.array(train, dtype=bool),
-                   ids, classes, skipped)
+                   ids, classes, skipped, np.array(sources, dtype=np.int64))
 
 
 def split_by_user(users: np.ndarray, fraction: float, seed: int = 0) -> np.ndarray:

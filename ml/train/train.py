@@ -121,7 +121,8 @@ def main(argv: Optional[list[str]] = None) -> int:
 
     parser = argparse.ArgumentParser(description="Обучить классификатор жестов и сохранить TFLite")
     parser.add_argument("--landmarks", type=Path, required=True, help="папка с .npy от ml.landmarks.extract")
-    parser.add_argument("--annotations", type=Path, required=True, help="annotations.tsv / .csv датасета")
+    parser.add_argument("--annotations", type=Path, nargs="+", required=True,
+                        help="annotations.tsv / .csv датасета; можно несколько (первый задаёт классы и тест)")
     parser.add_argument("--out", type=Path, required=True, help="папка для модели и метрик")
     parser.add_argument("--frames", type=int, default=32, help="длина входа модели в кадрах")
     parser.add_argument("--epochs", type=int, default=80)
@@ -194,6 +195,9 @@ def main(argv: Optional[list[str]] = None) -> int:
     probs_no_pose = predict(model, no_pose, args.frames)
     accuracy_no_pose = float((probs_no_pose.argmax(1) == eval_set.labels).mean())
     accuracy = float((probs.argmax(1) == eval_set.labels).mean())
+    # Точность только на первом датасете: так модели с добавленными данными сравнимы со старыми.
+    main = eval_set.source == 0
+    accuracy_main = float((probs.argmax(1)[main] == eval_set.labels[main]).mean()) if main.any() else accuracy
     targets = [i for i, c in enumerate(data.classes) if c != NO_EVENT]
     table = verification_table(probs, eval_set.labels, targets, classes=data.classes)
     table_no_pose = verification_table(probs_no_pose, eval_set.labels, targets, classes=data.classes)
@@ -223,6 +227,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         "videos": {"train": len(train), "val": len(val), "test": len(test)},
         "skipped": data.skipped,
         "accuracy": accuracy,
+        "accuracy_first_dataset": accuracy_main,
         "best_val_accuracy": float(max(history.history["val_accuracy"])),
         "epochs_run": len(history.history["loss"]),
         "train_minutes": round(minutes, 1),
