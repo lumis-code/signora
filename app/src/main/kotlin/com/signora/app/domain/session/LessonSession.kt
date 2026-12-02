@@ -63,7 +63,23 @@ class LessonSession(
         private set
 
     private val head: Item? get() = queue.firstOrNull()
-    val current: Exercise? get() = head?.let { lesson.exercises[it.index] }
+    val current: Exercise? get() = head?.let(::shown)
+
+    /** Задание, которое видел ученик при последней попытке (ключ — первый показ вопроса). */
+    private val lastShown = mutableMapOf<Int, Exercise>()
+    /** Слова с ошибкой в задании из нескольких слов (быстрый раунд): повтор — только по ним. */
+    private val wrongItems = mutableMapOf<Int, List<String>>()
+    /** Вариант задания для показа [item]: повтор после ошибки перемешан заново ([AttemptOrder.retryVariant]). */
+    private val variants = mutableMapOf<Item, Exercise>()
+
+    private fun shown(item: Item): Exercise {
+        val base = lesson.exercises[item.index]
+        val key = item.retryOf ?: return base
+        val previous = lastShown[key] ?: return base
+        return variants.getOrPut(item) {
+            AttemptOrder.retryVariant(base, previous, Random(seed * 31 + key * 7919L + item.attempt), wrongItems[key])
+        }
+    }
     val currentStage: LessonStage? get() = head?.let { lesson.stageAt(it.index) }
     val currentAttempt: Int get() = head?.attempt ?: 0
     val isFinished: Boolean get() = queue.isEmpty()
@@ -79,11 +95,13 @@ class LessonSession(
     fun answer(answer: Answer): Grade {
         lastGrade?.let { return it }
         val item = queue.first()
-        val exercise = lesson.exercises[item.index]
+        val exercise = shown(item)
         val grade = Grader.grade(exercise, answer)
         lastGrade = grade
         xp += XpRules.forAnswer(exercise, grade, item.attempt)
         val key = item.retryOf ?: item.index
+        lastShown[key] = exercise
+        grade.wrongItemIds?.let { wrongItems[key] = it }
         if (counts(exercise, grade)) {
             tries[key] = (tries[key] ?: 0) + 1
             val clean = grade.correct && grade.fixedMistakes == 0
@@ -99,7 +117,7 @@ class LessonSession(
             // По словам: первый показ вопроса о слове — вопрос; ошибка — по слову.
             if (item.retryOf == null) exercise.itemIds.forEach { id ->
                 itemAsked[id] = (itemAsked[id] ?: 0) + 1
-                val wrongHere = !grade.correct || grade.fixedMistakes > 0
+                val wrongHere = grade.wrongItemIds?.contains(id) ?: (!grade.correct || grade.fixedMistakes > 0)
                 if (!wrongHere) itemFirstTry[id] = (itemFirstTry[id] ?: 0) + 1 else itemWrong += id
             }
         }

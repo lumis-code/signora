@@ -1,5 +1,8 @@
 package com.signora.app.ui.lesson
 
+import com.signora.app.ui.lesson.exercise.MatchPairsExercise
+import com.signora.app.ui.lesson.exercise.TrueFalseExercise
+import com.signora.app.ui.lesson.exercise.QuickRoundExercise
 import com.signora.app.ui.lesson.exercise.WordIntroExercise
 import com.signora.app.ui.lesson.exercise.MaterialPendingExercise
 import com.signora.app.ui.lesson.exercise.LetterIntroExercise
@@ -93,9 +96,17 @@ import com.signora.app.ui.lesson.exercise.WatchLearnExercise
 import com.signora.app.ui.simpleFactory
 import com.signora.app.ui.theme.SignifyTheme
 import com.signora.app.domain.session.Answer
+import com.signora.app.domain.plan.ChapterGate
+import com.signora.app.ui.designsystem.StatusBadge
 
 @Composable
-fun LessonScreen(container: AppContainer, lessonId: String, onClose: () -> Unit) {
+fun LessonScreen(
+    container: AppContainer,
+    lessonId: String,
+    onClose: () -> Unit,
+    /** Открыть другой урок вместо этого (экран «Новая глава открыта!» → первый уровень главы 2). */
+    onOpenLesson: (String) -> Unit = {},
+) {
     val appContext = LocalContext.current.applicationContext
     val vm: LessonViewModel = viewModel(
         key = "lesson-$lessonId",
@@ -142,7 +153,16 @@ fun LessonScreen(container: AppContainer, lessonId: String, onClose: () -> Unit)
                 LaunchedEffect(state.newAchievements) {
                     if (state.newAchievements.isNotEmpty()) vm.achievementsShown(state.newAchievements.map { it.id })
                 }
-                ResultScreen(state, onReview = vm::reviewMistakes, onClose = onClose)
+                var showUnlocked by rememberSaveable { mutableStateOf(false) }
+                if (showUnlocked) {
+                    ChapterUnlockedScreen(
+                        onLearnWord = { onOpenLesson(ChapterGate.WORDS_FIRST_LEVEL) },
+                        onContinueLetters = onClose,
+                    )
+                } else {
+                    // Глава 2 только что открылась: после итога — экран «Новая глава открыта!».
+                    ResultScreen(state, onReview = vm::reviewMistakes, onClose = { if (state.chapterUnlocked) showUnlocked = true else onClose() })
+                }
             }
         }
     }
@@ -227,6 +247,9 @@ private fun ExerciseContent(state: LessonUi.Playing, vm: LessonViewModel) {
             onStart = vm::startCheck, onSkip = vm::skipCheck, onFrame = vm::onFrame,
         )
         is Exercise.Conversation -> ConversationExercise(ex, mock, revealed, vm::answer)
+        is Exercise.MatchPairs -> MatchPairsExercise(ex, mock, revealed, vm::answer)
+        is Exercise.TrueFalse -> TrueFalseExercise(ex, mock, revealed, vm::answer)
+        is Exercise.QuickRound -> QuickRoundExercise(ex, mock, revealed, vm::answer)
     }
 }
 
@@ -345,6 +368,9 @@ private fun ResultScreen(state: LessonUi.Finished, onReview: () -> Unit, onClose
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
+            ReplayXp.Kind.First -> if (state.xpMultiplier > 1) {
+                StatusBadge(stringResource(R.string.result_xp_bonus, state.xpMultiplier), SignifyTheme.colors.warning)
+            }
             else -> Unit
         }
         // Итоги урока: с первого раза, исправленные ошибки, тренировка и строки по буквам.

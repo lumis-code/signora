@@ -460,4 +460,27 @@
         <item quantity="one">%d lesson</item>
         <item quantity="other">%d lessons</item>
     </plurals>
+    <!-- Глава 2 «Первые слова» -->
+    <string name="stage_words_recognize">Telling signs apart</string>
+    <string name="stage_words_match">Matching</string>
+    <string name="level_status_closed">Locked</string>
+    <string name="level_closed_badge">Locked for now</string>
+    <string name="level_opens_after_abv">Opens after level “A, B, V”</string>
+    <string name="level_opens_after_previous">Finish the previous level first</string>
+    <string name="ex_match_title">Match the pairs</string>
+    <string name="ex_match_hint">Tap a video, then a word</string>
+    <string name="ex_true_false_title">Is this the sign “%1$s”?</string>
+    <string name="ex_yes">Yes</string>
+    <string name="ex_no">No</string>
+    <string name="ex_quick_title">Quick round</string>
+    <string name="result_xp_bonus">Bonus x%1$d XP</string>
+    <string name="chapter_unlocked_title">New chapter unlocked!</string>
+    <string name="chapter_unlocked_subtitle">Chapter 2 “First words”</string>
+    <string name="chapter_unlocked_teaser_word">Hello</string>
+    <string name="chapter_unlocked_teaser">In 2 minutes you can do this too</string>
+    <string name="chapter_unlocked_learn">Learn the first word</string>
+    <string name="chapter_unlocked_letters">Continue letters</string>
+    <string name="ach_first_words_intro">Introductions</string>
+    <string name="ach_first_words_intro_desc">Say “Hi, my name is…”: finish the “First words” chapter</string>
+    <string name="reminder_text_words">Yesterday you learned A, B, V. Today say “hello” in RSL</string>
 </resources>

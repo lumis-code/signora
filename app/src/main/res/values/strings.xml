@@ -475,4 +475,27 @@
         <item quantity="many">%d уроков</item>
         <item quantity="other">%d урока</item>
     </plurals>
+    <!-- Глава 2 «Первые слова» -->
+    <string name="stage_words_recognize">Различаем жесты</string>
+    <string name="stage_words_match">Соединяем</string>
+    <string name="level_status_closed">Закрыто</string>
+    <string name="level_closed_badge">Пока закрыто</string>
+    <string name="level_opens_after_abv">Откроется после уровня «А, Б, В»</string>
+    <string name="level_opens_after_previous">Сначала пройди прошлый уровень</string>
+    <string name="ex_match_title">Соедини пары</string>
+    <string name="ex_match_hint">Нажми на видео, потом на слово</string>
+    <string name="ex_true_false_title">Это жест «%1$s»?</string>
+    <string name="ex_yes">Да</string>
+    <string name="ex_no">Нет</string>
+    <string name="ex_quick_title">Быстрый раунд</string>
+    <string name="result_xp_bonus">Бонус x%1$d XP</string>
+    <string name="chapter_unlocked_title">Новая глава открыта!</string>
+    <string name="chapter_unlocked_subtitle">Глава 2 «Первые слова»</string>
+    <string name="chapter_unlocked_teaser_word">Привет</string>
+    <string name="chapter_unlocked_teaser">Через 2 минуты ты сможешь так же</string>
+    <string name="chapter_unlocked_learn">Выучить первое слово</string>
+    <string name="chapter_unlocked_letters">Продолжить буквы</string>
+    <string name="ach_first_words_intro">Знакомство</string>
+    <string name="ach_first_words_intro_desc">Скажи «Привет, меня зовут…»: пройди главу «Первые слова»</string>
+    <string name="reminder_text_words">Вчера ты выучил А, Б, В. Сегодня скажи «привет» на РЖЯ</string>
 </resources>

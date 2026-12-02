@@ -22,6 +22,7 @@ import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.AutoStories
+import androidx.compose.material.icons.filled.Waving
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.EventRepeat
@@ -81,6 +82,7 @@ fun AchievementDef.icon(): ImageVector = when (id) {
     "learning_enthusiast" -> Icons.Filled.WorkspacePremium
     "first_five" -> Icons.Filled.PanTool
     "alphabet_explorer" -> Icons.Filled.SortByAlpha
+    "first_words_intro" -> Icons.Filled.Waving
     "first_day" -> Icons.Filled.WbSunny
     "streak_3" -> Icons.Filled.LocalFireDepartment
     "streak_7" -> Icons.Filled.Whatshot
@@ -103,6 +105,7 @@ private fun names(id: String): Pair<Int, Int> = when (id) {
     "learning_enthusiast" -> R.string.ach_learning_enthusiast to R.string.ach_learning_enthusiast_desc
     "first_five" -> R.string.ach_first_five to R.string.ach_first_five_desc
     "alphabet_explorer" -> R.string.ach_alphabet_explorer to R.string.ach_alphabet_explorer_desc
+    "first_words_intro" -> R.string.ach_first_words_intro to R.string.ach_first_words_intro_desc
     "first_day" -> R.string.ach_first_day to R.string.ach_first_day_desc
     "streak_3" -> R.string.ach_streak_3 to R.string.ach_streak_3_desc
     "streak_7" -> R.string.ach_streak_7 to R.string.ach_streak_7_desc

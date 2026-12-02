@@ -33,13 +33,22 @@ class AchievementRulesTest {
         AchievementRules.newlyUnlocked(stats(runs, frozen, goal), already).map { it.id }.toSet()
 
     @Test
-    fun `каталог - 19 достижений, id и награды не менялись`() {
+    fun `каталог - 20 достижений (+ «Знакомство»), id и награды не менялись`() {
         val all = AchievementCatalog.all
-        assertEquals(19, all.size)
+        assertEquals(20, all.size)
         assertEquals(all.size, all.map { it.id }.toSet().size)
-        assertEquals(2150, all.sumOf { it.reward })
+        assertEquals(2250, all.sumOf { it.reward })
+        assertEquals(100, AchievementCatalog.byId("first_words_intro")!!.reward)
         assertEquals(25, AchievementCatalog.byId("first_steps")!!.reward)
         assertEquals(300, AchievementCatalog.byId("xp_5000")!!.reward)
+    }
+
+    @Test
+    fun `значок «Знакомство» - за последний уровень главы 2`() {
+        val before = listOf(run("alphabet-01", day0), run("words-01", day0, hour = 13), run("words-05", day0, hour = 14))
+        assertFalse("first_words_intro" in unlocked(before))
+        assertTrue("first_words_intro" in unlocked(before + run("words-06", day0, hour = 15)))
+        assertFalse("first_words_intro" in unlocked(before + run("words-06", day0, hour = 15), already = setOf("first_words_intro")))
     }
 
     @Test

@@ -24,6 +24,10 @@ sealed interface Answer {
     data object Practiced : Answer
     /** Conversation: сколько ходов ученик ответил неверно. */
     data class Dialog(val mistakes: Int) : Answer
+    /** MatchPairs / QuickRound: в каких словах ученик ошибся (пусто — без ошибок). */
+    data class Items(val wrongItemIds: List<String>) : Answer
+    /** TrueFalse: «Да, это оно» / «Нет». */
+    data class YesNo(val yes: Boolean) : Answer
 }
 
 data class Grade(
@@ -40,6 +44,11 @@ data class Grade(
     val hints: List<String> = emptyList(),
     /** Ответ проверил распознаватель (ИИ), а не сам ученик. */
     val aiChecked: Boolean = false,
+    /**
+     * Задание из нескольких слов (пары, быстрый раунд): в каких словах ошибка.
+     * null — ошибка относится ко всем словам задания.
+     */
+    val wrongItemIds: List<String>? = null,
 )
 
 /** Проверяет ответ. Чистая функция, отдельно от экранов. */
@@ -68,6 +77,19 @@ object Grader {
             Answer.Practiced -> Grade(correct = true, unchecked = true)
             else -> Grade(correct = false, skipped = true)
         }
+        is Exercise.MatchPairs -> {
+            val wrong = (answer as? Answer.Items)?.wrongItemIds?.distinct() ?: exercise.itemIds
+            Grade(correct = wrong.isEmpty(), wrongItemIds = wrong)
+        }
+        is Exercise.QuickRound -> {
+            val wrong = (answer as? Answer.Items)?.wrongItemIds?.distinct() ?: exercise.itemIds
+            val words = exercise.items.filter { it.itemId in wrong }.joinToString(", ") { it.answer }
+            Grade(correct = wrong.isEmpty(), wrongItemIds = wrong, correctAnswer = words.ifEmpty { null })
+        }
+        is Exercise.TrueFalse -> {
+            val yes = (answer as? Answer.YesNo)?.yes
+            Grade(correct = yes != null && yes == exercise.isMatch, correctAnswer = exercise.answer)
+        }
         is Exercise.Conversation -> {
             // Диалог доведён до конца = засчитан. Исправленные по ходу ошибки
             // уменьшают XP и точность, но диалог не повторяется заново.
@@ -87,7 +109,7 @@ object XpRules {
     fun base(exercise: Exercise): Int = when (exercise) {
         is Exercise.WatchLearn, is Exercise.LetterIntro, is Exercise.WordIntro -> 2
         is Exercise.MaterialPending -> 0
-        is Exercise.Practice -> 15
+        is Exercise.Practice, is Exercise.MatchPairs, is Exercise.QuickRound -> 15
         else -> 10
     }
 

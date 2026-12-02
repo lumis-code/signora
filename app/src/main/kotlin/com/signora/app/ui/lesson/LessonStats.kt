@@ -161,6 +161,8 @@ fun StageHeader(stage: LessonStage, level: LevelInfo?, modifier: Modifier = Modi
             LessonStage.PRACTICE -> R.string.stage_practice
             LessonStage.REVIEW -> R.string.stage_review
             LessonStage.WORDS_LEARN -> R.string.stage_words_learn
+            LessonStage.WORDS_RECOGNIZE -> R.string.stage_words_recognize
+            LessonStage.WORDS_MATCH -> R.string.stage_words_match
             LessonStage.WORDS_PRACTICE -> R.string.stage_words_practice
             LessonStage.WORDS_REVIEW -> R.string.stage_words_review
         },

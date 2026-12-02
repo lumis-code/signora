@@ -23,9 +23,9 @@ enum class LessonStage(
 ) {
     // Уровень алфавита.
     LEARN(1, 5), RECOGNIZE(2, 5, true), PRACTICE(3, 5), REVIEW(4, 5, true),
-    // Глава из слов: слово за словом «новый жест» → «покажите жест», в конце повторение.
-    // Без номеров этапов ([total] = 0): этапы чередуются по словам.
-    WORDS_LEARN(0, 0), WORDS_PRACTICE(0, 0), WORDS_REVIEW(0, 0, true),
+    // Глава из слов: знакомство → различаем → соединяем → камера → повторение прошлого.
+    // Без номеров этапов на экране ([total] = 0).
+    WORDS_LEARN(0, 0), WORDS_RECOGNIZE(0, 0, true), WORDS_MATCH(0, 0, true), WORDS_PRACTICE(0, 0), WORDS_REVIEW(0, 0, true),
 }
 
 /**

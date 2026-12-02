@@ -1,123 +1,15 @@
 {
   "format": 1,
-  "version": 1,
+  "version": 2,
   "id": "first-words",
   "language": "rsl",
   "title": "Первые слова",
-  "note": "ЧЕРНОВИК (DRAFT). Временный список слов главы: id, слово, короткий перевод. Жесты РЖЯ здесь НЕ описаны и не проверены носителями; видео нет — его добавит Акбота. Поля meaning/example — справочные черновики, в уроке не показываются. Инструкция: app/docs/first-words.md",
+  "note": "ЧЕРНОВИК (DRAFT). Список слов главы 2 из «Методики двух глав MVP» (выбран 2026-12-02). Жесты РЖЯ здесь НЕ описаны и не проверены носителями; видео нет. 13 из 15 слов есть в датасете Slovo (нет «нет» и «спасибо»). Поля meaning/example — справочные, в уроке не показываются. Инструкция: app/docs/first-words.md",
   "words": [
-    {
-      "id": "pron_ya",
-      "word": "Я",
-      "translation": "I",
-      "category": "pronoun",
-      "meaning": "Так человек говорит о самом себе.",
-      "example": "«Я учу жестовый язык».",
-      "explanation": null,
-      "status": "DRAFT",
-      "author": null,
-      "source": null,
-      "gesture": {
-        "signId": null,
-        "explanation": null,
-        "validated": false,
-        "validatedBy": null
-      },
-      "media": {
-        "video": null,
-        "poster": null,
-        "source": null
-      },
-      "recognition": {
-        "classId": null
-      },
-      "materials": []
-    },
-    {
-      "id": "pron_ty",
-      "word": "Ты",
-      "translation": "you (informal)",
-      "category": "pronoun",
-      "meaning": "Так обращаются к собеседнику на «ты».",
-      "example": "«Ты придёшь завтра?»",
-      "explanation": null,
-      "status": "DRAFT",
-      "author": null,
-      "source": null,
-      "gesture": {
-        "signId": null,
-        "explanation": null,
-        "validated": false,
-        "validatedBy": null
-      },
-      "media": {
-        "video": null,
-        "poster": null,
-        "source": null
-      },
-      "recognition": {
-        "classId": null
-      },
-      "materials": []
-    },
-    {
-      "id": "pron_on",
-      "word": "Он",
-      "translation": "he",
-      "category": "pronoun",
-      "meaning": "Так говорят о мужчине или мальчике, о котором идёт речь.",
-      "example": "«Это мой брат. Он учится в школе».",
-      "explanation": null,
-      "status": "DRAFT",
-      "author": null,
-      "source": null,
-      "gesture": {
-        "signId": null,
-        "explanation": null,
-        "validated": false,
-        "validatedBy": null
-      },
-      "media": {
-        "video": null,
-        "poster": null,
-        "source": null
-      },
-      "recognition": {
-        "classId": null
-      },
-      "materials": []
-    },
-    {
-      "id": "pron_ona",
-      "word": "Она",
-      "translation": "she",
-      "category": "pronoun",
-      "meaning": "Так говорят о женщине или девочке, о которой идёт речь.",
-      "example": "«Это моя сестра. Она работает врачом».",
-      "explanation": null,
-      "status": "DRAFT",
-      "author": null,
-      "source": null,
-      "gesture": {
-        "signId": null,
-        "explanation": null,
-        "validated": false,
-        "validatedBy": null
-      },
-      "media": {
-        "video": null,
-        "poster": null,
-        "source": null
-      },
-      "recognition": {
-        "classId": null
-      },
-      "materials": []
-    },
     {
       "id": "greet_privet",
       "word": "Привет",
-      "translation": "hi (informal)",
+      "translation": "hi",
       "category": "greeting",
       "meaning": "Неформальное приветствие: так здороваются с другом.",
       "example": "«Привет! Как дела?»",
@@ -169,93 +61,12 @@
       "materials": []
     },
     {
-      "id": "greet_zdravstvuyte",
-      "word": "Здравствуйте",
-      "translation": "hello (formal)",
-      "category": "greeting",
-      "meaning": "Вежливое приветствие: так здороваются со взрослым или незнакомым человеком.",
-      "example": "«Здравствуйте! Можно войти?»",
-      "explanation": null,
-      "status": "DRAFT",
-      "author": null,
-      "source": null,
-      "gesture": {
-        "signId": null,
-        "explanation": null,
-        "validated": false,
-        "validatedBy": null
-      },
-      "media": {
-        "video": null,
-        "poster": null,
-        "source": null
-      },
-      "recognition": {
-        "classId": null
-      },
-      "materials": []
-    },
-    {
-      "id": "polite_spasibo",
-      "word": "Спасибо",
-      "translation": "thank you",
-      "category": "politeness",
-      "meaning": "Так благодарят за помощь, подарок или услугу.",
-      "example": "«Спасибо за помощь!»",
-      "explanation": null,
-      "status": "DRAFT",
-      "author": null,
-      "source": null,
-      "gesture": {
-        "signId": null,
-        "explanation": null,
-        "validated": false,
-        "validatedBy": null
-      },
-      "media": {
-        "video": null,
-        "poster": null,
-        "source": null
-      },
-      "recognition": {
-        "classId": null
-      },
-      "materials": []
-    },
-    {
-      "id": "polite_pozhaluysta",
-      "word": "Пожалуйста",
-      "translation": "please / you’re welcome",
-      "category": "politeness",
-      "meaning": "Так вежливо просят о чём-то, а ещё так отвечают на «спасибо».",
-      "example": "«Дай, пожалуйста, ручку». — «Спасибо!» — «Пожалуйста!»",
-      "explanation": null,
-      "status": "DRAFT",
-      "author": null,
-      "source": null,
-      "gesture": {
-        "signId": null,
-        "explanation": null,
-        "validated": false,
-        "validatedBy": null
-      },
-      "media": {
-        "video": null,
-        "poster": null,
-        "source": null
-      },
-      "recognition": {
-        "classId": null
-      },
-      "materials": []
-    },
-    {
-      "id": "polite_izvini",
-      "word": "Извини",
-      "translation": "sorry",
-      "category": "politeness",
-      "meaning": "Так просят прощения у друга или знакомого.",
-      "example": "«Извини, я опоздал».",
+      "id": "resp_horosho",
+      "word": "Хорошо",
+      "translation": "okay, fine",
+      "category": "response",
+      "meaning": "Так говорят, что всё в порядке или что вы не против предложения.",
+      "example": "«Встретимся в пять?» — «Хорошо».",
       "explanation": null,
       "status": "DRAFT",
       "author": null,
@@ -331,12 +142,255 @@
       "materials": []
     },
     {
-      "id": "resp_horosho",
-      "word": "Хорошо",
-      "translation": "okay, fine",
-      "category": "response",
-      "meaning": "Так говорят, что всё в порядке или что вы не против предложения.",
-      "example": "«Встретимся в пять?» — «Хорошо».",
+      "id": "polite_spasibo",
+      "word": "Спасибо",
+      "translation": "thank you",
+      "category": "politeness",
+      "meaning": "Так благодарят за помощь, подарок или услугу.",
+      "example": "«Спасибо за помощь!»",
+      "explanation": null,
+      "status": "DRAFT",
+      "author": null,
+      "source": null,
+      "gesture": {
+        "signId": null,
+        "explanation": null,
+        "validated": false,
+        "validatedBy": null
+      },
+      "media": {
+        "video": null,
+        "poster": null,
+        "source": null
+      },
+      "recognition": {
+        "classId": null
+      },
+      "materials": []
+    },
+    {
+      "id": "pron_ya",
+      "word": "Я",
+      "translation": "I",
+      "category": "pronoun",
+      "meaning": "Так человек говорит о самом себе.",
+      "example": "«Я учу жестовый язык».",
+      "explanation": null,
+      "status": "DRAFT",
+      "author": null,
+      "source": null,
+      "gesture": {
+        "signId": null,
+        "explanation": null,
+        "validated": false,
+        "validatedBy": null
+      },
+      "media": {
+        "video": null,
+        "poster": null,
+        "source": null
+      },
+      "recognition": {
+        "classId": null
+      },
+      "materials": []
+    },
+    {
+      "id": "pron_ty",
+      "word": "Ты",
+      "translation": "you (informal)",
+      "category": "pronoun",
+      "meaning": "Так обращаются к собеседнику на «ты».",
+      "example": "«Ты придёшь завтра?»",
+      "explanation": null,
+      "status": "DRAFT",
+      "author": null,
+      "source": null,
+      "gesture": {
+        "signId": null,
+        "explanation": null,
+        "validated": false,
+        "validatedBy": null
+      },
+      "media": {
+        "video": null,
+        "poster": null,
+        "source": null
+      },
+      "recognition": {
+        "classId": null
+      },
+      "materials": []
+    },
+    {
+      "id": "word_imya",
+      "word": "Имя",
+      "translation": "name",
+      "category": "person",
+      "meaning": "То, как зовут человека.",
+      "example": "«Моё имя — Алия».",
+      "explanation": null,
+      "status": "DRAFT",
+      "author": null,
+      "source": null,
+      "gesture": {
+        "signId": null,
+        "explanation": null,
+        "validated": false,
+        "validatedBy": null
+      },
+      "media": {
+        "video": null,
+        "poster": null,
+        "source": null
+      },
+      "recognition": {
+        "classId": null
+      },
+      "materials": []
+    },
+    {
+      "id": "q_chto",
+      "word": "Что",
+      "translation": "what",
+      "category": "question",
+      "meaning": "Вопрос о предмете или действии.",
+      "example": "«Что это?»",
+      "explanation": null,
+      "status": "DRAFT",
+      "author": null,
+      "source": null,
+      "gesture": {
+        "signId": null,
+        "explanation": null,
+        "validated": false,
+        "validatedBy": null
+      },
+      "media": {
+        "video": null,
+        "poster": null,
+        "source": null
+      },
+      "recognition": {
+        "classId": null
+      },
+      "materials": []
+    },
+    {
+      "id": "q_kto",
+      "word": "Кто",
+      "translation": "who",
+      "category": "question",
+      "meaning": "Вопрос о человеке.",
+      "example": "«Кто это?»",
+      "explanation": null,
+      "status": "DRAFT",
+      "author": null,
+      "source": null,
+      "gesture": {
+        "signId": null,
+        "explanation": null,
+        "validated": false,
+        "validatedBy": null
+      },
+      "media": {
+        "video": null,
+        "poster": null,
+        "source": null
+      },
+      "recognition": {
+        "classId": null
+      },
+      "materials": []
+    },
+    {
+      "id": "q_pochemu",
+      "word": "Почему",
+      "translation": "why",
+      "category": "question",
+      "meaning": "Вопрос о причине.",
+      "example": "«Почему ты не пришёл?»",
+      "explanation": null,
+      "status": "DRAFT",
+      "author": null,
+      "source": null,
+      "gesture": {
+        "signId": null,
+        "explanation": null,
+        "validated": false,
+        "validatedBy": null
+      },
+      "media": {
+        "video": null,
+        "poster": null,
+        "source": null
+      },
+      "recognition": {
+        "classId": null
+      },
+      "materials": []
+    },
+    {
+      "id": "people_drug",
+      "word": "Друг",
+      "translation": "friend",
+      "category": "person",
+      "meaning": "Близкий человек, с которым дружат.",
+      "example": "«Это мой друг».",
+      "explanation": null,
+      "status": "DRAFT",
+      "author": null,
+      "source": null,
+      "gesture": {
+        "signId": null,
+        "explanation": null,
+        "validated": false,
+        "validatedBy": null
+      },
+      "media": {
+        "video": null,
+        "poster": null,
+        "source": null
+      },
+      "recognition": {
+        "classId": null
+      },
+      "materials": []
+    },
+    {
+      "id": "feel_rad",
+      "word": "Рад",
+      "translation": "glad",
+      "category": "feeling",
+      "meaning": "Так говорят, когда приятно или радостно.",
+      "example": "«Рад тебя видеть».",
+      "explanation": null,
+      "status": "DRAFT",
+      "author": null,
+      "source": null,
+      "gesture": {
+        "signId": null,
+        "explanation": null,
+        "validated": false,
+        "validatedBy": null
+      },
+      "media": {
+        "video": null,
+        "poster": null,
+        "source": null
+      },
+      "recognition": {
+        "classId": null
+      },
+      "materials": []
+    },
+    {
+      "id": "verb_znat",
+      "word": "Знать",
+      "translation": "to know",
+      "category": "verb",
+      "meaning": "Иметь сведения о чём-то.",
+      "example": "«Я знаю это слово».",
       "explanation": null,
       "status": "DRAFT",
       "author": null,
@@ -361,43 +415,51 @@
   "levels": [
     {
       "id": "words-01",
-      "title": "Местоимения",
-      "words": [
-        "pron_ya",
-        "pron_ty",
-        "pron_on",
-        "pron_ona"
-      ]
-    },
-    {
-      "id": "words-02",
-      "title": "Приветствия",
+      "title": "Приветствие",
       "words": [
         "greet_privet",
         "greet_poka",
-        "greet_zdravstvuyte"
-      ]
-    },
-    {
-      "id": "words-03",
-      "title": "Вежливость",
-      "words": [
-        "polite_spasibo",
-        "polite_pozhaluysta",
-        "polite_izvini"
-      ]
-    },
-    {
-      "id": "words-04",
-      "title": "Простые ответы",
-      "words": [
-        "resp_da",
-        "resp_net",
         "resp_horosho"
       ]
     },
     {
+      "id": "words-02",
+      "title": "Да и нет",
+      "words": [
+        "resp_da",
+        "resp_net",
+        "polite_spasibo"
+      ]
+    },
+    {
+      "id": "words-03",
+      "title": "Я и ты",
+      "words": [
+        "pron_ya",
+        "pron_ty",
+        "word_imya"
+      ]
+    },
+    {
+      "id": "words-04",
+      "title": "Вопросы",
+      "words": [
+        "q_chto",
+        "q_kto",
+        "q_pochemu"
+      ]
+    },
+    {
       "id": "words-05",
+      "title": "Знакомство",
+      "words": [
+        "people_drug",
+        "feel_rad",
+        "verb_znat"
+      ]
+    },
+    {
+      "id": "words-06",
       "title": "Повторение",
       "words": [],
       "review": true

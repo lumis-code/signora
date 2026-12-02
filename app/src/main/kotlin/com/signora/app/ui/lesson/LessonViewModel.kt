@@ -19,6 +19,7 @@ import com.signora.app.domain.session.Grade
 import com.signora.app.domain.session.LessonResult
 import com.signora.app.domain.session.LessonSession
 import com.signora.app.domain.session.ReplayXp
+import com.signora.app.domain.plan.ChapterGate
 import com.signora.app.recognition.SignCheck
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -60,6 +61,13 @@ sealed interface LessonUi {
         val award: ReplayXp.Award? = null,
         /** Достижения, открытые этим уроком (показываем плашкой на итоге, без диалога). */
         val newAchievements: List<AchievementDef> = emptyList(),
+        /**
+         * Этим прохождением открылась глава 2 (первый раз пройден уровень «А, Б, В»):
+         * после итога показываем экран «Новая глава открыта!».
+         */
+        val chapterUnlocked: Boolean = false,
+        /** XP за это прохождение умножены (бонус за первый уровень главы 2). */
+        val xpMultiplier: Int = 1,
     ) : LessonUi
 }
 
@@ -195,7 +203,8 @@ class LessonViewModel(
         val result = s.result()
         val isReview = s.lesson.id.endsWith(LessonResult.REVIEW_SUFFIX)
         // Итог показываем по уроку этой попытки (порядок и варианты — как их видел ученик).
-        val finished = LessonUi.Finished(if (isReview) baseLesson ?: s.lesson else s.lesson, result, isReview)
+        val multiplier = if (isReview) 1 else ChapterGate.xpMultiplier(result.lessonId)
+        val finished = LessonUi.Finished(if (isReview) baseLesson ?: s.lesson else s.lesson, result, isReview, xpMultiplier = multiplier)
         _ui.value = finished
         // NonCancellable: если ученик сразу закроет экран итога, прохождение всё равно запишется.
         viewModelScope.launch(NonCancellable) {
@@ -205,7 +214,8 @@ class LessonViewModel(
                     language = result.language,
                     startedAtMs = result.startedAtMs,
                     finishedAtMs = result.finishedAtMs,
-                    xp = result.xp,
+                    // Бонус x2 действует только на первое прохождение: повтор и так даёт 0 (ReplayXp).
+                    xp = result.xp * multiplier,
                     correctFirstTry = result.correctFirstTry,
                     graded = result.graded,
                     legacyIds = if (isReview) emptySet() else legacyIds,
@@ -213,7 +223,8 @@ class LessonViewModel(
             )
             // Сначала запись прохождения (выше), потом проверка достижений по уже записанным данным.
             val unlocked = achievements?.let { repo -> runCatching { repo.evaluate() }.getOrDefault(emptyList()) }.orEmpty()
-            if (_ui.value === finished) _ui.value = finished.copy(award = award, newAchievements = unlocked)
+            val opened = !isReview && result.lessonId == ChapterGate.GATE_LEVEL && award.kind == ReplayXp.Kind.First
+            if (_ui.value === finished) _ui.value = finished.copy(award = award, newAchievements = unlocked, chapterUnlocked = opened)
         }
     }
 

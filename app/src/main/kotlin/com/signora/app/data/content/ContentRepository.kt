@@ -71,7 +71,7 @@ class AssetContentRepository(
         val level = course?.let { LevelLessonBuilder.findLevel(it, id) }
         if (level != null) return LevelLessonBuilder.build(level.first, level.second, course.language, materials(), recognizableSignIds())
         // Уровень главы из слов: собираем из словаря (content/vocabulary).
-        vocabularies().firstOrNull { v -> v.levels.any { it.id == id } }?.let { return VocabularyLessonBuilder.build(it, id) }
+        vocabularies().firstOrNull { v -> v.levels.any { it.id == id } }?.let { return VocabularyLessonBuilder.build(it, id, recognizableSignIds()) }
         return file(id)
     }
 

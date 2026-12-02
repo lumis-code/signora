@@ -47,7 +47,9 @@ object PlanGenerator {
         completedLessonIds: Set<String>,
     ): LearningPlan {
         // Уровни из букв учитываем по их буквам (см. levelSets).
-        val (available, completed) = levelSets(course, availableLessonIds, completedLessonIds)
+        val (allAvailable, completed) = levelSets(course, availableLessonIds, completedLessonIds)
+        // Закрытые уровни главы 2 (ChapterGate) в план не попадают.
+        val available = allAvailable - ChapterGate.locked(course, completed)
         val modules = course.modules
         val start = profile.placement?.startModuleId?.let { id -> modules.firstOrNull { it.id == id } }
             ?: modules.first()
@@ -73,7 +75,7 @@ object PlanGenerator {
 
         return LearningPlan(
             startModule = start,
-            nextLessonId = next?.id,
+            nextLessonId = ChapterGate.interleave(course, available, completed, next?.id),
             lessonsPerDay = lessonsPerDay(profile.dailyGoal),
             focusModules = focus,
         )

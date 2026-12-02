@@ -62,6 +62,51 @@ object AttemptOrder {
             e.copy(options = options)
         }
         is Exercise.ChooseSign -> e.copy(options = e.options.distinctBy { it.signId }.shuffled(rng))
+        is Exercise.MatchPairs -> e.copy(pairs = e.pairs.shuffled(rng), words = e.words.shuffled(rng))
+        is Exercise.QuickRound -> e.copy(items = e.items.shuffled(rng).map { it.copy(options = it.options.distinct().shuffled(rng)) })
         else -> e
     }
+
+    /**
+     * Вариант задания для повтора после ошибки ([attempt] ≥ 2): варианты перемешаны заново,
+     * верный ответ стоит на другом месте, чем в прошлый раз.
+     * - «Соедини пары» — обе колонки в новом порядке;
+     * - «Быстрый раунд» — только слова, где была ошибка ([wrongItemIds]);
+     * - «Верно или нет» — рядом с видео другое слово, чем в прошлый раз.
+     */
+    fun retryVariant(e: Exercise, previous: Exercise, rng: Random, wrongItemIds: Collection<String>?): Exercise = when (e) {
+        is Exercise.Recognize -> {
+            val before = (previous as? Exercise.Recognize)?.options?.indexOf(e.answer) ?: -1
+            e.copy(options = moveAnswer(e.options.distinct().shuffled(rng), e.answer, before))
+        }
+        is Exercise.ChooseSign -> {
+            val before = (previous as? Exercise.ChooseSign)?.options?.indexOfFirst { it.signId == e.answerSignId } ?: -1
+            val shuffled = e.options.distinctBy { it.signId }.shuffled(rng)
+            val answer = shuffled.first { it.signId == e.answerSignId }
+            e.copy(options = moveAnswer(shuffled, answer, before))
+        }
+        is Exercise.MatchPairs -> {
+            val prev = previous as? Exercise.MatchPairs
+            var pairs = e.pairs.shuffled(rng)
+            var words = e.words.shuffled(rng)
+            if (prev != null && pairs.size > 1 && pairs == prev.pairs) pairs = pairs.drop(1) + pairs.first()
+            if (prev != null && words.size > 1 && words == prev.words) words = words.drop(1) + words.first()
+            e.copy(pairs = pairs, words = words)
+        }
+        is Exercise.QuickRound -> {
+            val keep = wrongItemIds?.toSet().orEmpty()
+            val items = e.items.filter { keep.isEmpty() || it.itemId in keep }.ifEmpty { e.items }
+            e.copy(items = items.shuffled(rng).map { it.copy(options = it.options.distinct().shuffled(rng)) })
+        }
+        is Exercise.TrueFalse -> {
+            val last = (previous as? Exercise.TrueFalse)?.shown ?: e.shown
+            val choices = (e.alternatives + e.answer).distinct().filter { it != last }
+            if (choices.isEmpty()) e else e.copy(shown = choices[rng.nextInt(choices.size)])
+        }
+        else -> e
+    }
+
+    /** Если верный ответ остался на прежнем месте [before] — сдвинуть варианты на одну позицию. */
+    private fun <T> moveAnswer(options: List<T>, answer: T, before: Int): List<T> =
+        if (options.size > 1 && options.indexOf(answer) == before) options.drop(1) + options.first() else options
 }

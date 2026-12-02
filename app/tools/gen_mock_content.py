@@ -117,9 +117,9 @@ def first_words():
     # чтобы id и названия уровней были в одном месте. Сами слова в курс не копируем.
     vocab = json.loads((ROOT / "content" / "vocabulary" / "first-words.json").read_text(encoding="utf-8"))
     return {"id": "first-words", "title": vocab["title"],
-            "description": "Местоимения, приветствия, вежливость и простые ответы: значение слов",
+            "description": "Приветствия, да и нет, я и ты, вопросы и знакомство. Открывается после уровня «А, Б, В»",
             "goals": ["COMMUNICATION", "PERSONAL", "WORK", "EDUCATION"], "stub": False,
-            "outcomes": ["Понимать значение первых слов", "Различать похожие слова по ситуации"],
+            "outcomes": ["Узнавать 15 первых слов по жесту", "Соединять жест и слово", "Сказать «Привет, меня зовут…» (значок «Знакомство»)"],
             "lessons": [{"id": l["id"], "title": l["title"]} for l in vocab["levels"]]}
 
 
