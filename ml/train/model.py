@@ -151,3 +151,21 @@ def build_model(num_classes: int, frames: int = 32, width: int = 128, dropout: f
     x = layers.Dropout(dropout)(x)
     outputs = layers.Dense(num_classes, activation="softmax", name="probs")(x)
     return keras.Model(inputs, outputs, name=f"sign_classifier_{arch}")
+
+
+def transfer_weights(src: keras.Model, dst: keras.Model) -> int:
+    """Копирует веса из предобученной модели во все слои, кроме последнего (классы другие).
+
+    Модели должны быть одной архитектуры (arch, width, frames). Возвращает число скопированных слоёв.
+    """
+    if len(src.layers) != len(dst.layers):
+        raise ValueError("разные архитектуры: другое число слоёв")
+    copied = 0
+    for a, b in zip(src.layers[:-1], dst.layers[:-1]):
+        wa, wb = a.get_weights(), b.get_weights()
+        if [w.shape for w in wa] != [w.shape for w in wb]:
+            raise ValueError(f"разные формы весов в слое {b.name}")
+        if wa:
+            b.set_weights(wa)
+            copied += 1
+    return copied

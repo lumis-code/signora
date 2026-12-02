@@ -145,6 +145,11 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--test-fraction", type=float, default=None,
                         help="не брать train/test из разметки, а отложить в тест эту долю людей "
                              "(одних и тех же при любом --seed). Для слов Slovo: там деление не по людям")
+    parser.add_argument("--init-from", type=Path, default=None,
+                        help="model.keras предобученной модели той же архитектуры: взять все слои, кроме последнего")
+    parser.add_argument("--exclude-users", type=Path, default=None,
+                        help="test_users.json другого запуска: видео этих людей не брать совсем "
+                             "(чтобы предобучение не видело тест модели слов)")
     parser.add_argument("--limit", type=int, default=None, help="взять только первые N видео (для проверки)")
     parser.add_argument("--seed", type=int, default=0)
     args = parser.parse_args(argv)
@@ -159,6 +164,10 @@ def main(argv: Optional[list[str]] = None) -> int:
         print("Нет данных: проверьте --landmarks и --annotations", file=sys.stderr)
         return 1
 
+    if args.exclude_users:
+        excluded = set(json.loads(args.exclude_users.read_text(encoding="utf-8")))
+        data = data.subset(~np.isin(data.users, list(excluded)))
+        print(f"Без людей из {args.exclude_users}: осталось {len(data)} видео")
     if args.test_fraction:
         data.is_train = ~split_by_user(data.users, args.test_fraction, seed=12345)
     train_all, test = data.subset(data.is_train), data.subset(~data.is_train)
@@ -172,6 +181,10 @@ def main(argv: Optional[list[str]] = None) -> int:
     from ml.train.model import build_model  # тянет TensorFlow, поэтому импорт здесь
 
     model = build_model(len(data.classes), frames=args.frames, width=args.width, arch=args.arch)
+    if args.init_from:
+        from ml.train.model import transfer_weights
+        copied = transfer_weights(keras.models.load_model(args.init_from), model)
+        print(f"Веса из {args.init_from}: {copied} слоёв")
     steps = int(np.ceil(len(train) / args.batch_size)) * args.epochs
     schedule = keras.optimizers.schedules.CosineDecay(args.lr, decay_steps=steps, alpha=0.05)
     model.compile(
@@ -194,6 +207,8 @@ def main(argv: Optional[list[str]] = None) -> int:
     minutes = (time.time() - started) / 60
 
     model.save(args.out / "model.keras")
+    (args.out / "test_users.json").write_text(
+        json.dumps(sorted(set(test.users.tolist())), ensure_ascii=False), encoding="utf-8")
     eval_set = test if len(test) else val
     eval_name = "test" if len(test) else "val"
     probs = predict(model, eval_set, args.frames)
