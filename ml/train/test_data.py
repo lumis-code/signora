@@ -164,3 +164,20 @@ def test_load_dataset_merges_several_annotations(tmp_path):
     assert d.ids == ["v1", "v2", "v3", "v5"]
     assert d.is_train.tolist() == [True, False, False, False]
     assert d.source.tolist() == [0, 0, 1, 1]
+
+
+def test_load_dataset_label_map_renames_and_filters(tmp_path):
+    """Карта слов: берём только нужные жесты Slovo и называем их нашими словами."""
+    (tmp_path / "npy").mkdir()
+    for name in ("v1", "v2", "v3"):
+        np.save(tmp_path / "npy" / f"{name}.npy", seq(10))
+    ann = tmp_path / "slovo.csv"
+    ann.write_text("attachment_id\ttext\tuser_id\ttrain\n"
+                   "v1\tблагодарность\tu1\tTrue\nv2\tПривет!\tu1\tTrue\nv3\tкошка\tu2\tFalse\n", encoding="utf-8")
+    words = tmp_path / "words.csv"
+    words.write_text("word,slovo_label,status,note\nспасибо,благодарность,замена,\nпривет,Привет!,slovo,\n",
+                     encoding="utf-8")
+    d = load_dataset(tmp_path / "npy", ann, label_map=words)
+    assert d.classes == ["привет", "спасибо"]
+    assert d.ids == ["v1", "v2"]
+    assert [d.classes[i] for i in d.labels] == ["спасибо", "привет"]

@@ -139,6 +139,9 @@ def main(argv: Optional[list[str]] = None) -> int:
                         help="для выбора порога: чужой жест в среднем проходит не чаще этого")
     parser.add_argument("--max-pair-false-accept", type=float, default=0.6,
                         help="для выбора порога: самая похожая чужая буква проходит не чаще этого")
+    parser.add_argument("--label-map", type=Path, default=None,
+                        help="CSV word,slovo_label: обучать только на этих жестах под нашими словами "
+                             "(ml/datasets/words_ch2.csv)")
     parser.add_argument("--limit", type=int, default=None, help="взять только первые N видео (для проверки)")
     parser.add_argument("--seed", type=int, default=0)
     args = parser.parse_args(argv)
@@ -147,7 +150,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     keras.utils.set_random_seed(args.seed)
     args.out.mkdir(parents=True, exist_ok=True)
 
-    data = load_dataset(args.landmarks, args.annotations, limit=args.limit)
+    data = load_dataset(args.landmarks, args.annotations, limit=args.limit, label_map=args.label_map)
     print(f"Видео: {len(data)}, классов: {len(data.classes)}. Пропущено: {data.skipped}")
     if len(data) == 0:
         print("Нет данных: проверьте --landmarks и --annotations", file=sys.stderr)

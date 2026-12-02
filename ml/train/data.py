@@ -86,13 +86,24 @@ def _merge_annotations(paths) -> list[dict]:
     return merged
 
 
-def load_dataset(landmarks_dir: Path, annotations, limit: Optional[int] = None) -> Dataset:
+def read_label_map(path: Path) -> dict[str, str]:
+    """Карта «метка датасета -> наше слово» из CSV с колонками word, slovo_label (ml/datasets/words_ch2.csv)."""
+    rows = csv.DictReader(Path(path).read_text(encoding="utf-8").splitlines())
+    return {r["slovo_label"]: r["word"] for r in rows}
+
+
+def load_dataset(landmarks_dir: Path, annotations, limit: Optional[int] = None,
+                 label_map: Optional[Path] = None) -> Dataset:
     """Склеивает разметку с .npy из extract.py (имя .npy = attachment_id).
 
     annotations: один файл или список файлов (см. _merge_annotations).
+    label_map: оставить только жесты из карты и назвать их нашими словами.
     """
     paths = [annotations] if isinstance(annotations, (str, Path)) else list(annotations)
     rows = _merge_annotations(paths)
+    if label_map is not None:
+        mapping = read_label_map(label_map)
+        rows = [{**r, "text": mapping[r["text"]]} for r in rows if r["text"] in mapping]
     files = {p.stem: p for p in Path(landmarks_dir).rglob("*.npy")}
     classes = label_order(r["text"] for r in rows)
     index = {c: i for i, c in enumerate(classes)}
