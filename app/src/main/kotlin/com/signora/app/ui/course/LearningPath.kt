@@ -76,10 +76,13 @@ import com.signora.app.ui.designsystem.MascotPose
 import com.signora.app.ui.designsystem.SignifyProgressBar
 import com.signora.app.ui.designsystem.StatusBadge
 import com.signora.app.ui.designsystem.softShadow
+import com.signora.app.ui.designsystem.cardEdge
+import com.signora.app.ui.designsystem.gentleFloat
 import com.signora.app.ui.home.LessonItem
 import com.signora.app.ui.home.LessonStatus
 import com.signora.app.ui.home.ModuleItem
 import com.signora.app.ui.theme.SignifyTheme
+import com.signora.app.ui.theme.SignifyMotion
 import kotlin.math.PI
 import kotlin.math.sin
 
@@ -326,7 +329,7 @@ private fun ChapterBanner(chapter: ModuleItem) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = SignifyTheme.spacing.lg, bottom = SignifyTheme.spacing.sm)
-            .then(if (active) Modifier.softShadow(shape, 6.dp) else Modifier)
+            .then(if (active) Modifier.cardEdge(shape, SignifyTheme.colors.primaryEdge, 6.dp) else Modifier)
             .semantics(mergeDescendants = true) {
                 heading()
                 contentDescription = bannerCd
@@ -393,7 +396,11 @@ private fun LevelNode(e: PathEntry.Node, onOpenLevel: (String) -> Unit) {
         LessonStatus.Next, LessonStatus.Available -> scheme.primary to scheme.onPrimary
         LessonStatus.ComingSoon, LessonStatus.Locked -> scheme.surfaceContainerHighest to scheme.onSurfaceVariant
     }
-    val ledge = lerp(face, Color.Black, if (c.isDark) 0.35f else 0.18f)
+    val ledge = when (level.status) {
+        LessonStatus.Done -> c.successEdge
+        LessonStatus.Next, LessonStatus.Available -> c.primaryEdge
+        LessonStatus.ComingSoon, LessonStatus.Locked -> c.softEdge
+    }
     val statusText = stringResource(
         when (level.status) {
             LessonStatus.Done -> R.string.level_status_done
@@ -406,7 +413,8 @@ private fun LevelNode(e: PathEntry.Node, onOpenLevel: (String) -> Unit) {
     val nodeCd = stringResource(R.string.level_node_cd, e.index + 1, level.title, statusText)
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val sink by animateFloatAsState(if (pressed) 1f else 0f, tween(80), label = "sink")
+    // Пружинка при нажатии (дизайн A+C).
+    val sink by animateFloatAsState(if (pressed) 1f else 0f, SignifyMotion.bouncy(), label = "sink")
     val depth = 6.dp
     // Узел стоит ровно в центре строки (там проходит дорожка); подпись, «Начать» и барс
     // рисуются поверх, не сдвигая узел.
@@ -456,21 +464,21 @@ private fun LevelNode(e: PathEntry.Node, onOpenLevel: (String) -> Unit) {
             Box(Modifier.align(Alignment.TopCenter).wrapContentSize(unbounded = true).offset(y = (-34).dp)) { StartBubble() }
             // Барс сидит рядом с текущим уровнем (картинка та же, только размер).
             Box(Modifier.align(Alignment.Center).wrapContentSize(unbounded = true).offset(x = if (wave(e.pos) >= 0) (-110).dp else 110.dp)) {
-                Mascot(MascotPose.Reading, 84.dp, animated = false)
+                Mascot(MascotPose.Hello, 96.dp)
             }
         }
     }
 }
 
-/** «Начать» над текущим уровнем. */
+/** Тёмный пузырь «Старт!» над текущим уровнем (дизайн A+C), с хвостиком вниз. */
 @Composable
 private fun StartBubble() {
-    val scheme = MaterialTheme.colorScheme
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Surface(shape = RoundedCornerShape(12.dp), color = scheme.surfaceContainer, contentColor = scheme.primary, modifier = Modifier.softShadow(RoundedCornerShape(12.dp), 3.dp)) {
-            Text(stringResource(R.string.path_start), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+    val c = SignifyTheme.colors
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.gentleFloat()) {
+        Surface(shape = RoundedCornerShape(14.dp), color = c.tooltip, contentColor = c.onTooltip) {
+            Text(stringResource(R.string.path_start), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp))
         }
-        Box(Modifier.size(14.dp, 7.dp).background(scheme.surfaceContainer, GenericShape { s, _ -> moveTo(0f, 0f); lineTo(s.width, 0f); lineTo(s.width / 2, s.height); close() }))
+        Box(Modifier.size(14.dp, 7.dp).background(c.tooltip, GenericShape { s, _ -> moveTo(0f, 0f); lineTo(s.width, 0f); lineTo(s.width / 2, s.height); close() }))
     }
 }
 

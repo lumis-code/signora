@@ -40,7 +40,6 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -65,6 +64,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.signora.app.AppContainer
 import com.signora.app.data.content.ContentRepository
 import com.signora.app.domain.model.Lesson
+import com.signora.app.ui.designsystem.RoundIconButton
 import com.signora.app.ui.designsystem.ContentWidth
 import com.signora.app.ui.designsystem.EmptyView
 import com.signora.app.ui.designsystem.Mascot
@@ -98,7 +98,7 @@ private fun overviewVm(container: AppContainer): HomeViewModel =
 @Composable
 private fun BackBar(title: String, onBack: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back)) }
+        RoundIconButton(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back), onBack)
         Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

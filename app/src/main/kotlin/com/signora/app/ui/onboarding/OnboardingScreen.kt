@@ -51,7 +51,6 @@ import androidx.compose.material.icons.filled.PanTool
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Work
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -71,6 +70,7 @@ import com.signora.app.domain.profile.DailyGoal
 import com.signora.app.domain.profile.LearningGoal
 import com.signora.app.domain.profile.ReminderTime
 import com.signora.app.domain.profile.SelfLevel
+import com.signora.app.ui.designsystem.RoundIconButton
 import com.signora.app.ui.designsystem.BrandWordmark
 import com.signora.app.ui.designsystem.ContentWidth
 import com.signora.app.ui.designsystem.Mascot
@@ -217,7 +217,7 @@ private fun TopBar(progress: Float, onBack: () -> Unit, onSkip: (() -> Unit)?) {
         Modifier.fillMaxWidth().padding(horizontal = SignifyTheme.spacing.sm, vertical = SignifyTheme.spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back)) }
+        RoundIconButton(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back), onBack)
         SignifyProgressBar(progress, Modifier.weight(1f).padding(horizontal = 8.dp), height = 10.dp)
         if (onSkip != null) QuietButton(stringResource(R.string.action_skip), onSkip) else Spacer(Modifier.width(SignifyTheme.spacing.touchTarget))
     }

@@ -18,7 +18,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -45,6 +44,9 @@ import com.signora.app.R
 import com.signora.app.data.achievements.AchievementView
 import com.signora.app.data.achievements.AchievementsState
 import com.signora.app.domain.achievements.AchievementCategory
+import com.signora.app.ui.designsystem.dashedBorder
+import com.signora.app.ui.designsystem.chunky
+import com.signora.app.ui.designsystem.RoundIconButton
 import com.signora.app.ui.designsystem.ContentWidth
 import com.signora.app.ui.designsystem.LoadingView
 import com.signora.app.ui.designsystem.Mascot
@@ -68,7 +70,7 @@ fun AchievementsScreen(container: AppContainer, onBack: () -> Unit) {
     ContentWidth {
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back)) }
+                RoundIconButton(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back), onBack)
                 Text(stringResource(R.string.ach_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
             }
             val s = state ?: return@Column LoadingView()
@@ -138,8 +140,8 @@ private fun AchievementCard(a: AchievementView, onClick: () -> Unit) {
         color = if (a.unlocked) scheme.surfaceContainer else scheme.surfaceContainerLow,
         modifier = Modifier
             .fillMaxWidth()
-            .then(if (a.unlocked) Modifier.softShadow(shape, 4.dp) else Modifier)
-            .pressScale(interaction, 0.97f)
+            // Дизайн A+C: полученные с объёмной гранью, закрытые — пунктирная рамка без прозрачности.
+            .then(if (a.unlocked) Modifier.chunky(interaction, SignifyTheme.colors.cardEdge, depth = 4.dp, cornerRadius = 28.dp) else Modifier.dashedBorder(2.dp, scheme.outline, 28.dp))
             .clickable(interaction, null, role = Role.Button, onClick = onClick)
             .semantics(mergeDescendants = true) { contentDescription = cd },
     ) {

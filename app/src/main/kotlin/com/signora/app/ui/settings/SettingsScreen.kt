@@ -30,7 +30,6 @@ import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Science
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -50,6 +49,7 @@ import com.signora.app.data.auth.User
 import com.signora.app.domain.model.Lesson
 import com.signora.app.domain.profile.DailyGoal
 import com.signora.app.domain.profile.UserProfile
+import com.signora.app.ui.designsystem.RoundIconButton
 import com.signora.app.ui.designsystem.BrandLogo
 import com.signora.app.ui.designsystem.ContentWidth
 import com.signora.app.ui.designsystem.EmptyView
@@ -199,7 +199,7 @@ fun DemoLessonsScreen(container: AppContainer, onOpenLesson: (String) -> Unit, o
     ContentWidth {
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back)) }
+                RoundIconButton(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back), onBack)
                 Text(stringResource(R.string.settings_demo), style = MaterialTheme.typography.titleLarge)
             }
             val list = lessons

@@ -59,7 +59,7 @@
     <string name="level_status_available">доступен</string>
     <string name="level_status_locked">закрыт, готовится</string>
     <string name="level_node_cd">Уровень %1$d, %2$s, %3$s</string>
-    <string name="path_start">НАЧАТЬ</string>
+    <string name="path_start">Старт!</string>
     <string name="checkpoint_final">Финиш главы</string>
     <string name="checkpoint">Контрольная точка</string>
     <string name="action_back">Назад</string>
@@ -499,4 +499,10 @@
     <string name="ach_first_words_intro">Знакомство</string>
     <string name="ach_first_words_intro_desc">Скажи «Привет, меня зовут…»: пройди главу «Первые слова»</string>
     <string name="reminder_text_words">Вчера ты выучил А, Б, В. Сегодня скажи «привет» на РЖЯ</string>
+    <string name="stickers_album">Альбом стикеров</string>
+    <string name="stickers_count">%1$d / %2$d</string>
+    <string name="stickers_new">Новые стикеры в альбоме</string>
+    <string name="stickers_album_cd">Альбом стикеров: собрано %1$d из %2$d</string>
+    <string name="sticker_cd">Стикер «%1$s»</string>
+    <string name="sticker_empty_cd">Стикер «%1$s» ещё не получен</string>
 </resources>

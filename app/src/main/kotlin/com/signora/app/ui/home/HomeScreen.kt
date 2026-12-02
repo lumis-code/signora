@@ -48,6 +48,7 @@ import com.signora.app.ui.designsystem.SignifyProgressBar
 import com.signora.app.ui.designsystem.StatChip
 import com.signora.app.ui.designsystem.StateContent
 import com.signora.app.ui.designsystem.softShadow
+import com.signora.app.ui.designsystem.cardEdge
 import com.signora.app.ui.simpleFactory
 import com.signora.app.ui.theme.SignifyTheme
 import com.signora.app.domain.economy.Wallet
@@ -159,7 +160,7 @@ private fun HeroCard(data: LearningOverview, onOpenLevel: (String) -> Unit, onOp
     val levelIndex = next?.let { data.locate(it.id)?.second }
     val shape = MaterialTheme.shapes.extraLarge
     Box {
-        Surface(shape = shape, color = c.hero, contentColor = c.onHero, modifier = Modifier.fillMaxWidth().softShadow(shape, 10.dp)) {
+        Surface(shape = shape, color = c.hero, contentColor = c.onHero, modifier = Modifier.fillMaxWidth().cardEdge(shape, c.primaryEdge, 6.dp)) {
             Column(Modifier.padding(SignifyTheme.spacing.lg)) {
                 if (chapter != null) {
                     Text(stringResource(R.string.chapter_n_title, chapter.number, chapter.title), style = MaterialTheme.typography.labelLarge, color = c.onHero.copy(alpha = 0.85f))
@@ -183,7 +184,7 @@ private fun HeroCard(data: LearningOverview, onOpenLevel: (String) -> Unit, onOp
                 PrimaryButton(
                     if (next != null) stringResource(R.string.action_continue) else stringResource(R.string.home_open_chapter),
                     onClick = { if (next != null) onOpenLevel(next.id) else chapter?.let { onOpenChapter(it.id) } },
-                    containerColor = Color.White,
+                    containerColor = c.heroButton,
                     contentColor = c.onHero,
                 )
             }

@@ -194,10 +194,11 @@ private fun MatchTile(
     val scheme = MaterialTheme.colorScheme
     val border by animateColorAsState(
         when (state) {
-            OptionState.Selected -> scheme.primary
+            // Дизайн A+C: выбранное — тёмная рамка, рамка покоя 3:1.
+            OptionState.Selected -> scheme.onSurface
             OptionState.Correct -> c.success
             OptionState.Wrong -> scheme.error
-            else -> scheme.outlineVariant
+            else -> scheme.outline
         },
         label = "matchBorder",
     )
@@ -218,7 +219,7 @@ private fun MatchTile(
     Surface(
         shape = MaterialTheme.shapes.large,
         color = container,
-        border = BorderStroke(if (state == OptionState.Idle) 1.5.dp else 2.5.dp, border),
+        border = BorderStroke(if (state == OptionState.Idle) 2.dp else 3.dp, border),
         modifier = modifier
             .selectable(
                 selected = state == OptionState.Selected || state == OptionState.Correct,

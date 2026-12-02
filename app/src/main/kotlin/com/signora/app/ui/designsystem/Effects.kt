@@ -125,3 +125,16 @@ fun Confetti(modifier: Modifier = Modifier, pieces: Int = 70) {
 }
 
 private operator fun FloatArray.component6() = this[5]
+
+/** Появление с отскоком: 0.6 → 1.12 → 1 («+XP», значок ответа). Дизайн A+C. */
+@Composable
+fun Modifier.popIn(delayMs: Int = 0): Modifier {
+    val p = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        p.animateTo(1f, tween(600, delayMs, androidx.compose.animation.core.CubicBezierEasing(0.3f, 1.6f, 0.5f, 1f)))
+    }
+    return this.graphicsLayer {
+        val s = 0.6f + 0.4f * p.value
+        scaleX = s; scaleY = s
+    }
+}
