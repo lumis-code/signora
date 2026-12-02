@@ -354,7 +354,10 @@ private fun ResultScreen(state: LessonUi.Finished, onReview: () -> Unit, onClose
                 // Число появляется, когда награда посчитана (повторы дают меньше).
                 Text(
                     state.award?.let { stringResource(R.string.result_xp_value, it.xp) } ?: "…",
-                    style = MaterialTheme.typography.titleLarge,
+                    // Трёхзначный XP (с бонусом x2) не влезает крупно — чуть мельче, но в одну строку.
+                    style = if ((state.award?.xp ?: 0) >= 100) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
+                    maxLines = 1,
+                    softWrap = false,
                 )
             }
             // Точность — только если были проверенные ответы (иначе «100%» ничего не значит).

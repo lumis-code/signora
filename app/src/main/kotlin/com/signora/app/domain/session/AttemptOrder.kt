@@ -1,6 +1,7 @@
 package com.signora.app.domain.session
 
 import com.signora.app.domain.model.Exercise
+import com.signora.app.domain.model.MatchPair
 import com.signora.app.domain.model.Lesson
 import com.signora.app.domain.model.LessonStage
 import kotlin.random.Random
@@ -62,7 +63,7 @@ object AttemptOrder {
             e.copy(options = options)
         }
         is Exercise.ChooseSign -> e.copy(options = e.options.distinctBy { it.signId }.shuffled(rng))
-        is Exercise.MatchPairs -> e.copy(pairs = e.pairs.shuffled(rng), words = e.words.shuffled(rng))
+        is Exercise.MatchPairs -> e.pairs.shuffled(rng).let { pairs -> e.copy(pairs = pairs, words = notInRowOrder(e.words.shuffled(rng), pairs)) }
         is Exercise.QuickRound -> e.copy(items = e.items.shuffled(rng).map { it.copy(options = it.options.distinct().shuffled(rng)) })
         else -> e
     }
@@ -91,7 +92,7 @@ object AttemptOrder {
             var words = e.words.shuffled(rng)
             if (prev != null && pairs.size > 1 && pairs == prev.pairs) pairs = pairs.drop(1) + pairs.first()
             if (prev != null && words.size > 1 && words == prev.words) words = words.drop(1) + words.first()
-            e.copy(pairs = pairs, words = words)
+            e.copy(pairs = pairs, words = notInRowOrder(words, pairs))
         }
         is Exercise.QuickRound -> {
             val keep = wrongItemIds?.toSet().orEmpty()
@@ -105,6 +106,10 @@ object AttemptOrder {
         }
         else -> e
     }
+
+    /** Слова не должны стоять ровно напротив своих видео: тогда задание решается без смотрения. */
+    private fun notInRowOrder(words: List<String>, pairs: List<MatchPair>): List<String> =
+        if (words.size > 1 && words == pairs.map { it.word }) words.drop(1) + words.first() else words
 
     /** Если верный ответ остался на прежнем месте [before] — сдвинуть варианты на одну позицию. */
     private fun <T> moveAnswer(options: List<T>, answer: T, before: Int): List<T> =

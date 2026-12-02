@@ -259,6 +259,16 @@ class VocabularyLessonTest {
     }
 
     @Test
+    fun `в «Соедини пары» слова никогда не стоят ровно напротив своих видео`() {
+        (0L until 50L).forEach { seed ->
+            val shown = play(LessonSession(lessons[0], seed)) { e, a -> if (e is Exercise.MatchPairs && a == 1) Answer.Items(listOf("greet_poka")) else null }
+            shown.filterIsInstance<Exercise.MatchPairs>().forEach { m ->
+                assertNotEquals("seed $seed", m.pairs.map { it.word }, m.words)
+            }
+        }
+    }
+
+    @Test
     fun `не больше 3 попыток на задание, потом урок идёт дальше`() {
         val s = LessonSession(lessons[0], 9)
         val shown = play(s) { e, _ -> if (e is Exercise.MatchPairs) Answer.Items(listOf("resp_horosho")) else null }
