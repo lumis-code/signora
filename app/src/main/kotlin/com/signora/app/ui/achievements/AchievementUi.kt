@@ -22,7 +22,7 @@ import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.AutoStories
-import androidx.compose.material.icons.filled.Waving
+import androidx.compose.material.icons.filled.WavingHand
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.EventRepeat
@@ -82,7 +82,7 @@ fun AchievementDef.icon(): ImageVector = when (id) {
     "learning_enthusiast" -> Icons.Filled.WorkspacePremium
     "first_five" -> Icons.Filled.PanTool
     "alphabet_explorer" -> Icons.Filled.SortByAlpha
-    "first_words_intro" -> Icons.Filled.Waving
+    "first_words_intro" -> Icons.Filled.WavingHand
     "first_day" -> Icons.Filled.WbSunny
     "streak_3" -> Icons.Filled.LocalFireDepartment
     "streak_7" -> Icons.Filled.Whatshot
