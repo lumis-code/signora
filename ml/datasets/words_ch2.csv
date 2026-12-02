@@ -14,3 +14,4 @@ word,slovo_label,status,note
 друг,друг,slovo,
 рад,рад,slovo,
 знать,знать,slovo,
+no_event,no_event,нет жеста,"пустые ролики без жеста: из Bukva (105 шт.), у Slovo они не скачаны; передавать разметку Bukva вторым --annotations"

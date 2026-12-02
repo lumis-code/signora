@@ -142,6 +142,9 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--label-map", type=Path, default=None,
                         help="CSV word,slovo_label: обучать только на этих жестах под нашими словами "
                              "(ml/datasets/words_ch2.csv)")
+    parser.add_argument("--test-fraction", type=float, default=None,
+                        help="не брать train/test из разметки, а отложить в тест эту долю людей "
+                             "(одних и тех же при любом --seed). Для слов Slovo: там деление не по людям")
     parser.add_argument("--limit", type=int, default=None, help="взять только первые N видео (для проверки)")
     parser.add_argument("--seed", type=int, default=0)
     args = parser.parse_args(argv)
@@ -156,6 +159,8 @@ def main(argv: Optional[list[str]] = None) -> int:
         print("Нет данных: проверьте --landmarks и --annotations", file=sys.stderr)
         return 1
 
+    if args.test_fraction:
+        data.is_train = ~split_by_user(data.users, args.test_fraction, seed=12345)
     train_all, test = data.subset(data.is_train), data.subset(~data.is_train)
     val_mask = split_by_user(train_all.users, args.val_fraction, args.seed)
     train, val = train_all.subset(~val_mask), train_all.subset(val_mask)
