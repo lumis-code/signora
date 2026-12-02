@@ -18,7 +18,10 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.signora.app.MainActivity
 import com.signora.app.R
+import com.signora.app.SignoraApp
+import com.signora.app.domain.plan.ChapterGate
 import com.signora.app.domain.profile.ReminderTime
+import kotlinx.coroutines.flow.first
 import java.time.Duration
 import java.time.LocalDateTime
 import java.util.concurrent.TimeUnit
@@ -74,11 +77,19 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
         val notification = NotificationCompat.Builder(applicationContext, Reminders.CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentTitle(applicationContext.getString(R.string.reminder_title))
-            .setContentText(applicationContext.getString(R.string.reminder_text))
+            .setContentText(applicationContext.getString(reminderText()))
             .setContentIntent(open)
             .setAutoCancel(true)
             .build()
         runCatching { NotificationManagerCompat.from(applicationContext).notify(1, notification) }
         return Result.success()
+    }
+
+    /** Глава 2 только что открылась — зовём сказать «привет». Иначе обычный текст. */
+    private suspend fun reminderText(): Int {
+        val completed = runCatching {
+            (applicationContext as SignoraApp).container.attemptLog.summary("rsl").first().completedLessonIds
+        }.getOrDefault(emptySet())
+        return if (ChapterGate.justUnlocked(completed)) R.string.reminder_text_words else R.string.reminder_text
     }
 }

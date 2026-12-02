@@ -86,7 +86,8 @@ class AchievementRepository(
         val alphabet = course?.modules?.firstOrNull { it.id == ALPHABET_CHAPTER }?.lessons.orEmpty()
         val levels = alphabet.filter { it.letters.isNotEmpty() }
         val signs = content.materialSignIds()
-        val real = files + levels.map { it.id }
+        // Уроки глав из слов тоже настоящие уроки (текстовые), демо — нет.
+        val real = files + levels.map { it.id } + content.textLessonIds()
         // Урок уровня → его буквы с материалом; старый урок буквы → только эта буква (если есть материал).
         val verified = levels.associate { level -> level.id to level.letters.filter { it.signId in signs }.map { it.char }.toSet() } +
             levels.flatMap { it.letters }.filter { it.legacyLessonId.isNotEmpty() && levels.none { l -> l.id == it.legacyLessonId } }

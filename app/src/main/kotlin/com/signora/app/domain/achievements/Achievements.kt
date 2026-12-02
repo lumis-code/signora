@@ -1,5 +1,6 @@
 package com.signora.app.domain.achievements
 
+import com.signora.app.domain.plan.ChapterGate
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -34,6 +35,8 @@ enum class Metric {
     REVIEW_DAYS,
     /** XP, заработанные за уроки за всё время (без наград за достижения; траты не вычитаются). */
     LESSON_XP,
+    /** Пройден итоговый уровень главы 2 «Первые слова» (значок «Знакомство»). */
+    WORDS_CHAPTER_COMPLETE,
 }
 
 /** Описание достижения. [id] стабилен: хранится в базе, менять нельзя. */
@@ -55,6 +58,7 @@ object AchievementCatalog {
         AchievementDef("learning_enthusiast", AchievementCategory.LEARNING, Metric.LESSONS_COMPLETED, 50, 200),
         AchievementDef("first_five", AchievementCategory.LEARNING, Metric.LETTERS_LEARNED, 5, 50),
         AchievementDef("alphabet_explorer", AchievementCategory.LEARNING, Metric.ALPHABET_COMPLETE, 33, 200),
+        AchievementDef("first_words_intro", AchievementCategory.LEARNING, Metric.WORDS_CHAPTER_COMPLETE, 1, 100),
 
         AchievementDef("first_day", AchievementCategory.CONSISTENCY, Metric.DAILY_GOAL_DAYS, 1, 25),
         AchievementDef("streak_3", AchievementCategory.CONSISTENCY, Metric.BEST_STREAK, 3, 50),
@@ -96,6 +100,8 @@ data class AchievementStats(
     val perfectLessons: Int = 0,
     val reviewDays: Int = 0,
     val lessonXp: Int = 0,
+    /** 1 — пройден итоговый уровень главы 2, иначе 0. */
+    val wordsChapterDone: Int = 0,
 )
 
 object AchievementRules {
@@ -156,6 +162,7 @@ object AchievementRules {
                 .map { it.lessonId }.toSet().size,
             reviewDays = reviews.map { day(it.finishedAtMs, zone) }.toSet().size,
             lessonXp = mine.sumOf { it.xp },
+            wordsChapterDone = if (mine.any { it.lessonId == ChapterGate.WORDS_FINAL_LEVEL }) 1 else 0,
         )
     }
 
@@ -173,6 +180,7 @@ object AchievementRules {
             Metric.PERFECT_LESSONS -> stats.perfectLessons
             Metric.REVIEW_DAYS -> stats.reviewDays
             Metric.LESSON_XP -> stats.lessonXp
+            Metric.WORDS_CHAPTER_COMPLETE -> stats.wordsChapterDone
         }
         return value.coerceAtMost(target(def, stats))
     }

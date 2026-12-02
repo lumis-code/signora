@@ -14,7 +14,19 @@ package com.signora.app.domain.model
  * в каком-нибудь настоящем уроке. Для остальных букв урок честно показывает «материал готовится».
  * Новый файл урока от Акботы автоматически добавляет материал — код менять не нужно.
  */
-enum class LessonStage(val number: Int) { LEARN(1), RECOGNIZE(2), PRACTICE(3), REVIEW(4) }
+enum class LessonStage(
+    val number: Int,
+    /** Сколько этапов в этом виде урока (последний — экран итога). */
+    val total: Int,
+    /** Порядок заданий этапа перемешивается на каждой попытке. */
+    val shuffled: Boolean = false,
+) {
+    // Уровень алфавита.
+    LEARN(1, 5), RECOGNIZE(2, 5, true), PRACTICE(3, 5), REVIEW(4, 5, true),
+    // Глава из слов: знакомство → различаем → соединяем → камера → повторение прошлого.
+    // Без номеров этапов на экране ([total] = 0).
+    WORDS_LEARN(0, 0), WORDS_RECOGNIZE(0, 0, true), WORDS_MATCH(0, 0, true), WORDS_PRACTICE(0, 0), WORDS_REVIEW(0, 0, true),
+}
 
 /**
  * Буква уровня. Ресурсы буквы проверяются НЕЗАВИСИМО:

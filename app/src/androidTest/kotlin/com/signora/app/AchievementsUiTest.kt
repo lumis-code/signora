@@ -84,7 +84,7 @@ class AchievementsFlowTest {
             assertTrue(runBlocking { app.container.achievements.unnoticed.first().isEmpty() })
             click("Прогресс")
             click("Достижения")
-            waitText("1 из 19")
+            waitText("1 из 20")
             waitText("+25 XP за достижения")
             compose.onNode(hasScrollAction()).performScrollToNode(hasText("Первые пять"))
             waitText("1 из 5")

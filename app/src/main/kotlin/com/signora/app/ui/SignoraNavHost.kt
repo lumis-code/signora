@@ -266,6 +266,12 @@ fun SignoraNavHost(container: AppContainer) {
                     container = container,
                     lessonId = e.arguments?.getString("lessonId").orEmpty(),
                     onClose = { e.back() },
+                    // Этот урок заменяем новым: «назад» из него ведёт туда же, откуда открыли первый.
+                    onOpenLesson = { id ->
+                        if (e.lifecycle.currentState == Lifecycle.State.RESUMED) {
+                            nav.navigate(Routes.lesson(id)) { popUpTo(Routes.LESSON) { inclusive = true } }
+                        }
+                    },
                 )
             }
         }

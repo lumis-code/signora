@@ -70,6 +70,8 @@ data class Lesson(
     val stages: List<LessonStage> = emptyList(),
     /** Уровень из букв: номер и буквы с отметкой, есть ли для них учебный материал. */
     val level: LevelInfo? = null,
+    /** Уровень главы из слов: номер и слова (новые и повторяемые). */
+    val vocabulary: VocabularyInfo? = null,
 ) {
     fun stageAt(index: Int): LessonStage? = stages.getOrNull(index)
 }
