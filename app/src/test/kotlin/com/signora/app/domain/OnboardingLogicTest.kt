@@ -109,8 +109,10 @@ class OnboardingLogicTest {
     fun `цель поднимает свои модули, заглушки в конце`() {
         val plan = PlanGenerator.build(UserProfile(goal = LearningGoal.WORK), course, available, emptySet())
         assertEquals("alphabet", plan.focusModules.first().id)
-        assertEquals("numbers", plan.focusModules[1].id)
-        assertTrue(plan.focusModules.drop(1).all { it.stub })
+        // Глава 2 «Первые слова» (не заглушка, подходит под цель), потом заглушки.
+        assertEquals("first-words", plan.focusModules[1].id)
+        assertEquals("numbers", plan.focusModules[2].id)
+        assertTrue(plan.focusModules.drop(2).all { it.stub })
     }
 
     @Test

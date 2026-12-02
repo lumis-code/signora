@@ -160,15 +160,24 @@ fun PracticeExercise(
     val cameraReady = cameraStatus == CameraStatus.Streaming
     Column(verticalArrangement = Arrangement.spacedBy(SignifyTheme.spacing.sm)) {
         val target = exercise.target
-        if (target != null) {
-            // Урок уровня: какую букву показываем — крупно.
-            Title(stringResource(R.string.practice_letter_title, target))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) { BigLetter(target, size = 72.dp) }
-        } else {
-            Title(stringResource(R.string.ex_practice_title))
+        when {
+            // Слово: крупно, какой жест показать.
+            target != null && exercise.word -> Text(
+                stringResource(R.string.practice_word_title, target),
+                style = MaterialTheme.typography.headlineMedium,
+                modifier = Modifier.semantics { heading() },
+            )
+            target != null -> {
+                // Урок уровня: какую букву показываем — крупно.
+                Title(stringResource(R.string.practice_letter_title, target))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) { BigLetter(target, size = 72.dp) }
+            }
+            else -> Title(stringResource(R.string.ex_practice_title))
         }
         exercise.hint?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        SignVideo(exercise.video, exercise.signId, mock = mock, height = 120.dp)
+        // Слово: видео-эталон, а пока его нет — пустая область того же размера.
+        if (exercise.word) GestureVideoArea(exercise.video.takeIf { it != "placeholder" }, target ?: "", height = 120.dp)
+        else SignVideo(exercise.video, exercise.signId, mock = mock, height = 120.dp)
         // Место интеграции распознавания: кадры уходят в LessonViewModel.onFrame → SignCheck → SignRecognizer.
         SignCameraView(
             analyzing = checking,
@@ -180,7 +189,15 @@ fun PracticeExercise(
                 .aspectRatio(1f)
                 .clip(MaterialTheme.shapes.large),
         )
-        if (!revealed && !aiCheck) {
+        if (!revealed && !aiCheck && !exercise.selfPractice) {
+            // Проверки нет, а засчитать «сам» нечего: честно говорим и идём дальше без XP.
+            SectionCard {
+                Text(stringResource(R.string.practice_check_unavailable), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.practice_check_unavailable_text), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+            }
+            PrimaryButton(stringResource(R.string.practice_check), {}, enabled = false)
+            QuietButton(stringResource(R.string.pending_next), onSkip)
+        } else if (!revealed && !aiCheck) {
             // Заглушка вместо ИИ: не делаем вид, что жест проверен.
             SectionCard {
                 Text(stringResource(R.string.ex_ai_off), style = MaterialTheme.typography.titleMedium)

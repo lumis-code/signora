@@ -11,6 +11,7 @@ import com.signora.app.data.profile.ProfileRepository
 import com.signora.app.data.progress.AttemptLog
 import com.signora.app.domain.model.Course
 import com.signora.app.domain.plan.LearningPlan
+import com.signora.app.domain.plan.ChapterGate
 import com.signora.app.domain.plan.PlanGenerator
 import com.signora.app.domain.profile.UserProfile
 import com.signora.app.domain.progress.ProgressSummary
@@ -25,7 +26,11 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
 
-enum class LessonStatus { Done, Next, Available, ComingSoon }
+enum class LessonStatus {
+    Done, Next, Available, ComingSoon,
+    /** Уровень есть, но закрыт: глава 2 ждёт уровня «А, Б, В» или прошлого уровня (ChapterGate). */
+    Locked,
+}
 
 /**
  * Буква уровня. Разные понятия держим раздельно:
@@ -145,6 +150,7 @@ class HomeViewModel(
             val plan = PlanGenerator.build(profile, course, available, summary.completedLessonIds)
             // Уровень из букв пройден по своему уроку (или, в старой версии, по урокам всех букв).
             val (availableAll, completedAll) = PlanGenerator.levelSets(course, available, summary.completedLessonIds)
+            val locked = ChapterGate.locked(course, completedAll)
             val modules = course.modules.mapIndexed { index, m ->
                 ModuleItem(
                     id = m.id,
@@ -173,6 +179,7 @@ class HomeViewModel(
                                 // Пройденный уровень остаётся пройденным, даже если урок сейчас недоступен.
                                 ref.id in completedAll -> LessonStatus.Done
                                 ref.id !in availableAll -> LessonStatus.ComingSoon
+                                ref.id in locked -> LessonStatus.Locked
                                 ref.id == plan.nextLessonId -> LessonStatus.Next
                                 else -> LessonStatus.Available
                             },

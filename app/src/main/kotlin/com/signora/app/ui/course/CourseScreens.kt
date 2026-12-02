@@ -1,5 +1,6 @@
 package com.signora.app.ui.course
 
+import com.signora.app.domain.plan.ChapterGate
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.draw.clip
 import com.signora.app.ui.title
@@ -189,6 +190,7 @@ private fun LevelContent(index: Int, level: LessonItem, lesson: Lesson?, loaded:
     val scheme = MaterialTheme.colorScheme
     val c = SignifyTheme.colors
     val comingSoon = level.status == LessonStatus.ComingSoon
+    val locked = level.status == LessonStatus.Locked
     val done = level.status == LessonStatus.Done
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(SignifyTheme.spacing.md),
@@ -197,16 +199,25 @@ private fun LevelContent(index: Int, level: LessonItem, lesson: Lesson?, loaded:
     ) {
         Mascot(
             when {
-                comingSoon -> MascotPose.Sleeping
+                comingSoon || locked -> MascotPose.Sleeping
                 done -> MascotPose.Cheer
                 else -> MascotPose.Hello
             },
-            if (comingSoon) 200.dp else 140.dp,
+            if (comingSoon || locked) 200.dp else 140.dp,
         )
         Text(stringResource(R.string.level_n, index + 1), style = MaterialTheme.typography.labelLarge, color = scheme.onSurfaceVariant)
         Text(level.title, style = MaterialTheme.typography.displaySmall, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
         if (level.letters.isNotEmpty()) LettersRow(level)
         when {
+            locked -> {
+                StatusBadge(stringResource(R.string.level_closed_badge), scheme.onSurfaceVariant)
+                Text(
+                    stringResource(if (index == 0) R.string.level_opens_after_abv else R.string.level_opens_after_previous),
+                    style = MaterialTheme.typography.bodyLarge,
+                    textAlign = TextAlign.Center,
+                    color = scheme.onSurfaceVariant,
+                )
+            }
             comingSoon -> {
                 StatusBadge(stringResource(R.string.in_development), scheme.onSurfaceVariant)
                 Text(
@@ -218,6 +229,10 @@ private fun LevelContent(index: Int, level: LessonItem, lesson: Lesson?, loaded:
             }
             else -> {
                 if (done) StatusBadge(stringResource(R.string.level_done), c.success)
+                // Бонус за первый уровень главы 2 (ChapterGate): x2 XP за первое прохождение.
+                if (!done && level.id == ChapterGate.WORDS_FIRST_LEVEL) {
+                    StatusBadge(stringResource(R.string.result_xp_bonus, ChapterGate.FIRST_WORDS_XP_MULTIPLIER), c.warning)
+                }
                 SignifyCard {
                     level.goal?.let {
                         Text(stringResource(R.string.level_goal), style = MaterialTheme.typography.labelLarge, color = scheme.onSurfaceVariant)

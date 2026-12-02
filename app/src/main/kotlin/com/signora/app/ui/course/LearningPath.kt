@@ -391,7 +391,7 @@ private fun LevelNode(e: PathEntry.Node, onOpenLevel: (String) -> Unit) {
     val (face, fg) = when (level.status) {
         LessonStatus.Done -> c.success to c.onSuccess
         LessonStatus.Next, LessonStatus.Available -> scheme.primary to scheme.onPrimary
-        LessonStatus.ComingSoon -> scheme.surfaceContainerHighest to scheme.onSurfaceVariant
+        LessonStatus.ComingSoon, LessonStatus.Locked -> scheme.surfaceContainerHighest to scheme.onSurfaceVariant
     }
     val ledge = lerp(face, Color.Black, if (c.isDark) 0.35f else 0.18f)
     val statusText = stringResource(
@@ -400,6 +400,7 @@ private fun LevelNode(e: PathEntry.Node, onOpenLevel: (String) -> Unit) {
             LessonStatus.Next -> R.string.level_status_current
             LessonStatus.Available -> R.string.level_status_available
             LessonStatus.ComingSoon -> R.string.level_status_locked
+            LessonStatus.Locked -> R.string.level_status_closed
         },
     )
     val nodeCd = stringResource(R.string.level_node_cd, e.index + 1, level.title, statusText)
@@ -427,7 +428,7 @@ private fun LevelNode(e: PathEntry.Node, onOpenLevel: (String) -> Unit) {
             Box(Modifier.align(Alignment.TopCenter).padding(top = 8.dp).size(size * 0.5f, 8.dp).background(Color.White.copy(alpha = 0.25f), CircleShape))
             when (level.status) {
                 LessonStatus.Done -> Icon(Icons.Filled.Check, null, tint = fg, modifier = Modifier.size(36.dp))
-                LessonStatus.ComingSoon -> Icon(Icons.Filled.Lock, null, tint = fg, modifier = Modifier.size(26.dp))
+                LessonStatus.ComingSoon, LessonStatus.Locked -> Icon(Icons.Filled.Lock, null, tint = fg, modifier = Modifier.size(26.dp))
                 else -> if (level.letters.isNotEmpty()) {
                     // Три буквы уровня (один урок); буквы без учебного материала — приглушены.
                     Row {
@@ -435,13 +436,18 @@ private fun LevelNode(e: PathEntry.Node, onOpenLevel: (String) -> Unit) {
                             Text(l.char, style = MaterialTheme.typography.titleLarge, color = if (l.ready) fg else fg.copy(alpha = 0.45f))
                         }
                     }
-                } else Text(level.title.substringAfterLast(' '), style = MaterialTheme.typography.headlineMedium, color = fg)
+                } else Text(
+                    // Короткое название (как «А» в «Буква А») — крупно; длинное не влезет в кружок — номер уровня.
+                    level.title.substringAfterLast(' ').takeIf { it.length <= 3 } ?: "${e.index + 1}",
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = fg,
+                )
             }
         }
         Text(
             if (level.letters.isEmpty()) level.title else "${e.index + 1} · " + level.letters.joinToString(" ") { it.char },
             style = MaterialTheme.typography.labelMedium,
-            color = if (level.status == LessonStatus.ComingSoon) scheme.onSurfaceVariant else scheme.onSurface,
+            color = if (level.status == LessonStatus.ComingSoon || level.status == LessonStatus.Locked) scheme.onSurfaceVariant else scheme.onSurface,
             textAlign = TextAlign.Center,
             maxLines = 1,
             modifier = Modifier.align(Alignment.BottomCenter).wrapContentSize(unbounded = true).offset(y = 20.dp),

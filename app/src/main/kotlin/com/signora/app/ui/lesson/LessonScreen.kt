@@ -1,5 +1,9 @@
 package com.signora.app.ui.lesson
 
+import com.signora.app.ui.lesson.exercise.MatchPairsExercise
+import com.signora.app.ui.lesson.exercise.TrueFalseExercise
+import com.signora.app.ui.lesson.exercise.QuickRoundExercise
+import com.signora.app.ui.lesson.exercise.WordIntroExercise
 import com.signora.app.ui.lesson.exercise.MaterialPendingExercise
 import com.signora.app.ui.lesson.exercise.LetterIntroExercise
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -92,9 +96,17 @@ import com.signora.app.ui.lesson.exercise.WatchLearnExercise
 import com.signora.app.ui.simpleFactory
 import com.signora.app.ui.theme.SignifyTheme
 import com.signora.app.domain.session.Answer
+import com.signora.app.domain.plan.ChapterGate
+import com.signora.app.ui.designsystem.StatusBadge
 
 @Composable
-fun LessonScreen(container: AppContainer, lessonId: String, onClose: () -> Unit) {
+fun LessonScreen(
+    container: AppContainer,
+    lessonId: String,
+    onClose: () -> Unit,
+    /** Открыть другой урок вместо этого (экран «Новая глава открыта!» → первый уровень главы 2). */
+    onOpenLesson: (String) -> Unit = {},
+) {
     val appContext = LocalContext.current.applicationContext
     val vm: LessonViewModel = viewModel(
         key = "lesson-$lessonId",
@@ -141,7 +153,16 @@ fun LessonScreen(container: AppContainer, lessonId: String, onClose: () -> Unit)
                 LaunchedEffect(state.newAchievements) {
                     if (state.newAchievements.isNotEmpty()) vm.achievementsShown(state.newAchievements.map { it.id })
                 }
-                ResultScreen(state, onReview = vm::reviewMistakes, onClose = onClose)
+                var showUnlocked by rememberSaveable { mutableStateOf(false) }
+                if (showUnlocked) {
+                    ChapterUnlockedScreen(
+                        onLearnWord = { onOpenLesson(ChapterGate.WORDS_FIRST_LEVEL) },
+                        onContinueLetters = onClose,
+                    )
+                } else {
+                    // Глава 2 только что открылась: после итога — экран «Новая глава открыта!».
+                    ResultScreen(state, onReview = vm::reviewMistakes, onClose = { if (state.chapterUnlocked) showUnlocked = true else onClose() })
+                }
             }
         }
     }
@@ -218,6 +239,7 @@ private fun ExerciseContent(state: LessonUi.Playing, vm: LessonViewModel) {
         is Exercise.ChooseSign -> ChooseSignExercise(ex, mock, revealed, vm::answer)
         is Exercise.Recall -> RecallExercise(ex, mock, revealed, vm::answer)
         is Exercise.LetterIntro -> LetterIntroExercise(ex) { vm.answer(Answer.Acknowledge) }
+        is Exercise.WordIntro -> WordIntroExercise(ex) { vm.answer(Answer.Acknowledge) }
         is Exercise.MaterialPending -> MaterialPendingExercise(ex) { vm.answer(Answer.Acknowledge) }
         is Exercise.Practice -> PracticeExercise(
             exercise = ex, mock = mock, revealed = revealed, checking = state.checking,
@@ -225,6 +247,9 @@ private fun ExerciseContent(state: LessonUi.Playing, vm: LessonViewModel) {
             onStart = vm::startCheck, onSkip = vm::skipCheck, onFrame = vm::onFrame,
         )
         is Exercise.Conversation -> ConversationExercise(ex, mock, revealed, vm::answer)
+        is Exercise.MatchPairs -> MatchPairsExercise(ex, mock, revealed, vm::answer)
+        is Exercise.TrueFalse -> TrueFalseExercise(ex, mock, revealed, vm::answer)
+        is Exercise.QuickRound -> QuickRoundExercise(ex, mock, revealed, vm::answer)
     }
 }
 
@@ -294,6 +319,7 @@ private data class Quad<A, B, C, D>(val a: A, val b: B, val c: C, val d: D)
 private fun ResultScreen(state: LessonUi.Finished, onReview: () -> Unit, onClose: () -> Unit) {
     val r = state.result
     val level = if (state.isReview) null else state.lesson.level
+    val vocab = if (state.isReview) null else state.lesson.vocabulary
     val minutes = ((r.finishedAtMs - r.startedAtMs) / 60_000).coerceAtLeast(1)
     Box(Modifier.fillMaxSize()) {
     Column(
@@ -307,6 +333,7 @@ private fun ResultScreen(state: LessonUi.Finished, onReview: () -> Unit, onClose
             when {
                 state.isReview -> stringResource(R.string.result_review_done)
                 level != null -> stringResource(R.string.result_level_n_done, level.number)
+                vocab != null -> stringResource(R.string.result_level_n_done, vocab.number)
                 else -> stringResource(R.string.result_level_done)
             },
             style = MaterialTheme.typography.headlineMedium,
@@ -327,10 +354,14 @@ private fun ResultScreen(state: LessonUi.Finished, onReview: () -> Unit, onClose
                 // Число появляется, когда награда посчитана (повторы дают меньше).
                 Text(
                     state.award?.let { stringResource(R.string.result_xp_value, it.xp) } ?: "…",
-                    style = MaterialTheme.typography.titleLarge,
+                    // Трёхзначный XP (с бонусом x2) не влезает крупно — чуть мельче, но в одну строку.
+                    style = if ((state.award?.xp ?: 0) >= 100) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
+                    maxLines = 1,
+                    softWrap = false,
                 )
             }
-            Stat(stringResource(R.string.result_accuracy), stringResource(R.string.percent, (r.accuracy * 100).toInt()), Modifier.weight(1f))
+            // Точность — только если были проверенные ответы (иначе «100%» ничего не значит).
+            if (r.graded > 0) Stat(stringResource(R.string.result_accuracy), stringResource(R.string.percent, (r.accuracy * 100).toInt()), Modifier.weight(1f))
             Stat(stringResource(R.string.result_time), stringResource(R.string.minutes_short, minutes.toInt()), Modifier.weight(1f))
         }
         when (state.award?.kind) {
@@ -340,10 +371,18 @@ private fun ResultScreen(state: LessonUi.Finished, onReview: () -> Unit, onClose
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
+            ReplayXp.Kind.First -> if (state.xpMultiplier > 1) {
+                StatusBadge(stringResource(R.string.result_xp_bonus, state.xpMultiplier), SignifyTheme.colors.warning)
+            }
             else -> Unit
         }
         // Итоги урока: с первого раза, исправленные ошибки, тренировка и строки по буквам.
-        LessonStatsCard(r, state.award?.let { stringResource(R.string.result_xp_value, it.xp) } ?: "…")
+        LessonStatsCard(
+            r,
+            state.award?.let { stringResource(R.string.result_xp_value, it.xp) } ?: "…",
+            newGestures = vocab?.words?.count { it.isNew }?.takeIf { vocab.words.isNotEmpty() },
+            gestureCheckNote = vocab != null && r.graded == 0,
+        )
         state.newAchievements.forEach { AchievementInlineCard(it) }
         if (r.newSignIds.isNotEmpty()) {
             Text(stringResource(R.string.result_new_signs, r.newSignIds.size), style = MaterialTheme.typography.titleMedium)
