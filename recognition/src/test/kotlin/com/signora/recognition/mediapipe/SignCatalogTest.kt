@@ -37,5 +37,19 @@ class SignCatalogTest {
         assertEquals(true, real.pose_optional)
         assertEquals("старые labels.json без поля читаются как false", false, labels.pose_optional)
         assertEquals(real.classes.indexOf("А"), catalog.classIndex("letter_a", real))
+        // Щ модель часто принимает за Ш (данные Bukva), поэтому порог для неё ниже.
+        assertEquals(0.3f, real.thresholdFor(real.classes.indexOf("Щ")))
+        assertEquals(real.threshold, real.thresholdFor(real.classes.indexOf("Ш")))
+    }
+
+    @Test
+    fun perClassThresholdOverridesCommonOne() {
+        val withOverride = ModelLabels.parse(
+            """{"format_version":1,"feature_dim":204,"frames":32,"resample":"nearest",
+               "classes":["А","Б"],"threshold":0.5,"class_thresholds":{"Б":0.3,"нет такого":0.1}}""",
+        )
+        assertEquals(0.5f, withOverride.thresholdFor(0))
+        assertEquals(0.3f, withOverride.thresholdFor(1))
+        assertEquals("старые labels.json без поля: общий порог", 0.3f, labels.thresholdFor(1))
     }
 }

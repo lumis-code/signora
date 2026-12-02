@@ -42,5 +42,8 @@
   "no_event": "no_event",
   "threshold": 0.5,
   "arch": "v2",
-  "pose_optional": true
+  "pose_optional": true,
+  "class_thresholds": {
+    "Щ": 0.3
+  }
 }

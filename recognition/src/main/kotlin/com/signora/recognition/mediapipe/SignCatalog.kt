@@ -15,7 +15,15 @@ data class ModelLabels(
     val threshold: Float,
     /** Модель обучена работать без плеч в кадре (камера близко). У старых моделей поля нет. */
     val pose_optional: Boolean = false,
+    /**
+     * Свой порог для отдельных классов, по имени класса. Например, Щ модель часто принимает
+     * за Ш, и с общим порогом правильную Щ почти не засчитывали. У старых моделей поля нет.
+     */
+    val class_thresholds: Map<String, Float> = emptyMap(),
 ) {
+    /** Порог для класса: свой, если задан, иначе общий. */
+    fun thresholdFor(index: Int): Float = classes.getOrNull(index)?.let { class_thresholds[it] } ?: threshold
+
     companion object {
         private val json = Json { ignoreUnknownKeys = true }
 
