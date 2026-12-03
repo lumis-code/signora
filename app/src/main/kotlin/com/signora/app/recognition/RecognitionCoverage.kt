@@ -39,6 +39,13 @@ object RecognitionCoverage {
             .associate { it[id] to it[gloss] }
     }
 
+    /**
+     * Покрытие нескольких моделей ([labelsJsons] в порядке проверки, как в распознавателе):
+     * если класс есть у двух моделей, жест проверяет первая.
+     */
+    fun computeAll(signsCsv: String, labelsJsons: List<String>, language: String = "rsl"): Map<String, String> =
+        labelsJsons.fold(emptyMap()) { known, labels -> compute(signsCsv, labels, language) + known }
+
     private fun JsonObject.strings(key: String): List<String> =
         runCatching { this[key]!!.jsonArray.map { it.jsonPrimitive.content } }.getOrDefault(emptyList())
 
