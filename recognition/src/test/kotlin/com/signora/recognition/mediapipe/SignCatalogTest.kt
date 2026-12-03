@@ -38,4 +38,25 @@ class SignCatalogTest {
         assertEquals("старые labels.json без поля читаются как false", false, labels.pose_optional)
         assertEquals(real.classes.indexOf("А"), catalog.classIndex("letter_a", real))
     }
+
+    @Test
+    fun letterAndWordGoToDifferentModels() {
+        val root = generateSequence(File("").absoluteFile) { it.parentFile }.first { File(it, "content/signs.csv").exists() }
+        fun labels(name: String) = ModelLabels.parse(File(root, "recognition/src/main/assets/models/$name.labels.json").readText())
+        val alphabet = labels("alphabet_v2")
+        val words = labels("words_v1")
+        assertEquals(16, words.classes.size)
+        assertEquals("no_event", words.no_event)
+        val catalog = SignCatalog.parseCsv(
+            "signId,language,gloss_ru,gloss_kz,category,difficulty,video,verified_by\n" +
+                "letter_ya,rsl,Я,,alphabet,1,placeholder,\n" +
+                "pron_ya,rsl,я,,words,1,placeholder,\n" +
+                "greet_privet,rsl,привет,,words,1,placeholder,\n",
+        )
+        assertEquals(alphabet.classes.indexOf("Я"), catalog.classIndex("letter_ya", alphabet))
+        assertNull("буква «Я» не слово", catalog.classIndex("letter_ya", words))
+        assertNull("слово «я» не буква", catalog.classIndex("pron_ya", alphabet))
+        assertEquals(words.classes.indexOf("я"), catalog.classIndex("pron_ya", words))
+        assertEquals(words.classes.indexOf("привет"), catalog.classIndex("greet_privet", words))
+    }
 }
