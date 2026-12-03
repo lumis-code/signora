@@ -3,7 +3,8 @@
 Вход: (frames, 204) после resample_nearest — формат признаков v1, одинаковый для всех версий.
 Всё дополнительное модель считает сама, поэтому телефону нужно подать только точки:
 - скорости (разница соседних кадров) — во всех версиях;
-- форма кисти (углы сгиба пальцев, расстояния между кончиками) — в архитектуре "v2".
+- форма кисти (углы сгиба пальцев, расстояния между кончиками) — в архитектурах "v2" и "v3";
+- движение кисти за несколько кадров (Щ = Ш с движением вниз, Ё = Е с покачиванием) — в "v3".
 Выход: вероятности классов (softmax).
 """
 
@@ -14,7 +15,7 @@ from keras import layers, ops
 
 from ml.landmarks.normalize import FEATURE_DIM, FLAGS, LEFT_HAND, RIGHT_HAND
 
-ARCHITECTURES = ("v1", "v2")
+ARCHITECTURES = ("v1", "v2", "v3")
 
 # Точки кисти MediaPipe: 0 запястье, 1–4 большой, 5–8 указательный, 9–12 средний, 13–16 безымянный, 17–20 мизинец.
 _FINGERS = [[0, 1, 2, 3, 4], [0, 5, 6, 7, 8], [0, 9, 10, 11, 12], [0, 13, 14, 15, 16], [0, 17, 18, 19, 20]]
@@ -86,14 +87,58 @@ class HandShape(layers.Layer):
         return {**super().get_config(), "eps": self.eps}
 
 
+_MOTION_POINTS = [0, 9]  # запястье и основание среднего пальца
+MOTION_STEPS = (4, 8)
+HAND_MOTION_DIM = len(_MOTION_POINTS) * 3 * (1 + len(MOTION_STEPS))  # 18 на кисть
+
+
+@keras.saving.register_keras_serializable(package="signora")
+class HandMotion(layers.Layer):
+    """Движение кисти на масштабе нескольких кадров.
+
+    AddVelocity видит только разницу соседних кадров; медленный жест (Щ: Ш с движением вниз)
+    в ней почти не виден. На каждую кисть 18 чисел, для запястья и основания среднего пальца:
+    - положение относительно среднего положения этой кисти за весь вход;
+    - смещение за 4 и за 8 кадров (0, если кисти не было в одном из двух кадров).
+    Если кисти нет в кадре, все её признаки 0.
+    """
+
+    def __init__(self, eps: float = 1e-6, **kwargs):
+        super().__init__(**kwargs)
+        self.eps = eps
+
+    def _hand(self, x, hand: slice, flag):
+        # flag: (B, T, 1)
+        pts = ops.concatenate([x[:, :, hand.start + 3 * i:hand.start + 3 * i + 3] for i in _MOTION_POINTS], axis=-1)
+        mean = ops.sum(pts * flag, axis=1, keepdims=True) / (ops.sum(flag, axis=1, keepdims=True) + self.eps)
+        feats = [(pts - mean) * flag]
+        for k in MOTION_STEPS:
+            prev = ops.concatenate([pts[:, :1]] * k + [pts[:, :-k]], axis=1)
+            prev_flag = ops.concatenate([flag[:, :1] * 0] * k + [flag[:, :-k]], axis=1)
+            feats.append((pts - prev) * flag * prev_flag)
+        return ops.concatenate(feats, axis=-1)
+
+    def call(self, x):
+        f = FLAGS.start
+        return ops.concatenate([
+            self._hand(x, LEFT_HAND, x[:, :, f:f + 1]),
+            self._hand(x, RIGHT_HAND, x[:, :, f + 1:f + 2]),
+        ], axis=-1)
+
+    def get_config(self):
+        return {**super().get_config(), "eps": self.eps}
+
+
 def build_model(num_classes: int, frames: int = 32, width: int = 128, dropout: float = 0.3,
                 arch: str = "v1") -> keras.Model:
     if arch not in ARCHITECTURES:
         raise ValueError(f"arch должен быть одним из {ARCHITECTURES}")
     inputs = keras.Input(shape=(frames, FEATURE_DIM), name="landmarks")
     x = AddVelocity(name="velocity")(inputs)
-    if arch == "v2":
+    if arch in ("v2", "v3"):
         x = layers.Concatenate(name="with_hand_shape")([x, HandShape(name="hand_shape")(inputs)])
+    if arch == "v3":
+        x = layers.Concatenate(name="with_hand_motion")([x, HandMotion(name="hand_motion")(inputs)])
     x = layers.Dense(width, activation="gelu")(x)
     x = layers.LayerNormalization()(x)
     for kernel in (5, 5, 3):
@@ -106,3 +151,21 @@ def build_model(num_classes: int, frames: int = 32, width: int = 128, dropout: f
     x = layers.Dropout(dropout)(x)
     outputs = layers.Dense(num_classes, activation="softmax", name="probs")(x)
     return keras.Model(inputs, outputs, name=f"sign_classifier_{arch}")
+
+
+def transfer_weights(src: keras.Model, dst: keras.Model) -> int:
+    """Копирует веса из предобученной модели во все слои, кроме последнего (классы другие).
+
+    Модели должны быть одной архитектуры (arch, width, frames). Возвращает число скопированных слоёв.
+    """
+    if len(src.layers) != len(dst.layers):
+        raise ValueError("разные архитектуры: другое число слоёв")
+    copied = 0
+    for a, b in zip(src.layers[:-1], dst.layers[:-1]):
+        wa, wb = a.get_weights(), b.get_weights()
+        if [w.shape for w in wa] != [w.shape for w in wb]:
+            raise ValueError(f"разные формы весов в слое {b.name}")
+        if wa:
+            b.set_weights(wa)
+            copied += 1
+    return copied

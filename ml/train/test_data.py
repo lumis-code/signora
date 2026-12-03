@@ -142,3 +142,42 @@ def test_verification_table():
     assert table[1]["false_accept"] == 0.0 and table[1]["worst_pair"] == 0.0
     assert pick_threshold(table, max_false_accept=0.0)["threshold"] == 0.5
     assert pick_threshold(table, max_false_accept=1.0, max_pair_false_accept=1.0)["threshold"] == 0.1
+
+
+def test_load_dataset_merges_several_annotations(tmp_path):
+    """Второй датасет: только классы первого, без повторов видео, человек целиком в train или в test."""
+    (tmp_path / "npy" / "a").mkdir(parents=True)
+    (tmp_path / "npy" / "b").mkdir()
+    for name in ("a/v1", "a/v2", "b/v3", "b/v4", "b/v5"):
+        np.save(tmp_path / "npy" / f"{name}.npy", seq(10))
+    first = tmp_path / "bukva.tsv"
+    first.write_text("attachment_id\tuser_id\ttext\ttrain\n"
+                     "v1\tu1\tА\tTrue\nv2\tu2\tБ\tFalse\n", encoding="utf-8")
+    second = tmp_path / "slovo.csv"
+    second.write_text("attachment_id\ttext\tuser_id\ttrain\n"
+                      "v1\tА\tu1\tTrue\n"        # то же видео, что в первом: пропускаем
+                      "v3\tА\tu2\tTrue\n"        # u2 в первом датасете в test: тоже в test
+                      "v4\tкошка\tu3\tTrue\n"    # класса нет в первом датасете: пропускаем
+                      "v5\tБ\tu3\tFalse\n", encoding="utf-8")
+    d = load_dataset(tmp_path / "npy", [first, second])
+    assert d.classes == ["А", "Б"]
+    assert d.ids == ["v1", "v2", "v3", "v5"]
+    assert d.is_train.tolist() == [True, False, False, False]
+    assert d.source.tolist() == [0, 0, 1, 1]
+
+
+def test_load_dataset_label_map_renames_and_filters(tmp_path):
+    """Карта слов: берём только нужные жесты Slovo и называем их нашими словами."""
+    (tmp_path / "npy").mkdir()
+    for name in ("v1", "v2", "v3"):
+        np.save(tmp_path / "npy" / f"{name}.npy", seq(10))
+    ann = tmp_path / "slovo.csv"
+    ann.write_text("attachment_id\ttext\tuser_id\ttrain\n"
+                   "v1\tблагодарность\tu1\tTrue\nv2\tПривет!\tu1\tTrue\nv3\tкошка\tu2\tFalse\n", encoding="utf-8")
+    words = tmp_path / "words.csv"
+    words.write_text("word,slovo_label,status,note\nспасибо,благодарность,замена,\nпривет,Привет!,slovo,\n",
+                     encoding="utf-8")
+    d = load_dataset(tmp_path / "npy", ann, label_map=words)
+    assert d.classes == ["привет", "спасибо"]
+    assert d.ids == ["v1", "v2"]
+    assert [d.classes[i] for i in d.labels] == ["спасибо", "привет"]

@@ -121,15 +121,17 @@ def main(argv: Optional[list[str]] = None) -> int:
 
     parser = argparse.ArgumentParser(description="Обучить классификатор жестов и сохранить TFLite")
     parser.add_argument("--landmarks", type=Path, required=True, help="папка с .npy от ml.landmarks.extract")
-    parser.add_argument("--annotations", type=Path, required=True, help="annotations.tsv / .csv датасета")
+    parser.add_argument("--annotations", type=Path, nargs="+", required=True,
+                        help="annotations.tsv / .csv датасета; можно несколько (первый задаёт классы и тест)")
     parser.add_argument("--out", type=Path, required=True, help="папка для модели и метрик")
     parser.add_argument("--frames", type=int, default=32, help="длина входа модели в кадрах")
     parser.add_argument("--epochs", type=int, default=80)
     parser.add_argument("--batch-size", type=int, default=64)
     parser.add_argument("--lr", type=float, default=2e-3)
     parser.add_argument("--width", type=int, default=128)
-    parser.add_argument("--arch", choices=["v1", "v2"], default="v2",
-                        help="v1: точки и скорости; v2: плюс форма кисти (углы пальцев, расстояния)")
+    parser.add_argument("--arch", choices=["v1", "v2", "v3"], default="v2",
+                        help="v1: точки и скорости; v2: плюс форма кисти (углы пальцев, расстояния); "
+                             "v3: плюс движение кисти за 4 и 8 кадров")
     parser.add_argument("--pose-dropout", type=float, default=0.3,
                         help="доля примеров «без плеч в кадре» при обучении (камера близко)")
     parser.add_argument("--val-fraction", type=float, default=0.1, help="доля train-людей под валидацию")
@@ -137,6 +139,17 @@ def main(argv: Optional[list[str]] = None) -> int:
                         help="для выбора порога: чужой жест в среднем проходит не чаще этого")
     parser.add_argument("--max-pair-false-accept", type=float, default=0.6,
                         help="для выбора порога: самая похожая чужая буква проходит не чаще этого")
+    parser.add_argument("--label-map", type=Path, default=None,
+                        help="CSV word,slovo_label: обучать только на этих жестах под нашими словами "
+                             "(ml/datasets/words_ch2.csv)")
+    parser.add_argument("--test-fraction", type=float, default=None,
+                        help="не брать train/test из разметки, а отложить в тест эту долю людей "
+                             "(одних и тех же при любом --seed). Для слов Slovo: там деление не по людям")
+    parser.add_argument("--init-from", type=Path, default=None,
+                        help="model.keras предобученной модели той же архитектуры: взять все слои, кроме последнего")
+    parser.add_argument("--exclude-users", type=Path, default=None,
+                        help="test_users.json другого запуска: видео этих людей не брать совсем "
+                             "(чтобы предобучение не видело тест модели слов)")
     parser.add_argument("--limit", type=int, default=None, help="взять только первые N видео (для проверки)")
     parser.add_argument("--seed", type=int, default=0)
     args = parser.parse_args(argv)
@@ -145,12 +158,18 @@ def main(argv: Optional[list[str]] = None) -> int:
     keras.utils.set_random_seed(args.seed)
     args.out.mkdir(parents=True, exist_ok=True)
 
-    data = load_dataset(args.landmarks, args.annotations, limit=args.limit)
+    data = load_dataset(args.landmarks, args.annotations, limit=args.limit, label_map=args.label_map)
     print(f"Видео: {len(data)}, классов: {len(data.classes)}. Пропущено: {data.skipped}")
     if len(data) == 0:
         print("Нет данных: проверьте --landmarks и --annotations", file=sys.stderr)
         return 1
 
+    if args.exclude_users:
+        excluded = set(json.loads(args.exclude_users.read_text(encoding="utf-8")))
+        data = data.subset(~np.isin(data.users, list(excluded)))
+        print(f"Без людей из {args.exclude_users}: осталось {len(data)} видео")
+    if args.test_fraction:
+        data.is_train = ~split_by_user(data.users, args.test_fraction, seed=12345)
     train_all, test = data.subset(data.is_train), data.subset(~data.is_train)
     val_mask = split_by_user(train_all.users, args.val_fraction, args.seed)
     train, val = train_all.subset(~val_mask), train_all.subset(val_mask)
@@ -162,6 +181,10 @@ def main(argv: Optional[list[str]] = None) -> int:
     from ml.train.model import build_model  # тянет TensorFlow, поэтому импорт здесь
 
     model = build_model(len(data.classes), frames=args.frames, width=args.width, arch=args.arch)
+    if args.init_from:
+        from ml.train.model import transfer_weights
+        copied = transfer_weights(keras.models.load_model(args.init_from), model)
+        print(f"Веса из {args.init_from}: {copied} слоёв")
     steps = int(np.ceil(len(train) / args.batch_size)) * args.epochs
     schedule = keras.optimizers.schedules.CosineDecay(args.lr, decay_steps=steps, alpha=0.05)
     model.compile(
@@ -184,6 +207,8 @@ def main(argv: Optional[list[str]] = None) -> int:
     minutes = (time.time() - started) / 60
 
     model.save(args.out / "model.keras")
+    (args.out / "test_users.json").write_text(
+        json.dumps(sorted(set(test.users.tolist())), ensure_ascii=False), encoding="utf-8")
     eval_set = test if len(test) else val
     eval_name = "test" if len(test) else "val"
     probs = predict(model, eval_set, args.frames)
@@ -193,6 +218,9 @@ def main(argv: Optional[list[str]] = None) -> int:
     probs_no_pose = predict(model, no_pose, args.frames)
     accuracy_no_pose = float((probs_no_pose.argmax(1) == eval_set.labels).mean())
     accuracy = float((probs.argmax(1) == eval_set.labels).mean())
+    # Точность только на первом датасете: так модели с добавленными данными сравнимы со старыми.
+    main = eval_set.source == 0
+    accuracy_main = float((probs.argmax(1)[main] == eval_set.labels[main]).mean()) if main.any() else accuracy
     targets = [i for i, c in enumerate(data.classes) if c != NO_EVENT]
     table = verification_table(probs, eval_set.labels, targets, classes=data.classes)
     table_no_pose = verification_table(probs_no_pose, eval_set.labels, targets, classes=data.classes)
@@ -222,6 +250,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         "videos": {"train": len(train), "val": len(val), "test": len(test)},
         "skipped": data.skipped,
         "accuracy": accuracy,
+        "accuracy_first_dataset": accuracy_main,
         "best_val_accuracy": float(max(history.history["val_accuracy"])),
         "epochs_run": len(history.history["loss"]),
         "train_minutes": round(minutes, 1),
