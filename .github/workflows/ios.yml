@@ -2,8 +2,11 @@ name: iOS
 
 # Дешёвая проверка (Linux) — на каждый PR с ios/ или с изменениями логики/контента Android:
 #   «золотые» файлы пересчитываются из Android-кода, и Swift-логика сверяется с ними.
-# Сборка приложения (macOS, минуты ×10) — только вручную (Actions → iOS → Run workflow).
+# Сборка приложения (macOS, минуты ×10) — вручную (Actions → iOS → Run workflow)
+# или при пуше в ios/development, если в сообщении коммита есть [mac].
 on:
+  push:
+    branches: ["ios/development"]
   pull_request:
     paths:
       - "ios/**"
@@ -47,7 +50,7 @@ jobs:
         run: swift test --package-path ios/Packages/RecognitionAPI
 
   app-macos:
-    if: github.event_name == 'workflow_dispatch' && inputs.build_app
+    if: (github.event_name == 'workflow_dispatch' && inputs.build_app) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[mac]'))
     needs: logic-linux
     runs-on: macos-15
     timeout-minutes: 30
