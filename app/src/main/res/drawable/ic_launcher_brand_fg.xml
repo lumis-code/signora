@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Иконка Signify: плитка логотипа из signify.png (маскот на коралловом фоне). -->
+<!-- Иконка Signify: плитка логотипа из signify-final.png целиком, уменьшена до безопасной зоны
+     адаптивной иконки (72 dp из 108), фон плитки продолжен до краёв слоя. Барс не обрезается
+     ни круглой, ни квадратной маской. -->
 <inset xmlns:android="http://schemas.android.com/apk/res/android"
     android:drawable="@drawable/ic_launcher_art"
     android:inset="0dp" />
