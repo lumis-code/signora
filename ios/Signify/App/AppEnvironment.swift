@@ -14,6 +14,8 @@ final class AppEnvironment {
     let economy: EconomyRepository
     let achievements: AchievementRepository
     let recognizer: SignRecognizer
+    /// false, пока нет настоящего распознавателя: камера в уроке = тренировка без проверки ИИ.
+    let aiCheckEnabled: Bool
     let strings: L10n
 
     var themeMode: ThemeMode { didSet { profileStore.themeMode = themeMode } }
@@ -25,6 +27,7 @@ final class AppEnvironment {
         self.store = store
         self.profileStore = profileStore
         self.recognizer = recognizer
+        aiCheckEnabled = RecognizerProvider.aiCheckEnabled(recognizer)
         attemptLog = AttemptLog(store: store, clock: clock)
         economy = EconomyRepository(store: store, clock: clock)
         achievements = AchievementRepository(store: store, content: content, dailyGoalMinutes: { profileStore.profile.dailyGoal.minutes }, clock: clock)
@@ -42,7 +45,7 @@ final class AppEnvironment {
     static func live() -> AppEnvironment {
         let resources = Bundle.main.resourceURL ?? URL(fileURLWithPath: ".")
         let recognizer = RecognizerProvider.create()
-        let coverage = RecognizerProvider.coverage(recognizer: recognizer, resources: resources)
+        let coverage = RecognizerProvider.coverage(resources: resources)
         let content = ContentLibrary(source: DirectoryContentSource(bundleResources: resources), recognizable: { coverage })
         return AppEnvironment(content: content, store: StorageProvider.journalStore(), profileStore: ProfileStore(kv: UserDefaults.standard),
                               recognizer: recognizer)

@@ -30,7 +30,9 @@ final class AppBundleTests: XCTestCase {
         XCTAssertNotNil(UIFont(name: "Nunito", size: 17) ?? UIFont.fontNames(forFamilyName: "Nunito").first.flatMap { UIFont(name: $0, size: 17) }, "шрифт Nunito")
     }
 
-    func testFakeRecognizerMeansNoAiCheck() {
-        XCTAssertTrue(RecognizerProvider.coverage(recognizer: RecognizerProvider.create(), resources: resources).isEmpty)
+    /// Решение 2026-12-03: уроки по модели алфавита (как Android), а проверка ИИ выключена до распознавателя Алихана.
+    func testModelCoverageButNoAiCheckYet() {
+        XCTAssertFalse(RecognizerProvider.coverage(resources: resources).isEmpty)
+        XCTAssertFalse(RecognizerProvider.aiCheckEnabled(RecognizerProvider.create()))
     }
 }
