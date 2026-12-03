@@ -46,7 +46,7 @@ fun ChapterUnlockedScreen(onLearnWord: () -> Unit, onContinueLetters: () -> Unit
             verticalArrangement = Arrangement.spacedBy(SignifyTheme.spacing.md),
         ) {
             Spacer(Modifier.height(SignifyTheme.spacing.md))
-            Mascot(MascotPose.Cheer, 160.dp)
+            Mascot(MascotPose.MindBlown, 160.dp)
             Text(
                 stringResource(R.string.chapter_unlocked_title),
                 style = MaterialTheme.typography.headlineMedium,

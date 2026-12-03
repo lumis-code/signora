@@ -91,7 +91,7 @@ fun ProgressScreen(container: AppContainer, userName: String?, onOpenShop: () ->
                 if (slots.isNotEmpty()) StickerAlbum(slots)
                 if (s.totalXp == 0) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Mascot(MascotPose.Sleeping, 120.dp)
+                        Mascot(MascotPose.Sleepy, 96.dp)
                         Spacer(Modifier.width(SignifyTheme.spacing.sm))
                         Text(
                             stringResource(R.string.progress_empty),
