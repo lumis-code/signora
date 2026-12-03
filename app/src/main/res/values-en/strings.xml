@@ -58,7 +58,7 @@
     <string name="level_status_available">available</string>
     <string name="level_status_locked">locked, in preparation</string>
     <string name="level_node_cd">Level %1$d, %2$s, %3$s</string>
-    <string name="path_start">START</string>
+    <string name="path_start">Start!</string>
     <string name="checkpoint_final">Chapter finish</string>
     <string name="checkpoint">Checkpoint</string>
     <string name="action_back">Back</string>
@@ -484,4 +484,10 @@
     <string name="ach_first_words_intro">Introductions</string>
     <string name="ach_first_words_intro_desc">Say “Hi, my name is…”: finish the “First words” chapter</string>
     <string name="reminder_text_words">Yesterday you learned A, B, V. Today say “hello” in RSL</string>
+    <string name="stickers_album">Sticker album</string>
+    <string name="stickers_count">%1$d / %2$d</string>
+    <string name="stickers_new">New stickers in your album</string>
+    <string name="stickers_album_cd">Sticker album: %1$d of %2$d collected</string>
+    <string name="sticker_cd">Sticker “%1$s”</string>
+    <string name="sticker_empty_cd">Sticker “%1$s” not collected yet</string>
 </resources>

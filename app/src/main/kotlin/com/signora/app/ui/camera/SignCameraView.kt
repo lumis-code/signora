@@ -1,5 +1,8 @@
 package com.signora.app.ui.camera
 
+import androidx.compose.foundation.layout.widthIn
+import com.signora.app.ui.designsystem.SecondaryButton
+import com.signora.app.ui.designsystem.PrimaryButton
 import com.signora.app.R
 import androidx.compose.ui.res.stringResource
 import android.Manifest
@@ -220,10 +223,10 @@ private fun CameraMessage(modifier: Modifier, text: String, primary: Pair<String
     ) {
         Text(text, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
         Spacer(Modifier.height(12.dp))
-        Button(onClick = primary.second) { Text(primary.first) }
+        PrimaryButton(primary.first, primary.second, Modifier.widthIn(max = 320.dp))
         secondary?.let {
             Spacer(Modifier.height(8.dp))
-            OutlinedButton(onClick = it.second) { Text(it.first) }
+            SecondaryButton(it.first, it.second, Modifier.widthIn(max = 320.dp))
         }
     }
 }

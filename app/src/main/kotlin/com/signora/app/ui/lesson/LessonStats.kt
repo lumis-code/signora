@@ -171,7 +171,7 @@ fun StageHeader(stage: LessonStage, level: LevelInfo?, modifier: Modifier = Modi
         Text(
             if (stage.total > 0) stringResource(R.string.stage_n_of, stage.number, stage.total, title) else title,
             style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
+            color = com.signora.app.ui.theme.SignifyTheme.colors.accentText,
         )
         val missing = level?.withoutMaterial.orEmpty()
         if (level != null && missing.isNotEmpty() && (stage == LessonStage.RECOGNIZE || stage == LessonStage.REVIEW)) {

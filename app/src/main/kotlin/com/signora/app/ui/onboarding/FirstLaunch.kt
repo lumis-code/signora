@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.Icon
@@ -58,6 +59,8 @@ import com.signora.app.R
 import com.signora.app.domain.locale.AppLocale
 import com.signora.app.domain.model.SignLanguage
 import com.signora.app.domain.model.SignLanguages
+import com.signora.app.ui.designsystem.dashedBorder
+import com.signora.app.ui.designsystem.chunky
 import com.signora.app.ui.designsystem.BrandWordmark
 import com.signora.app.ui.designsystem.Mascot
 import com.signora.app.ui.designsystem.MascotPose
@@ -269,21 +272,26 @@ private fun SelectCard(
     footer: (@Composable () -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val border by animateColorAsState(if (selected) scheme.primary else scheme.outlineVariant, tween(SignifyMotion.QUICK_MS), label = "border")
-    val container by animateColorAsState(if (selected) scheme.primaryContainer else scheme.surfaceContainer, tween(SignifyMotion.QUICK_MS), label = "bg")
+    val c = SignifyTheme.colors
+    // Дизайн A+C: рамка 3:1, выбранный — тёмная рамка и галочка (не коралл, чтобы не путать с ошибкой).
+    val border by animateColorAsState(if (selected) scheme.onSurface else scheme.outline, tween(SignifyMotion.QUICK_MS), label = "border")
+    val container by animateColorAsState(
+        when { selected -> if (c.isDark) scheme.surfaceContainerHigh else scheme.primaryContainer; !enabled -> scheme.surfaceContainerLow; else -> scheme.surfaceContainer },
+        tween(SignifyMotion.QUICK_MS), label = "bg",
+    )
     val lift by animateFloatAsState(if (selected) 1.015f else 1f, SignifyMotion.bouncy(), label = "lift")
     val interaction = remember { MutableInteractionSource() }
     val shape = MaterialTheme.shapes.large
     Surface(
         shape = shape,
         color = container,
-        border = BorderStroke(if (selected) 2.5.dp else 1.5.dp, border),
+        border = if (enabled) BorderStroke(if (selected) 3.dp else 2.dp, border) else null,
         modifier = Modifier
             .fillMaxWidth()
+            .chunky(interaction, if (selected && !c.isDark) scheme.onSurface else c.cardEdge, depth = 4.dp, cornerRadius = 28.dp, enabled = enabled)
             .heightIn(min = 76.dp)
-            .graphicsLayer { scaleX = lift; scaleY = lift; this.alpha = if (enabled) 1f else 0.6f }
-            .then(if (selected) Modifier.softShadow(shape, 6.dp) else Modifier)
-            .pressScale(interaction, 0.98f)
+            .graphicsLayer { scaleX = lift; scaleY = lift }
+            .then(if (!enabled) Modifier.dashedBorder(2.dp, scheme.outline, 28.dp) else Modifier)
             .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, interactionSource = interaction, indication = null, onClick = onClick),
     ) {
         Row(Modifier.padding(horizontal = SignifyTheme.spacing.md, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -303,7 +311,9 @@ private fun SelectCard(
             }
             Box(Modifier.size(28.dp).offset(x = 4.dp), contentAlignment = Alignment.Center) {
                 androidx.compose.animation.AnimatedVisibility(visible = selected, enter = scaleIn(SignifyMotion.bouncy()) + fadeIn(), exit = scaleOut() + fadeOut()) {
-                    Icon(Icons.Filled.CheckCircle, null, tint = scheme.primary, modifier = Modifier.size(24.dp))
+                    Box(Modifier.size(28.dp).background(scheme.onSurface, CircleShape), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Filled.Check, null, tint = scheme.surface, modifier = Modifier.size(18.dp))
+                    }
                 }
             }
         }

@@ -1,5 +1,7 @@
 package com.signora.app.ui.auth
 
+import com.signora.app.ui.designsystem.SecondaryButton
+import com.signora.app.ui.designsystem.PrimaryButton
 import com.signora.app.data.auth.AuthError
 import com.signora.app.R
 import androidx.compose.ui.res.stringResource
@@ -109,15 +111,17 @@ fun AuthScreen(auth: AuthRepository, onSignedIn: () -> Unit, startInSignIn: Bool
             Text(authErrorText(it), color = MaterialTheme.colorScheme.error)
         }
         Spacer(Modifier.height(16.dp))
-        Button(onClick = ::submit, enabled = !busy, modifier = Modifier.fillMaxWidth().height(52.dp)) {
-            Text(if (isSignUp) stringResource(R.string.auth_do_signup) else stringResource(R.string.auth_do_signin))
-        }
-        Spacer(Modifier.height(8.dp))
-        OutlinedButton(
-            onClick = { scope.launch { auth.continueAsGuest(); onSignedIn() } },
+        PrimaryButton(
+            if (isSignUp) stringResource(R.string.auth_do_signup) else stringResource(R.string.auth_do_signin),
+            ::submit,
             enabled = !busy,
-            modifier = Modifier.fillMaxWidth().height(52.dp),
-        ) { Text(stringResource(R.string.auth_guest)) }
+        )
+        Spacer(Modifier.height(8.dp))
+        SecondaryButton(
+            stringResource(R.string.auth_guest),
+            { scope.launch { auth.continueAsGuest(); onSignedIn() } },
+            enabled = !busy,
+        )
         Spacer(Modifier.height(12.dp))
         Text(
             stringResource(R.string.auth_local_note),

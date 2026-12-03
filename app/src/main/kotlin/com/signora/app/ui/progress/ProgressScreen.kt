@@ -38,6 +38,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.signora.app.AppContainer
+import com.signora.app.ui.home.LessonStatus
+import com.signora.app.ui.designsystem.StickerAlbum
+import com.signora.app.ui.designsystem.StickerSlot
 import com.signora.app.ui.designsystem.AnimatedNumber
 import com.signora.app.ui.designsystem.ContentWidth
 import com.signora.app.ui.designsystem.Mascot
@@ -81,6 +84,11 @@ fun ProgressScreen(container: AppContainer, userName: String?, onOpenShop: () ->
                     onOpenShop = onOpenShop,
                 )
                 achievements?.let { AchievementsEntry(it, onOpenAchievements) }
+                // Альбом стикеров: буквы пройденных уровней (дизайн A+C). Новых данных не нужно.
+                val slots = chapters.flatMap { m -> m.lessons }.flatMap { l ->
+                    l.letters.map { StickerSlot(it.char, l.status == LessonStatus.Done) }
+                }
+                if (slots.isNotEmpty()) StickerAlbum(slots)
                 if (s.totalXp == 0) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Mascot(MascotPose.Sleeping, 120.dp)

@@ -303,6 +303,8 @@ private fun NavGraphBuilder.page(
 
 @Composable
 private fun BottomTabs(nav: NavHostController, route: String?) {
+    androidx.compose.foundation.layout.Column {
+    androidx.compose.material3.HorizontalDivider(thickness = 2.dp, color = MaterialTheme.colorScheme.outlineVariant)
     NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer, tonalElevation = androidx.compose.ui.unit.Dp(0f)) {
         tabs.forEach { tab ->
             val selected = route == tab.route
@@ -320,13 +322,15 @@ private fun BottomTabs(nav: NavHostController, route: String?) {
                 icon = { Icon(if (selected) tab.selectedIcon else tab.icon, contentDescription = null) },
                 label = { Text(stringResource(tab.label), style = MaterialTheme.typography.labelMedium) },
                 colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = MaterialTheme.colorScheme.primary,
-                    selectedTextColor = MaterialTheme.colorScheme.primary,
+                    // Дизайн A+C: выбранная вкладка тёмным текстом на персиковой плашке (коралл на белом — мало контраста).
+                    selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    selectedTextColor = MaterialTheme.colorScheme.onSurface,
                     indicatorColor = MaterialTheme.colorScheme.primaryContainer,
                     unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
                 ),
             )
         }
+    }
     }
 }

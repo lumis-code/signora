@@ -82,7 +82,8 @@ private val LightColors = lightColorScheme(
     surfaceContainer = SignifyPalette.White,
     surfaceContainerHigh = Color(0xFFFFF1EB),
     surfaceContainerHighest = SignifyPalette.Peach,
-    outline = Color(0xFFD9BDB5),
+    // Рамки вариантов и полей: 3:1 к фону (дизайн A+C). Декоративные линии — outlineVariant.
+    outline = Color(0xFFA8857E),
     outlineVariant = Color(0xFFEFDCD4),
     error = Color(0xFFC6362F),
     onError = SignifyPalette.White,
@@ -110,7 +111,7 @@ private val DarkColors = darkColorScheme(
     surfaceContainer = SignifyPalette.NightCard,
     surfaceContainerHigh = SignifyPalette.NightHigh,
     surfaceContainerHighest = Color(0xFF473530),
-    outline = Color(0xFF6E5550),
+    outline = Color(0xFF8A6F69),
     outlineVariant = Color(0xFF4A3833),
     error = Color(0xFFFF8A80),
     onError = Color(0xFF410002),
@@ -139,6 +140,27 @@ data class SignifyColors(
     /** Заморозка серии: «лёд». */
     val freeze: Color,
     val freezeContainer: Color,
+    /**
+     * Нижние «грани» объёмных кнопок и карточек (дизайн A+C): кнопка стоит на бортике
+     * и при нажатии в него проседает.
+     */
+    val primaryEdge: Color,
+    val successEdge: Color,
+    val errorEdge: Color,
+    /** Грань мягких (персиковых) кнопок и закрытых уровней. */
+    val softEdge: Color,
+    /** Грань белых карточек, чипов, вариантов. */
+    val cardEdge: Color,
+    /** Неактивная кнопка: плоская, без грани. */
+    val disabledContainer: Color,
+    val onDisabled: Color,
+    /** Подсказка «Старт!» над текущим уровнем: тёмная плашка. */
+    val tooltip: Color,
+    val onTooltip: Color,
+    /** Светлая кнопка на коралловой «геройской» карточке. */
+    val heroButton: Color,
+    /** Коралловый текст на фоне (ссылки, «Этап 1 из 5»): темнее коралла, 4.5:1. */
+    val accentText: Color,
     val isDark: Boolean,
 )
 
@@ -158,6 +180,17 @@ private val LightSignifyColors = SignifyColors(
     onHero = SignifyPalette.DarkBrown,
     freeze = Color(0xFF2B6A8E),
     freezeContainer = Color(0xFFDCEFFA),
+    primaryEdge = Color(0xFFC9483E),
+    successEdge = Color(0xFF17603F),
+    errorEdge = Color(0xFF8F231E),
+    softEdge = Color(0xFFEBC6B7),
+    cardEdge = Color(0xFFEFDCD4),
+    disabledContainer = Color(0xFFEFDCD4),
+    onDisabled = SignifyPalette.MidBrown,
+    tooltip = SignifyPalette.DarkBrown,
+    onTooltip = SignifyPalette.WarmCream,
+    heroButton = SignifyPalette.White,
+    accentText = Color(0xFFC6362F),
     isDark = false,
 )
 
@@ -176,6 +209,17 @@ private val DarkSignifyColors = SignifyColors(
     onHero = Color(0xFF3A0F0B),
     freeze = Color(0xFF9FD3F0),
     freezeContainer = Color(0xFF1E3442),
+    primaryEdge = Color(0xFFA9483F),
+    successEdge = Color(0xFF3F9A6E),
+    errorEdge = Color(0xFFB0524A),
+    softEdge = Color(0xFF0D0807),
+    cardEdge = Color(0xFF0D0807),
+    disabledContainer = SignifyPalette.NightHigh,
+    onDisabled = Color(0xFFA08A84),
+    tooltip = SignifyPalette.NightText,
+    onTooltip = SignifyPalette.Night,
+    heroButton = Color(0xFFFFF1EB),
+    accentText = SignifyPalette.CoralGlow,
     isDark = true,
 )
 
@@ -235,10 +279,11 @@ private val SignifyTypography = Typography().let { b ->
         titleSmall = b.titleSmall.n(FontWeight.Bold),
         bodyLarge = b.bodyLarge.n(FontWeight.Medium).copy(fontSize = 17.sp, lineHeight = 24.sp),
         bodyMedium = b.bodyMedium.n(FontWeight.Medium),
-        bodySmall = b.bodySmall.n(FontWeight.Medium),
+        // Мелкий текст не меньше 13 sp (дизайн A+C).
+        bodySmall = b.bodySmall.n(FontWeight.Medium).copy(fontSize = 13.sp, lineHeight = 18.sp),
         labelLarge = TextStyle(fontFamily = Nunito, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, lineHeight = 22.sp),
-        labelMedium = b.labelMedium.n(FontWeight.Bold),
-        labelSmall = b.labelSmall.n(FontWeight.Bold),
+        labelMedium = b.labelMedium.n(FontWeight.ExtraBold).copy(fontSize = 13.sp, lineHeight = 18.sp),
+        labelSmall = b.labelSmall.n(FontWeight.Bold).copy(fontSize = 13.sp, lineHeight = 18.sp),
     )
 }
 

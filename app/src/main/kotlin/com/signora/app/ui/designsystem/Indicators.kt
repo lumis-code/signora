@@ -1,6 +1,14 @@
 package com.signora.app.ui.designsystem
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -44,6 +52,8 @@ fun SignifyProgressBar(
     height: Dp = 12.dp,
     color: Color = MaterialTheme.colorScheme.primary,
     track: Color = MaterialTheme.colorScheme.surfaceContainerHighest,
+    /** Бегущий блик по заполненной части. */
+    shine: Boolean = true,
 ) {
     val p by animateFloatAsState(progress.coerceIn(0f, 1f), SignifyMotion.gentle(), label = "progress")
     Box(
@@ -55,7 +65,22 @@ fun SignifyProgressBar(
             .semantics { progressBarRangeInfo = ProgressBarRangeInfo(progress, 0f..1f) },
     ) {
         if (p > 0f) {
-            Box(Modifier.fillMaxHeight().fillMaxWidth(p).clip(CircleShape).background(color)) {
+            val shineT = rememberInfiniteTransition(label = "shine")
+            // Блик бежит по заполненной части (дизайн A+C). Значение читаем только при рисовании.
+            val sx = shineT.animateFloat(-0.4f, 1.2f, infiniteRepeatable(tween(2200, easing = FastOutSlowInEasing)), label = "sx")
+            Box(
+                Modifier.fillMaxHeight().fillMaxWidth(p).clip(CircleShape).background(color).drawWithContent {
+                    drawContent()
+                    if (!shine) return@drawWithContent
+                    val w = size.width * 0.3f
+                    val x = size.width * sx.value
+                    drawRect(
+                        Brush.horizontalGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.55f), Color.Transparent), startX = x, endX = x + w),
+                        topLeft = Offset(x, 0f),
+                        size = Size(w, size.height),
+                    )
+                },
+            ) {
                 // Блик сверху делает полосу «объёмной».
                 Box(
                     Modifier.padding(horizontal = height / 2).padding(top = height / 5)
@@ -96,7 +121,7 @@ fun StatChip(icon: ImageVector, value: String, tint: Color, description: String,
     Surface(
         shape = CircleShape,
         color = MaterialTheme.colorScheme.surfaceContainer,
-        modifier = modifier.softShadow(CircleShape, 2.dp).semantics(mergeDescendants = true) { contentDescription = description },
+        modifier = modifier.cardEdge(CircleShape, depth = 3.dp).semantics(mergeDescendants = true) { contentDescription = description },
     ) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, null, tint = tint, modifier = Modifier.size(20.dp))

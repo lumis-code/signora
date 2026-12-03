@@ -18,8 +18,19 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Cancel
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.unit.Dp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -39,7 +50,11 @@ import com.signora.app.ui.theme.SignifyTheme
 enum class OptionState { Idle, Selected, Correct, Wrong, Disabled }
 
 /**
- * Карточка-вариант: выбор цели, уровня, ответа в задании.
+ * Карточка-вариант: выбор цели, уровня, ответа в задании (дизайн A+C).
+ * Рамка 3:1 к фону и объёмная грань снизу. Выбор, «верно» и «неверно» видны
+ * не только цветом: справа значок ✓ или ✕. Выбранный, ещё не проверенный вариант
+ * с тёмной рамкой, чтобы не путать его с ошибкой. Неактивный вариант с пунктирной
+ * рамкой, без прозрачности (текст остаётся читаемым).
  * Для TalkBack это переключатель (Role.RadioButton). Цвет меняется плавно.
  */
 @Composable
@@ -54,29 +69,42 @@ fun OptionCard(
     val c = SignifyTheme.colors
     val scheme = MaterialTheme.colorScheme
     val targetBorder = when (state) {
-        OptionState.Selected -> scheme.primary
+        OptionState.Selected -> scheme.onSurface
         OptionState.Correct -> c.success
         OptionState.Wrong -> scheme.error
-        else -> scheme.outlineVariant
+        else -> scheme.outline
     }
     val targetContainer = when (state) {
-        OptionState.Selected -> scheme.primaryContainer
+        OptionState.Selected -> if (c.isDark) scheme.surfaceContainerHigh else scheme.primaryContainer
         OptionState.Correct -> c.successContainer
         OptionState.Wrong -> c.errorContainer
-        else -> scheme.surfaceContainer
+        OptionState.Disabled -> scheme.surfaceContainerLow
+        OptionState.Idle -> scheme.surfaceContainer
+    }
+    val edge = when {
+        c.isDark -> c.cardEdge
+        state == OptionState.Selected -> scheme.onSurface
+        state == OptionState.Correct -> lerp(c.successContainer, c.success, 0.3f)
+        state == OptionState.Wrong -> lerp(c.errorContainer, scheme.error, 0.3f)
+        else -> c.cardEdge
     }
     val border by animateColorAsState(targetBorder, label = "border")
     val container by animateColorAsState(targetContainer, label = "container")
     val enabled = state != OptionState.Disabled && state != OptionState.Correct && state != OptionState.Wrong
     val interaction = remember { MutableInteractionSource() }
-    Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = container,
-        border = BorderStroke(if (state == OptionState.Idle || state == OptionState.Disabled) 1.5.dp else 2.5.dp, border),
-        modifier = modifier
+    val shape = MaterialTheme.shapes.medium
+    val thick = state == OptionState.Selected || state == OptionState.Correct || state == OptionState.Wrong
+    Box(
+        modifier
             .fillMaxWidth()
+            .chunky(interaction, edge, depth = 4.dp, cornerRadius = 20.dp, enabled = state != OptionState.Disabled)
             .heightIn(min = 64.dp)
-            .pressScale(interaction, 0.98f)
+            .clip(shape)
+            .background(container)
+            .then(
+                if (state == OptionState.Disabled) Modifier.dashedBorder(2.dp, border, 20.dp)
+                else Modifier.border(if (thick) 3.dp else 2.dp, border, shape),
+            )
             .selectable(
                 selected = state == OptionState.Selected || state == OptionState.Correct,
                 enabled = enabled,
@@ -85,6 +113,7 @@ fun OptionCard(
                 indication = null,
                 onClick = onClick,
             ),
+        contentAlignment = Alignment.CenterStart,
     ) {
         Row(
             Modifier.padding(horizontal = SignifyTheme.spacing.md, vertical = 14.dp),
@@ -92,31 +121,59 @@ fun OptionCard(
         ) {
             if (icon != null) {
                 Box(
-                    Modifier.size(44.dp).background(scheme.primaryContainer, CircleShape),
+                    Modifier.size(44.dp).background(if (c.isDark) scheme.surfaceContainerHigh else scheme.primaryContainer, RoundedCornerShape(14.dp)),
                     contentAlignment = Alignment.Center,
-                ) { Icon(icon, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(24.dp)) }
+                ) { Icon(icon, contentDescription = null, tint = scheme.onSurface, modifier = Modifier.size(24.dp)) }
                 Spacer(Modifier.width(SignifyTheme.spacing.md))
             }
             Column(Modifier.weight(1f)) {
                 Text(
                     title,
                     style = MaterialTheme.typography.titleMedium,
-                    color = if (state == OptionState.Disabled) scheme.outline else Color.Unspecified,
+                    color = when (state) {
+                        OptionState.Disabled -> scheme.onSurfaceVariant
+                        OptionState.Correct -> c.onSuccessContainer
+                        OptionState.Wrong -> c.onErrorContainer
+                        else -> scheme.onSurface
+                    },
                 )
                 if (subtitle != null) {
                     Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
                 }
             }
             when (state) {
-                OptionState.Selected, OptionState.Correct -> Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = border)
-                OptionState.Wrong -> Icon(Icons.Filled.Cancel, contentDescription = null, tint = border)
+                OptionState.Selected -> StateMark(Icons.Filled.Check, scheme.onSurface, scheme.surface)
+                OptionState.Correct -> StateMark(Icons.Filled.Check, c.success, c.onSuccess)
+                OptionState.Wrong -> StateMark(Icons.Filled.Close, scheme.error, scheme.onError)
                 else -> Unit
             }
         }
     }
 }
 
-/** Карточка Signify: белая/тёплая поверхность, крупное скругление, мягкая тень. */
+/** Кружок ✓ / ✕ справа у варианта. */
+@Composable
+private fun StateMark(icon: ImageVector, bg: Color, fg: Color) {
+    Spacer(Modifier.width(SignifyTheme.spacing.sm))
+    Box(Modifier.size(28.dp).background(bg, CircleShape), contentAlignment = Alignment.Center) {
+        Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(18.dp))
+    }
+}
+
+/** Пунктирная рамка (неактивные карточки и варианты). */
+fun Modifier.dashedBorder(width: Dp, color: Color, radius: Dp): Modifier = this.drawWithContent {
+    drawContent()
+    val w = width.toPx()
+    drawRoundRect(
+        color,
+        topLeft = Offset(w / 2, w / 2),
+        size = Size(size.width - w, size.height - w),
+        cornerRadius = CornerRadius(radius.toPx() - w / 2),
+        style = Stroke(w, pathEffect = PathEffect.dashPathEffect(floatArrayOf(4 * w, 3 * w))),
+    )
+}
+
+/** Карточка Signify: белая/тёплая поверхность, крупное скругление, объёмная грань снизу. */
 @Composable
 fun SignifyCard(
     modifier: Modifier = Modifier,
@@ -132,8 +189,11 @@ fun SignifyCard(
         color = color,
         modifier = modifier
             .fillMaxWidth()
-            .softShadow(shape, if (SignifyTheme.colors.isDark) 0.dp else 4.dp)
-            .then(if (onClick != null) Modifier.pressScale(interaction, 0.98f).clickable(interaction, null, role = Role.Button, onClick = onClick) else Modifier),
+            .then(
+                if (onClick != null) Modifier.chunky(interaction, SignifyTheme.colors.cardEdge, depth = 4.dp, cornerRadius = 28.dp)
+                    .clickable(interaction, null, role = Role.Button, onClick = onClick)
+                else Modifier.cardEdge(shape),
+            ),
     ) {
         Column(Modifier.padding(SignifyTheme.spacing.md + 4.dp), horizontalAlignment = horizontalAlignment, content = content)
     }

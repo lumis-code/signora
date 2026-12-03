@@ -19,7 +19,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -48,6 +47,7 @@ import com.signora.app.domain.economy.Shop
 import com.signora.app.domain.economy.ShopCategory
 import com.signora.app.domain.economy.ShopItem
 import com.signora.app.domain.economy.Wallet
+import com.signora.app.ui.designsystem.RoundIconButton
 import com.signora.app.ui.designsystem.ContentWidth
 import com.signora.app.ui.designsystem.PrimaryButton
 import com.signora.app.ui.designsystem.QuietButton
@@ -134,7 +134,7 @@ fun ShopScreen(container: AppContainer, onBack: () -> Unit) {
     ContentWidth {
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back)) }
+                RoundIconButton(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back), onBack)
                 Text(stringResource(R.string.shop), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f).semantics { heading() })
             }
             val w = wallet ?: return@Column

@@ -14,6 +14,8 @@ import com.signora.app.ui.achievements.AchievementInlineCard
 import com.signora.app.R
 import androidx.compose.ui.res.stringResource
 import com.signora.app.ui.theme.SignifyMotion
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -44,7 +46,9 @@ import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -73,6 +77,10 @@ import com.signora.app.domain.session.ReplayXp
 import com.signora.app.recognition.RecognizerProvider
 import com.signora.app.recognition.SignCheck
 import androidx.compose.foundation.shape.CornerSize
+import com.signora.app.ui.designsystem.Sticker
+import com.signora.app.ui.designsystem.popIn
+import com.signora.app.ui.designsystem.slapIn
+import com.signora.app.ui.designsystem.RoundIconButton
 import com.signora.app.ui.designsystem.AnimatedNumber
 import com.signora.app.ui.designsystem.Confetti
 import com.signora.app.ui.designsystem.ContentWidth
@@ -175,7 +183,7 @@ private fun Playing(state: LessonUi.Playing, vm: LessonViewModel, onExit: () -> 
             Modifier.fillMaxWidth().padding(horizontal = SignifyTheme.spacing.sm),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onExit) { Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.lesson_exit_cd)) }
+            RoundIconButton(Icons.Filled.Close, stringResource(R.string.lesson_exit_cd), onExit)
             SignifyProgressBar(
                 (state.done + if (state.grade != null && !state.retryRound) 1 else 0).toFloat() / state.total,
                 Modifier.weight(1f).padding(horizontal = SignifyTheme.spacing.sm),
@@ -215,7 +223,8 @@ private fun Playing(state: LessonUi.Playing, vm: LessonViewModel, onExit: () -> 
         state.grade?.let { shownFeedback = state.exercise to it }
         AnimatedVisibility(
             visible = state.grade != null,
-            enter = slideInVertically(tween(SignifyMotion.STANDARD_MS)) { it } + fadeIn(tween(SignifyMotion.QUICK_MS)),
+            // Панель «выпрыгивает» с пружинкой (дизайн A+C).
+            enter = slideInVertically(spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMediumLow)) { it } + fadeIn(tween(SignifyMotion.QUICK_MS)),
             exit = slideOutVertically(tween(SignifyMotion.QUICK_MS)) { it } + fadeOut(tween(SignifyMotion.QUICK_MS)),
         ) {
             shownFeedback?.let { (ex, g) -> Feedback(ex, g, onContinue = vm::next, onRetry = if (state.canRetry) vm::retryPractice else null) }
@@ -258,12 +267,12 @@ private fun ExerciseContent(state: LessonUi.Playing, vm: LessonViewModel) {
 private fun Feedback(exercise: Exercise, grade: Grade, onContinue: () -> Unit, onRetry: (() -> Unit)? = null) {
     val colors = SignifyTheme.colors
     val (title, icon, container, content) = when {
-        !exercise.graded -> Quad(stringResource(R.string.fb_remembered), Icons.Filled.CheckCircle, colors.successContainer, colors.onSuccessContainer)
+        !exercise.graded -> Quad(stringResource(R.string.fb_remembered), Icons.Filled.Check, colors.successContainer, colors.onSuccessContainer)
         grade.skipped -> Quad(stringResource(R.string.fb_skipped), Icons.Filled.SkipNext, MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant)
-        grade.unchecked -> Quad(stringResource(R.string.fb_practice_counted), Icons.Filled.CheckCircle, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
-        grade.correct && grade.fixedMistakes > 0 -> Quad(stringResource(R.string.fb_dialog_done), Icons.Filled.CheckCircle, colors.successContainer, colors.onSuccessContainer)
-        grade.correct -> Quad(stringResource(R.string.fb_correct), Icons.Filled.CheckCircle, colors.successContainer, colors.onSuccessContainer)
-        else -> Quad(stringResource(R.string.fb_wrong), Icons.Filled.Cancel, colors.errorContainer, colors.onErrorContainer)
+        grade.unchecked -> Quad(stringResource(R.string.fb_practice_counted), Icons.Filled.Check, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
+        grade.correct && grade.fixedMistakes > 0 -> Quad(stringResource(R.string.fb_dialog_done), Icons.Filled.Check, colors.successContainer, colors.onSuccessContainer)
+        grade.correct -> Quad(stringResource(R.string.fb_correct), Icons.Filled.Check, colors.successContainer, colors.onSuccessContainer)
+        else -> Quad(stringResource(R.string.fb_wrong), Icons.Filled.Close, colors.errorContainer, colors.onErrorContainer)
     }
     Surface(
         color = container,
@@ -275,9 +284,16 @@ private fun Feedback(exercise: Exercise, grade: Grade, onContinue: () -> Unit, o
             Modifier.padding(SignifyTheme.spacing.md).semantics { liveRegion = LiveRegionMode.Polite },
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(icon, null)
-                Spacer(Modifier.width(SignifyTheme.spacing.sm))
-                Text(title, style = MaterialTheme.typography.titleLarge)
+                val good = grade.correct || grade.skipped || !exercise.graded
+                // Значок ✓ / ✕ в кружке: ответ виден не только по цвету панели.
+                Box(
+                    Modifier.size(44.dp).popIn().background(if (good) colors.success else MaterialTheme.colorScheme.error, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(icon, null, tint = if (good) colors.onSuccess else MaterialTheme.colorScheme.onError, modifier = Modifier.size(26.dp))
+                }
+                Spacer(Modifier.width(SignifyTheme.spacing.sm + 4.dp))
+                Text(title, style = MaterialTheme.typography.headlineSmall)
             }
             if (exercise.graded && !grade.correct && !grade.skipped && grade.correctAnswer != null) {
                 Text(stringResource(R.string.fb_right_answer, grade.correctAnswer ?: ""), style = MaterialTheme.typography.titleMedium)
@@ -344,22 +360,17 @@ private fun ResultScreen(state: LessonUi.Finished, onReview: () -> Unit, onClose
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = if (level != null) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleMedium,
         )
+        // «+20 XP» выпрыгивает с отскоком, когда награда посчитана (повторы дают меньше).
+        state.award?.let { award ->
+            Text(
+                stringResource(R.string.result_xp_value, award.xp),
+                style = MaterialTheme.typography.displaySmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                modifier = Modifier.popIn(),
+            )
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(SignifyTheme.spacing.sm)) {
-            SignifyCard(Modifier.weight(1f)) {
-                Text(
-                    stringResource(R.string.result_xp),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                // Число появляется, когда награда посчитана (повторы дают меньше).
-                Text(
-                    state.award?.let { stringResource(R.string.result_xp_value, it.xp) } ?: "…",
-                    // Трёхзначный XP (с бонусом x2) не влезает крупно — чуть мельче, но в одну строку.
-                    style = if ((state.award?.xp ?: 0) >= 100) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
-                    maxLines = 1,
-                    softWrap = false,
-                )
-            }
             // Точность — только если были проверенные ответы (иначе «100%» ничего не значит).
             if (r.graded > 0) Stat(stringResource(R.string.result_accuracy), stringResource(R.string.percent, (r.accuracy * 100).toInt()), Modifier.weight(1f))
             Stat(stringResource(R.string.result_time), stringResource(R.string.minutes_short, minutes.toInt()), Modifier.weight(1f))
@@ -375,6 +386,15 @@ private fun ResultScreen(state: LessonUi.Finished, onReview: () -> Unit, onClose
                 StatusBadge(stringResource(R.string.result_xp_bonus, state.xpMultiplier), SignifyTheme.colors.warning)
             }
             else -> Unit
+        }
+        // Буквы уровня, пройденного впервые, «шлёпаются» стикерами в альбом.
+        if (level != null && state.award?.kind == ReplayXp.Kind.First && level.letters.isNotEmpty()) {
+            Text(stringResource(R.string.stickers_new), style = MaterialTheme.typography.titleMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(SignifyTheme.spacing.md)) {
+                level.letters.forEachIndexed { i, l ->
+                    Sticker(l.char, (level.number - 1) * 3 + i, 64.dp, Modifier.slapIn(250 * i))
+                }
+            }
         }
         // Итоги урока: с первого раза, исправленные ошибки, тренировка и строки по буквам.
         LessonStatsCard(
