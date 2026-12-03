@@ -69,7 +69,10 @@ class AssetContentRepository(
     override suspend fun lesson(id: String): Lesson? {
         val course = course("rsl")
         val level = course?.let { LevelLessonBuilder.findLevel(it, id) }
-        if (level != null) return LevelLessonBuilder.build(level.first, level.second, course.language, materials(), recognizableSignIds())
+        if (level != null) return LevelLessonBuilder.build(
+            level.first, level.second, course.language, materials(), recognizableSignIds(),
+            previous = LevelLessonBuilder.previousLetters(course, id),
+        )
         // Уровень главы из слов: собираем из словаря (content/vocabulary).
         vocabularies().firstOrNull { v -> v.levels.any { it.id == id } }?.let { return VocabularyLessonBuilder.build(it, id, recognizableSignIds()) }
         return file(id)

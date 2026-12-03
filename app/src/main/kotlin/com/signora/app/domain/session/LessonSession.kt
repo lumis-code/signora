@@ -210,7 +210,8 @@ class LessonSession(
         val perfect = wrongOnce.isEmpty()
         val bonus = XpRules.LESSON_BONUS + if (perfect) XpRules.PERFECT_BONUS else 0
         val letters = lesson.level?.letters.orEmpty().map { l ->
-            val mine = asked.filter { lesson.exercises[it].signIds.firstOrNull() == l.signId }
+            // Строка буквы — только задания про одну эту букву (пары и быстрый раунд — про несколько).
+            val mine = asked.filter { lesson.exercises[it].signIds.singleOrNull() == l.signId }
             LetterStat(
                 char = l.char,
                 signId = l.signId,

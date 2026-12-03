@@ -173,9 +173,10 @@ fun StageHeader(stage: LessonStage, level: LevelInfo?, modifier: Modifier = Modi
             style = MaterialTheme.typography.labelLarge,
             color = com.signora.app.ui.theme.SignifyTheme.colors.accentText,
         )
-        val missing = level?.withoutMaterial.orEmpty()
+        // Буквы, которых нет в вопросах и играх (их нельзя учить: ни урока, ни распознавания).
+        val missing = level?.letters?.filterNot { it.available }.orEmpty()
         if (level != null && missing.isNotEmpty() && (stage == LessonStage.RECOGNIZE || stage == LessonStage.REVIEW)) {
-            val have = level.withMaterial.joinToString(", ") { it.char }
+            val have = level.available.joinToString(", ") { it.char }
             val soon = missing.joinToString(", ") { it.char }
             Text(
                 stringResource(if (stage == LessonStage.RECOGNIZE) R.string.stage_partial_recognize else R.string.stage_partial_review, have, soon),

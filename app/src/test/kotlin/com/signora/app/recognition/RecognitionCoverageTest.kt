@@ -6,6 +6,7 @@ import com.signora.app.domain.model.LetterMaterials
 import com.signora.app.domain.model.LevelLessonBuilder
 import com.signora.app.domain.session.Answer
 import com.signora.app.domain.session.LessonSession
+import com.signora.app.domain.session.TestAnswers
 import com.signora.app.domain.check.CheckResult
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -82,12 +83,35 @@ class RecognitionCoverageTest {
     }
 
     @Test
-    fun `вопросы по видео только для букв с уроком, остальное - камера`() {
-        val l2 = LevelLessonBuilder.build(levels[1], 2, "rsl", materials, recognizable)!!
-        // У Г, Д, Е нет урока и видео: вопроса «что означает жест» нет (показывать нечего).
-        assertTrue(l2.exercises.none { it is Exercise.Recognize })
-        val l1 = LevelLessonBuilder.build(levels[0], 1, "rsl", materials, recognizable)!!
-        assertTrue(l1.exercises.filterIsInstance<Exercise.Recognize>().all { it.signId == "letter_a" })
+    fun `буквы модели - в вопросах и играх, видео заглушка, варианты только из виденных букв`() {
+        levels.forEachIndexed { i, lv ->
+            val prev = levels.take(i).flatMap { it.letters }
+            val l = LevelLessonBuilder.build(lv, i + 1, "rsl", materials, recognizable, previous = prev)!!
+            val seen = (prev + lv.letters).map { it.char }.toSet()
+            val own = lv.letters.map { it.signId }.toSet()
+            // Вопрос «что означает жест» на каждую букву уровня, «Найди жест» × 2, пары и «Верно или нет» × 2.
+            assertEquals(lv.id, own, l.exercises.filterIsInstance<Exercise.Recognize>().map { it.signId }.toSet())
+            assertEquals(2, l.exercises.count { it is Exercise.ChooseSign })
+            assertEquals(1, l.exercises.count { it is Exercise.MatchPairs })
+            assertEquals(2, l.exercises.count { it is Exercise.TrueFalse })
+            assertEquals(if (i == 0) 0 else 1, l.exercises.count { it is Exercise.QuickRound })
+            l.exercises.forEach { e ->
+                when (e) {
+                    is Exercise.Recognize -> { assertEquals(3, e.options.toSet().size); assertTrue(seen.containsAll(e.options)); assertTrue(e.answer in e.options) }
+                    is Exercise.ChooseSign -> assertEquals(3, e.options.map { it.signId }.toSet().size)
+                    is Exercise.TrueFalse -> assertTrue(e.shown in seen)
+                    is Exercise.QuickRound -> e.items.forEach { q ->
+                        assertTrue(q.signId !in own) // только буквы прошлых уровней
+                        assertTrue(seen.containsAll(q.options) && q.answer in q.options)
+                    }
+                    else -> Unit
+                }
+            }
+            // Видео у букв без урока не выдумано.
+            assertTrue(l.exercises.filterIsInstance<Exercise.MatchPairs>().single().pairs.all { it.video == LetterMaterials.PLACEHOLDER })
+            // Камера не изменилась: каждая буква уровня по порядку.
+            assertEquals(lv.letters.map { it.char }, l.exercises.filterIsInstance<Exercise.Practice>().map { it.target })
+        }
     }
 
     @Test
@@ -99,7 +123,8 @@ class RecognitionCoverageTest {
     fun `неудача у камеры не засчитывается, можно сразу ещё раз, но не больше трёх попыток`() {
         val l2 = LevelLessonBuilder.build(levels[1], 2, "rsl", materials, recognizable)!!
         val s = LessonSession(l2, 1)
-        s.answer(Answer.Acknowledge); s.next() // знакомство
+        // Знакомство и этап 2 — верно, до камеры.
+        while (s.current !is Exercise.Practice) { s.answer(TestAnswers.right(s.current!!)); s.next() }
         val first = s.current as Exercise.Practice
         // Неопределённый результат (рука не видна) — не «верно».
         val g = s.answer(Answer.Camera(CheckResult(recognized = false, confidence = 0.1f, hints = listOf("Руку почти не видно."))))
@@ -116,27 +141,27 @@ class RecognitionCoverageTest {
         assertFalse(s.retryNow())
         s.next()
         while (!s.isFinished) {
-            when (s.current) {
+            when (val e = s.current!!) {
                 is Exercise.Practice -> s.answer(Answer.Camera(CheckResult(true, 0.9f)))
-                else -> s.answer(Answer.Acknowledge)
+                else -> s.answer(TestAnswers.right(e))
             }
             s.next()
         }
         val r = s.result()
         assertEquals(1, r.unresolved.size)
-        assertFalse(r.letters[0].aiVerified)
-        assertTrue(r.letters[0].aiAttempted)
-        assertTrue(r.letters.drop(1).all { it.aiVerified })
-        // Точность с первого раза: 2 из 3 буквы — повторы её не завышают.
-        assertEquals(3, r.graded)
-        assertEquals(2, r.correctFirstTry)
+        val failed = r.letters.single { it.signId == first.signId }
+        assertFalse(failed.aiVerified)
+        assertTrue(failed.aiAttempted)
+        assertTrue(r.letters.filter { it.signId != first.signId }.all { it.aiVerified })
+        // Точность с первого раза: ошиблись только в одной камере — повторы её не завышают.
+        assertEquals(r.graded - 1, r.correctFirstTry)
     }
 
     @Test
     fun `все 11 уровней проходятся до конца по настоящему signs csv, без видео`() {
         val real = RecognitionCoverage.compute(realCsv, labels).keys
         levels.forEachIndexed { i, lv ->
-            val lesson = LevelLessonBuilder.build(lv, i + 1, "rsl", materials, real)
+            val lesson = LevelLessonBuilder.build(lv, i + 1, "rsl", materials, real, previous = levels.take(i).flatMap { it.letters })
             assertNotNull(lv.id, lesson)
             val s = LessonSession(lesson!!, i.toLong())
             var guard = 0
@@ -144,8 +169,7 @@ class RecognitionCoverageTest {
                 check(guard++ < 100)
                 when (val e = s.current) {
                     is Exercise.Practice -> s.answer(Answer.Camera(CheckResult(true, 0.9f)))
-                    is Exercise.Recognize -> s.answer(Answer.Option(e.answer))
-                    else -> s.answer(Answer.Acknowledge)
+                    else -> s.answer(TestAnswers.right(e!!))
                 }
                 s.next()
             }
