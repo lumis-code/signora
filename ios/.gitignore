@@ -4,3 +4,4 @@
 DerivedData/
 build/
 *.ipa
+Signify/Info.plist

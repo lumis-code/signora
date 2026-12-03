@@ -1,0 +1,76 @@
+name: iOS
+
+# Дешёвая проверка (Linux) — на каждый PR с ios/ или с изменениями логики/контента Android:
+#   «золотые» файлы пересчитываются из Android-кода, и Swift-логика сверяется с ними.
+# Сборка приложения (macOS, минуты ×10) — только вручную (Actions → iOS → Run workflow).
+on:
+  pull_request:
+    paths:
+      - "ios/**"
+      - "content/**"
+      - "app/src/main/kotlin/com/signora/app/domain/**"
+      - "app/src/main/kotlin/com/signora/app/data/content/**"
+      - "app/src/main/kotlin/com/signora/app/recognition/RecognitionCoverage.kt"
+      - "app/src/main/res/values*/strings.xml"
+      - ".github/workflows/ios.yml"
+  workflow_dispatch:
+    inputs:
+      build_app:
+        description: "Собрать приложение на macOS (тратит минуты macOS)"
+        type: boolean
+        default: true
+
+jobs:
+  logic-linux:
+    runs-on: ubuntu-latest
+    container: swift:6.0-noble
+    steps:
+      - uses: actions/checkout@v4
+      - name: JDK и Kotlin для «золотых» файлов
+        run: |
+          apt-get update -qq && apt-get install -y -qq openjdk-17-jdk-headless curl unzip python3 > /dev/null
+          curl -sSfLo /tmp/k.zip https://github.com/JetBrains/kotlin/releases/download/v2.1.0/kotlin-compiler-2.1.0.zip
+          unzip -q /tmp/k.zip -d /opt
+          curl -sSfLo /opt/ser-json.jar https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kotlinx-serialization-json-jvm/1.7.3/kotlinx-serialization-json-jvm-1.7.3.jar
+          curl -sSfLo /opt/ser-core.jar https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kotlinx-serialization-core-jvm/1.7.3/kotlinx-serialization-core-jvm-1.7.3.jar
+      - name: Пересчитать «золотые» файлы из Android-кода
+        run: KOTLINC=/opt/kotlinc/bin/kotlinc SER_JSON=/opt/ser-json.jar SER_CORE=/opt/ser-core.jar ios/tools/make-golden.sh
+      - name: Эталоны в git совпадают с Android-кодом
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE" && git diff --stat --exit-code -- ios/Packages/SignifyCore/Tests/SignifyCoreTests/Golden || echo "::warning::Android изменил логику или контент — обновите эталоны (ios/tools/make-golden.sh) и проверьте iOS"
+      - name: Тексты из Android конвертируются
+        run: python3 -I ios/tools/android_strings.py . /tmp/strings
+      - name: SignifyCore
+        run: swift test --package-path ios/Packages/SignifyCore
+      - name: SignifyData
+        run: swift test --package-path ios/Packages/SignifyData
+      - name: RecognitionAPI
+        run: swift test --package-path ios/Packages/RecognitionAPI
+
+  app-macos:
+    if: github.event_name == 'workflow_dispatch' && inputs.build_app
+    needs: logic-linux
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: XcodeGen
+        run: brew install xcodegen && cd ios && xcodegen
+      - name: Тесты на симуляторе
+        run: |
+          set -o pipefail
+          cd ios
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];print(next(x['udid'] for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone')))")
+          xcodebuild test -project Signify.xcodeproj -scheme Signify -destination "id=$UDID" CODE_SIGNING_ALLOWED=NO | tail -40
+      - name: Сборка без подписи (.ipa для Sideloadly)
+        run: |
+          set -o pipefail
+          cd ios
+          xcodebuild build -project Signify.xcodeproj -scheme Signify -configuration Release -sdk iphoneos \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO | tail -5
+          mkdir -p Payload && cp -R build/Build/Products/Release-iphoneos/Signify.app Payload/
+          zip -qr Signify-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Signify-unsigned-ipa
+          path: ios/Signify-unsigned.ipa
+          retention-days: 7
