@@ -492,7 +492,7 @@
     <string name="level_opens_after_abv">Откроется после уровня «А, Б, В»</string>
     <string name="level_opens_after_previous">Сначала пройди прошлый уровень</string>
     <string name="ex_match_title">Соедини пары</string>
-    <string name="ex_match_hint">Нажми на видео, потом на слово</string>
+    <string name="ex_match_hint">Нажми на видео, потом на его пару</string>
     <string name="ex_match_video_hint">«%1$s»</string>
     <string name="ex_true_false_title">Это жест «%1$s»?</string>
     <string name="ex_yes">Да</string>

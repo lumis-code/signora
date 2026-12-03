@@ -86,7 +86,8 @@ class UnifiedLevelLessonTest {
         assertEquals(listOf("А", "Б"), l.level!!.withMaterial.map { it.char })
         val questions = l.exercises.filterIsInstance<Exercise.Recognize>()
         // Две буквы с материалом — различаем их друг с другом: варианты только А и Б.
-        assertEquals(4, questions.size)
+        // Вопрос на каждую в этапе 2, в повторении — игры.
+        assertEquals(2, questions.size)
         questions.forEach { assertEquals(setOf("А", "Б"), it.options.toSet()) }
         assertTrue(l.exercises.filterIsInstance<Exercise.Practice>().any { it.target == "Б" && it.video == "v_letter_b.mp4" })
         assertEquals(listOf("В"), l.exercises.filterIsInstance<Exercise.MaterialPending>().map { it.char })
@@ -144,17 +145,35 @@ class UnifiedLevelLessonTest {
     }
 
     @Test
-    fun `повторение - другой порядок букв и другое место ответа`() {
+    fun `игры главы 2 - найди жест в этапе 2, пары и верно или нет в повторении`() {
+        val by = full.exercises.zip(full.stages)
+        fun count(stage: LessonStage, type: Class<*>) = by.count { it.second == stage && type.isInstance(it.first) }
+        assertEquals(3, count(LessonStage.RECOGNIZE, Exercise.Recognize::class.java))
+        assertEquals(2, count(LessonStage.RECOGNIZE, Exercise.ChooseSign::class.java))
+        assertEquals(3, count(LessonStage.PRACTICE, Exercise.Practice::class.java))
+        assertEquals(1, count(LessonStage.REVIEW, Exercise.MatchPairs::class.java))
+        assertEquals(2, count(LessonStage.REVIEW, Exercise.TrueFalse::class.java))
+        // На уровне 1 прошлых букв нет — «Быстрого раунда» нет.
+        assertEquals(0, count(LessonStage.REVIEW, Exercise.QuickRound::class.java))
+        val match = full.exercises.filterIsInstance<Exercise.MatchPairs>().single()
+        assertEquals(listOf("А", "Б", "В"), match.pairs.map { it.word })
+        assertEquals(listOf(true, false), full.exercises.filterIsInstance<Exercise.TrueFalse>().map { it.isMatch })
+        // Видео настоящее из урока, а не выдуманное.
+        assertEquals("v_letter_b.mp4", match.pairs[1].video)
+    }
+
+    @Test
+    fun `повторение и различение идут в разном порядке`() {
         (1L..30L).forEach { seed ->
             val l = AttemptOrder.prepare(full, seed)
-            val first = l.exercises.filterIndexed { i, _ -> l.stages[i] == LessonStage.RECOGNIZE }.map { it as Exercise.Recognize }
-            val review = l.exercises.filterIndexed { i, _ -> l.stages[i] == LessonStage.REVIEW }.map { it as Exercise.Recognize }
-            assertNotEquals(first.map { it.answer }, review.map { it.answer })
-            review.forEach { r ->
-                val f = first.first { it.signId == r.signId }
-                assertNotEquals(f.options.indexOf(f.answer), r.options.indexOf(r.answer))
-            }
+            assertEquals(full.stages, l.stages)
+            val review = l.exercises.filterIndexed { i, _ -> l.stages[i] == LessonStage.REVIEW }
+            assertEquals(3, review.size)
         }
+        val orders = (1L..30L).map { seed ->
+            AttemptOrder.prepare(full, seed).let { l -> l.exercises.filterIndexed { i, _ -> l.stages[i] == LessonStage.REVIEW }.map { it.type } }
+        }.toSet()
+        assertTrue("порядок игр в повторении не меняется", orders.size > 1)
     }
 
     // ---------- отложенный повтор ошибок ----------
@@ -162,6 +181,7 @@ class UnifiedLevelLessonTest {
     /** Пройти урок: [wrong] решает, ответить ли неверно. Возвращает порядок показанных жестов вопросов. */
     private fun play(
         s: LessonSession,
+        wrongGames: Boolean = false,
         wrong: (Exercise.Recognize, Int) -> Boolean,
     ): List<Pair<String, Int>> {
         val shown = mutableListOf<Pair<String, Int>>()
@@ -175,7 +195,10 @@ class UnifiedLevelLessonTest {
                     s.answer(Answer.Option(pick))
                 }
                 is Exercise.Practice -> { shown += "camera:${e.signId}" to 0; s.answer(Answer.Practiced) }
-                else -> s.answer(Answer.Acknowledge)
+                else -> {
+                    if (e.graded) shown += "${e.type}:${e.itemIds.joinToString()}" to s.currentAttempt
+                    s.answer(if (wrongGames) TestAnswers.wrong(e) else TestAnswers.right(e))
+                }
             }
             s.next()
         }
@@ -206,10 +229,10 @@ class UnifiedLevelLessonTest {
     @Test
     fun `всегда неверно - не больше трёх попыток и урок заканчивается`() {
         val s = LessonSession(full, 3)
-        val shown = play(s) { _, _ -> true }
+        val shown = play(s, wrongGames = true) { _, _ -> true }
         shown.filter { !it.first.startsWith("camera") }.groupBy { it.first }.values.forEach { list ->
-            // У каждой буквы два разных вопроса (этап 2 и повторение), у каждого не больше 3 попыток.
-            assertTrue(list.size <= 2 * LessonSession.MAX_ATTEMPTS)
+            // У каждого задания не больше 3 попыток.
+            assertTrue(list.size <= LessonSession.MAX_ATTEMPTS)
         }
         val r = s.result()
         assertEquals(0, r.correctFirstTry)
@@ -221,7 +244,7 @@ class UnifiedLevelLessonTest {
     @Test
     fun `одинаковое зерно и ответы - одинаковый ход урока`() {
         val strategy = { q: Exercise.Recognize, attempt: Int -> q.signId == "letter_b" && attempt == 1 }
-        assertEquals(play(LessonSession(full, 11), strategy), play(LessonSession(full, 11), strategy))
+        assertEquals(play(LessonSession(full, 11), wrong = strategy), play(LessonSession(full, 11), wrong = strategy))
     }
 
     @Test

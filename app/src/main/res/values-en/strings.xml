@@ -477,7 +477,7 @@
     <string name="level_opens_after_abv">Opens after level “A, B, V”</string>
     <string name="level_opens_after_previous">Finish the previous level first</string>
     <string name="ex_match_title">Match the pairs</string>
-    <string name="ex_match_hint">Tap a video, then a word</string>
+    <string name="ex_match_hint">Tap a video, then its match</string>
     <string name="ex_match_video_hint">“%1$s”</string>
     <string name="ex_true_false_title">Is this the sign “%1$s”?</string>
     <string name="ex_yes">Yes</string>

@@ -4,10 +4,14 @@ package com.signora.app.domain.model
  * Урок уровня алфавита: ОДИН урок на три буквы, пять этапов.
  *
  * 1. [LessonStage.LEARN] — знакомство со всеми буквами уровня (одна карточка на букву).
- * 2. [LessonStage.RECOGNIZE] — «Какая это буква?» вперемешку по всем буквам уровня.
- * 3. [LessonStage.PRACTICE] — камера: каждая буква по очереди.
- * 4. [LessonStage.REVIEW] — короткое повторение вперемешку.
+ * 2. [LessonStage.RECOGNIZE] — «Что означает этот жест?» по каждой букве и «Найди жест» × 2, вперемешку.
+ * 3. [LessonStage.PRACTICE] — камера: каждая буква по очереди (проверка ИИ; не менялась).
+ * 4. [LessonStage.REVIEW] — игры из главы 2 вперемешку: «Соедини пары», «Верно или нет» × 2,
+ *    со 2-го уровня «Быстрый раунд» по буквам прошлых уровней.
  * 5. Итог со статистикой — экран результата (не задание).
+ *
+ * В вопросы и игры входят буквы, которые можно учить ([LetterInfo.available]: есть урок Акботы
+ * или жест знает модель). Видео — только настоящее, иначе заглушка с подсказкой ответа.
  *
  * Учебный материал НЕ выдумывается. Он берётся только из настоящих уроков
  * (content/lessons, зона Акботы): буква «с материалом», если её жест встречается
@@ -108,6 +112,8 @@ object LevelLessonBuilder {
         language: String,
         materials: Map<String, LetterMaterial>,
         recognizable: Set<String> = emptySet(),
+        /** Буквы прошлых уровней главы: варианты ответа и «Быстрый раунд». */
+        previous: List<LetterRef> = emptyList(),
     ): Lesson? {
         if (level.letters.isEmpty()) return null
         val infos = level.letters.map {
@@ -131,9 +137,20 @@ object LevelLessonBuilder {
             ),
             LessonStage.LEARN,
         )
-        // 2. Различаем буквы: вопрос только для букв с материалом и только со смысловыми вариантами.
-        val questions = infos.filter { it.hasMaterial }.mapNotNull { question(it, infos, materials) }
+        // Буквы, которые ученик уже знает: этого уровня и прошлых (только те, что можно учить).
+        val known = infos.filter { it.available }
+        val before = previous.filter { it.signId in materials || it.signId in recognizable }
+            .map { LetterInfo(it.char, it.signId, it.signId in materials, it.signId in recognizable) }
+            .filter { k -> known.none { it.char == k.char } }
+            .distinctBy { it.char }
+        val pool = known + rotate(before, number)
+        val games = pool.size >= 2
+
+        // 2. Различаем: «Что означает этот жест?» на каждую букву + «Найди жест» × 2.
+        val questions = if (games) known.map { recognize(it, pool, materials) }
+        else infos.filter { it.hasMaterial }.mapNotNull { question(it, infos, materials) }
         questions.forEach { add(it, LessonStage.RECOGNIZE) }
+        if (games) rotate(known, number).take(2).forEach { add(chooseSign(it, pool, materials), LessonStage.RECOGNIZE) }
         // 3. Камера: каждая буква по очереди (проверка ИИ, если распознаватель знает жест).
         // Букву нельзя учить вовсе — не просим показать неизвестный жест.
         level.letters.zip(infos).forEach { (l, info) ->
@@ -144,8 +161,14 @@ object LevelLessonBuilder {
                 LessonStage.PRACTICE,
             )
         }
-        // 4. Повторение: те же буквы вперемешку (порядок и варианты перемешает AttemptOrder).
-        questions.forEach { add(it, LessonStage.REVIEW) }
+        // 4. Повторение: игры вперемешку (порядок и варианты перемешает AttemptOrder).
+        if (games) {
+            if (known.size >= 2) add(Exercise.MatchPairs(known.map { MatchPair(it.signId, it.signId, it.char, video(it, materials)) }, known.map { it.char }), LessonStage.REVIEW)
+            rotate(known, number + 1).take(2).forEachIndexed { i, it -> add(trueFalse(it, pool, matching = i == 0, offset = number + i, materials), LessonStage.REVIEW) }
+            if (before.isNotEmpty()) add(quickRound(rotate(before, number).take(QUICK_ROUND_SIZE), pool, materials), LessonStage.REVIEW)
+        } else {
+            questions.forEach { add(it, LessonStage.REVIEW) }
+        }
 
         return Lesson(
             id = level.id,
@@ -173,6 +196,57 @@ object LevelLessonBuilder {
         } ?: return null
         return Exercise.Recognize(letter.signId, m.video, options, letter.char, m.question?.explanation ?: m.explanation)
     }
+
+    /** Букв в «Быстром раунде». */
+    const val QUICK_ROUND_SIZE = 4
+    /** Вариантов ответа в «Что означает этот жест?» и «Найди жест». */
+    const val OPTIONS = 3
+
+    private fun <T> rotate(list: List<T>, by: Int): List<T> =
+        if (list.isEmpty()) list else list.indices.map { list[(it + by) % list.size] }
+
+    private fun video(l: LetterInfo, materials: Map<String, LetterMaterial>) = materials[l.signId]?.video ?: LetterMaterials.PLACEHOLDER
+
+    /** Неверные варианты: сначала буквы уровня, потом прошлых уровней. */
+    private fun wrong(l: LetterInfo, pool: List<LetterInfo>, count: Int) = pool.filter { it.char != l.char }.take(count)
+
+    private fun recognize(l: LetterInfo, pool: List<LetterInfo>, materials: Map<String, LetterMaterial>): Exercise.Recognize {
+        val m = materials[l.signId]
+        return Exercise.Recognize(l.signId, video(l, materials), (listOf(l) + wrong(l, pool, OPTIONS - 1)).map { it.char }, l.char, m?.question?.explanation ?: m?.explanation)
+    }
+
+    private fun chooseSign(l: LetterInfo, pool: List<LetterInfo>, materials: Map<String, LetterMaterial>) = Exercise.ChooseSign(
+        prompt = l.char,
+        options = (listOf(l) + wrong(l, pool, OPTIONS - 1)).map { SignOption(it.signId, video(it, materials)) },
+        answerSignId = l.signId,
+        explanation = null,
+    )
+
+    private fun trueFalse(l: LetterInfo, pool: List<LetterInfo>, matching: Boolean, offset: Int, materials: Map<String, LetterMaterial>): Exercise.TrueFalse {
+        val others = pool.filter { it.char != l.char }.map { it.char }
+        return Exercise.TrueFalse(
+            itemId = l.signId,
+            signId = l.signId,
+            video = video(l, materials),
+            answer = l.char,
+            shown = if (matching || others.isEmpty()) l.char else others[offset % others.size],
+            alternatives = others,
+        )
+    }
+
+    /** «Быстрый раунд»: на каждую букву — она и одна другая знакомая. */
+    private fun quickRound(letters: List<LetterInfo>, pool: List<LetterInfo>, materials: Map<String, LetterMaterial>) = Exercise.QuickRound(
+        items = letters.mapIndexed { i, l ->
+            val others = pool.filter { it.char != l.char }
+            val other = others.getOrNull((i + 1) % others.size.coerceAtLeast(1))
+            QuickItem(l.signId, l.signId, video(l, materials), listOfNotNull(l.char, other?.char), l.char)
+        },
+    )
+
+    /** Буквы уровней главы до этого уровня. */
+    fun previousLetters(course: Course, lessonId: String): List<LetterRef> =
+        course.modules.firstOrNull { m -> m.lessons.any { it.id == lessonId } }?.lessons
+            ?.takeWhile { it.id != lessonId }?.flatMap { it.letters }.orEmpty()
 
     /** Найти уровень алфавита и его номер (с 1) по id урока. */
     fun findLevel(course: Course, lessonId: String): Pair<LessonRef, Int>? =
