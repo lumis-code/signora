@@ -144,7 +144,7 @@ fun LessonScreen(
             onConfirm = { confirmExit = false; onClose() },
             dismiss = stringResource(R.string.lesson_continue),
             onDismiss = { confirmExit = false },
-            pose = MascotPose.Reading,
+            pose = MascotPose.Sad,
         )
     }
 
@@ -293,7 +293,14 @@ private fun Feedback(exercise: Exercise, grade: Grade, onContinue: () -> Unit, o
                     Icon(icon, null, tint = if (good) colors.onSuccess else MaterialTheme.colorScheme.onError, modifier = Modifier.size(26.dp))
                 }
                 Spacer(Modifier.width(SignifyTheme.spacing.sm + 4.dp))
-                Text(title, style = MaterialTheme.typography.headlineSmall)
+                Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+                // Барс реагирует на ответ: «упс» при ошибке, скрестил лапы при пропуске.
+                val pose = when {
+                    grade.skipped -> MascotPose.Judging
+                    exercise.graded && !grade.correct -> MascotPose.Oops
+                    else -> null
+                }
+                if (pose != null) Mascot(pose, 64.dp, Modifier.popIn(), animated = false)
             }
             if (exercise.graded && !grade.correct && !grade.skipped && grade.correctAnswer != null) {
                 Text(stringResource(R.string.fb_right_answer, grade.correctAnswer ?: ""), style = MaterialTheme.typography.titleMedium)
@@ -344,7 +351,9 @@ private fun ResultScreen(state: LessonUi.Finished, onReview: () -> Unit, onClose
         verticalArrangement = Arrangement.spacedBy(SignifyTheme.spacing.md),
     ) {
         Spacer(Modifier.height(SignifyTheme.spacing.md))
-        Mascot(MascotPose.Cheer, 200.dp)
+        // Ни одной ошибки — барс в восторге; иначе просто радуется.
+        val perfect = r.graded > 0 && r.mistakes.isEmpty()
+        Mascot(if (perfect) MascotPose.MindBlown else MascotPose.Cheer, 200.dp)
         Text(
             when {
                 state.isReview -> stringResource(R.string.result_review_done)
@@ -409,11 +418,17 @@ private fun ResultScreen(state: LessonUi.Finished, onReview: () -> Unit, onClose
         }
         if (r.mistakes.isNotEmpty()) {
             SectionCard {
-                Text(stringResource(R.string.result_mistakes, r.mistakes.size), style = MaterialTheme.typography.titleMedium)
-                Text(
-                    stringResource(R.string.result_review_hint),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                // Барс с поднятым пальцем: совет повторить ошибки.
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.result_mistakes, r.mistakes.size), style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            stringResource(R.string.result_review_hint),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Mascot(MascotPose.Finger, 72.dp, animated = false)
+                }
             }
         }
         Spacer(Modifier.weight(1f))

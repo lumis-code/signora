@@ -39,6 +39,15 @@
     <string name="mascot_reading">Барс Signify читает книгу</string>
     <string name="mascot_sleeping">Барс Signify спит</string>
     <string name="mascot_cheer">Барс Signify радуется</string>
+    <string name="mascot_thinking">Барс Signify думает</string>
+    <string name="mascot_question">Барс Signify удивлённо спрашивает</string>
+    <string name="mascot_judging">Барс Signify скрестил лапы</string>
+    <string name="mascot_mindblown">Барс Signify в восторге</string>
+    <string name="mascot_sad">Барс Signify грустит</string>
+    <string name="mascot_oops">Барс Signify смущённо чешет голову</string>
+    <string name="mascot_sleepy">Барс Signify сонный, с чашкой кофе</string>
+    <string name="mascot_finger">Барс Signify поднял палец: совет</string>
+    <string name="mascot_cry">Барс Signify плачет</string>
     <string name="demo">ДЕМО</string>
     <string name="demo_cd">Демонстрационные данные, не настоящий жест</string>
     <string name="video_cd">Видео жеста: %1$s</string>

@@ -38,6 +38,15 @@
     <string name="mascot_reading">Signify snow leopard reading a book</string>
     <string name="mascot_sleeping">Signify snow leopard sleeping</string>
     <string name="mascot_cheer">Signify snow leopard cheering</string>
+    <string name="mascot_thinking">Signify snow leopard thinking</string>
+    <string name="mascot_question">Signify snow leopard asking a question</string>
+    <string name="mascot_judging">Signify snow leopard with crossed arms</string>
+    <string name="mascot_mindblown">Signify snow leopard amazed</string>
+    <string name="mascot_sad">Signify snow leopard feeling sad</string>
+    <string name="mascot_oops">Signify snow leopard scratching its head</string>
+    <string name="mascot_sleepy">Signify snow leopard sleepy with a cup of coffee</string>
+    <string name="mascot_finger">Signify snow leopard raising a finger with a tip</string>
+    <string name="mascot_cry">Signify snow leopard crying</string>
     <string name="demo">DEMO</string>
     <string name="demo_cd">Demo data, not a real sign</string>
     <string name="video_cd">Sign video: %1$s</string>
