@@ -244,7 +244,7 @@ class UnifiedLevelLessonTest {
     @Test
     fun `одинаковое зерно и ответы - одинаковый ход урока`() {
         val strategy = { q: Exercise.Recognize, attempt: Int -> q.signId == "letter_b" && attempt == 1 }
-        assertEquals(play(LessonSession(full, 11), strategy), play(LessonSession(full, 11), strategy))
+        assertEquals(play(LessonSession(full, 11), wrong = strategy), play(LessonSession(full, 11), wrong = strategy))
     }
 
     @Test
