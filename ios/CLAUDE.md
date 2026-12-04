@@ -6,8 +6,8 @@ iOS-версия Signify на SwiftUI. Отдельное приложение, 
 ## Зоны
 - `ios/` кроме `Packages/Recognition/`: Ассем (с Claude).
 - `Packages/Recognition/`: Алихан. Не пиши туда ML-код без него.
-- `Packages/RecognitionAPI/`: общий контракт (Ассем **и** Алихан), черновик в
-  `docs/contracts/sign-recognizer-swift.md`.
+- `Packages/RecognitionAPI/`: общий контракт (Ассем **и** Алихан), одобрен,
+  описание в `docs/contracts/sign-recognizer-swift.md`.
 
 ## Правила
 1. Логика (уроки, XP, серия, магазин, достижения, открытие глав) живёт в `SignifyCore`
