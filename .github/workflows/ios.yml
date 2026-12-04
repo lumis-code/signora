@@ -24,6 +24,10 @@ on:
         description: "Собрать приложение на macOS (тратит минуты macOS)"
         type: boolean
         default: true
+      build_recognition:
+        description: "Распознавание на симуляторе iOS: MediaPipe + TFLite (тратит минуты macOS)"
+        type: boolean
+        default: false
 
 jobs:
   logic-linux:
@@ -52,6 +56,35 @@ jobs:
         run: swift test --package-path ios/Packages/RecognitionAPI
       - name: Recognition (признаки, окно и решение; сверка с parity_v1.json)
         run: swift test --package-path ios/Packages/Recognition
+      - name: Зависимости распознавания скачиваются, SHA-256 совпадают
+        run: bash ios/tools/fetch-recognition-deps.sh
+
+  # MediaPipe + TFLite на симуляторе iOS: модели грузятся, TFLite совпадает с Python, нет дублей символов.
+  # Запуск: Actions → iOS → Run workflow (build_recognition) или [rec] в сообщении коммита.
+  recognition-macos:
+    if: (github.event_name == 'workflow_dispatch' && inputs.build_recognition) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[rec]'))
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: TFLite и модели (точные версии, SHA-256)
+        run: bash ios/tools/fetch-recognition-deps.sh
+      - name: Тесты пакета Recognition на симуляторе
+        run: |
+          cd ios/Packages/Recognition
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];p=[x for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone')];print(next((x['udid'] for x in p if x['name']=='iPhone 16 Pro'),p[0]['udid']))")
+          xcodebuild -list || true
+          xcodebuild test -scheme Recognition-Package -destination "id=$UDID" -derivedDataPath /tmp/ddrec CODE_SIGNING_ALLOWED=NO > /tmp/rec.log 2>&1 && code=0 || code=$?
+          grep -E "error:|duplicate symbol|ld: |Test Case .* (passed|failed)|Executed [0-9]+ test|TFLite iOS vs Python|XCTAssert" /tmp/rec.log | sort -u | head -150 || true
+          tail -25 /tmp/rec.log
+          exit $code
+      - name: Сборка пакета для iPhone (arm64, Release)
+        run: |
+          cd ios/Packages/Recognition
+          xcodebuild build -scheme Recognition -destination "generic/platform=iOS" -configuration Release -derivedDataPath /tmp/ddrec-dev CODE_SIGNING_ALLOWED=NO > /tmp/recdev.log 2>&1 && code=0 || code=$?
+          grep -E "error:|duplicate symbol|warning: .*(deployment|minimum)" /tmp/recdev.log | sort -u | head -60 || true
+          tail -8 /tmp/recdev.log
+          exit $code
 
   app-macos:
     if: (github.event_name == 'workflow_dispatch' && inputs.build_app) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[mac]'))

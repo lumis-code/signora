@@ -40,7 +40,7 @@ public struct SessionConfig: Equatable, Sendable {
 }
 
 /// Индекс наибольшего числа; при равенстве — первый (как maxBy в Kotlin).
-func argmax(_ a: [Float]) -> Int {
+public func argmax(_ a: [Float]) -> Int {
     var best = 0
     for i in a.indices where a[i] > a[best] { best = i }
     return best
