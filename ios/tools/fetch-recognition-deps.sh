@@ -71,7 +71,7 @@ XC="$(find "$CACHE/tflite-x" -type d -name TensorFlowLiteC.xcframework | head -1
 # framework в приложение, и симулятор/iPhone отказываются его ставить. Перепаковываем в xcframework
 # со статической библиотекой (libTensorFlowLiteC.a + Headers): её Xcode не встраивает, а линкует.
 python3 -I - "$XC" "$VENDOR/TensorFlowLiteC.xcframework" <<'PY'
-import pathlib, plistlib, re, shutil, sys
+import pathlib, plistlib, re, shutil, subprocess, sys
 src, dst = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
 info = plistlib.loads((src / "Info.plist").read_bytes())
 dst.mkdir(parents=True)
@@ -80,13 +80,22 @@ for lib in info["AvailableLibraries"]:
     fw = src / ident / lib["LibraryPath"]
     binary = fw / lib.get("BinaryPath", fw.stem).split("/")[-1]
     data = binary.read_bytes()
+    first = data
     if data[:4] == b"\xca\xfe\xba\xbe":  # «толстый» файл (arm64 + x86_64): смотрим первую часть
-        data = data[int.from_bytes(data[16:20], "big"):]
-    if data[:8] != b"!<arch>\n":
-        sys.exit(f"::error::{binary} не статическая библиотека, перепаковка не нужна или не подходит")
+        first = data[int.from_bytes(data[16:20], "big"):]
     out = dst / ident
     (out / "Headers").mkdir(parents=True)
-    shutil.copy2(binary, out / "libTensorFlowLiteC.a")
+    if first[:8] == b"!<arch>\n":
+        shutil.copy2(binary, out / "libTensorFlowLiteC.a")
+    elif first[:4] == b"\xcf\xfa\xed\xfe" and int.from_bytes(first[12:16], "little") == 1:
+        # Один предсобранный объектный файл (MH_OBJECT): заворачиваем в статическую библиотеку.
+        if sys.platform != "darwin":
+            print(f"{ident}: объектный файл, перепаковка только на Mac — пропускаю (на Linux не нужна)")
+            shutil.copy2(binary, out / "libTensorFlowLiteC.a")
+        else:
+            subprocess.run(["xcrun", "libtool", "-static", "-o", str(out / "libTensorFlowLiteC.a"), str(binary)], check=True)
+    else:
+        sys.exit(f"::error::{binary}: неизвестный формат (первые байты {first[:16].hex()}), перепаковка не подходит")
     for h in (fw / "Headers").rglob("*"):
         if h.is_file():
             t = out / "Headers" / h.relative_to(fw / "Headers"); t.parent.mkdir(parents=True, exist_ok=True); shutil.copy2(h, t)
