@@ -1,6 +1,7 @@
 import SignifyData
 import SwiftUI
 import UIKit
+import CoreText
 
 // Токены дизайн-системы Signify — один в один с Android (app/.../ui/theme/Theme.kt).
 // Руками цвета на экранах не пишем: только эти токены. Меняешь токен — поменяй и на Android.
@@ -33,6 +34,13 @@ enum SignifyColor {
     static let primaryContainer = Color(light: Palette.peach, dark: 0x5A2621)
     static let onPrimaryContainer = Color(light: Palette.darkBrown, dark: 0xFFDAD4)
     static let secondary = Color(light: Palette.softCoral, dark: Palette.blush)
+    static let secondaryContainer = Color(light: 0xFFEDE6, dark: 0x4A2A25)
+    static let onSecondaryContainer = Color(light: Palette.darkBrown, dark: Palette.nightText)
+    static let surface = Color(light: Palette.warmCream, dark: Palette.night)
+    static let onSurface = Color(light: Palette.darkBrown, dark: Palette.nightText)
+    static let surfaceContainerLowest = Color(light: Palette.white, dark: 0x160F0D)
+    static let surfaceContainerHighest = Color(light: Palette.peach, dark: 0x473530)
+    static let onError = Color(light: Palette.white, dark: 0x410002)
     static let tertiary = Color(light: Palette.apricot, dark: Palette.apricot)
     static let background = Color(light: Palette.warmCream, dark: Palette.night)
     static let onBackground = Color(light: Palette.darkBrown, dark: Palette.nightText)
@@ -88,16 +96,53 @@ enum Spacing {
 /// Скругления (Shapes на Android).
 enum Radius { static let xs: CGFloat = 8, sm: CGFloat = 12, md: CGFloat = 20, lg: CGFloat = 28, xl: CGFloat = 36 }
 
-/// Шрифт Nunito (SIL OFL), тот же файл, что на Android. Размеры следуют Dynamic Type.
+/// Шрифт Nunito (SIL OFL), тот же переменный файл, что на Android. Насыщенность задаём осью wght
+/// (по умолчанию в файле ExtraLight). Размеры масштабируются с Dynamic Type, как sp на Android.
 enum SignifyFont {
     static let family = "Nunito"
-    static func display() -> Font { .custom(family, size: 34, relativeTo: .largeTitle).weight(.black) }
-    static func headline() -> Font { .custom(family, size: 24, relativeTo: .title).weight(.heavy) }
-    static func title() -> Font { .custom(family, size: 20, relativeTo: .title3).weight(.bold) }
-    static func body() -> Font { .custom(family, size: 17, relativeTo: .body).weight(.medium) }
+    private static let wghtAxis = 0x7767_6874 // 'wght'
+    private static let postScriptName: String? = UIFont.fontNames(forFamilyName: family).first
+
+    static func uiFont(_ size: CGFloat, _ weight: CGFloat, _ style: UIFont.TextStyle = .body) -> UIFont {
+        guard let name = postScriptName else { return UIFont.systemFont(ofSize: size, weight: .bold) }
+        let descriptor = UIFontDescriptor(fontAttributes: [.name: name])
+            .addingAttributes([UIFontDescriptor.AttributeName(rawValue: kCTFontVariationAttribute as String): [wghtAxis: weight]])
+        return UIFontMetrics(forTextStyle: style).scaledFont(for: UIFont(descriptor: descriptor, size: size))
+    }
+
+    static func make(_ size: CGFloat, _ weight: CGFloat, _ style: UIFont.TextStyle = .body) -> Font { Font(uiFont(size, weight, style)) }
+
+    // Шкала как Typography на Android (Material 3 + Nunito).
+    static func displayLarge() -> Font { make(57, 900, .largeTitle) }
+    static func displayMedium() -> Font { make(45, 900, .largeTitle) }
+    static func displaySmall() -> Font { make(36, 800, .largeTitle) }
+    static func headlineMedium() -> Font { make(28, 800, .title1) }
+    static func headlineSmall() -> Font { make(24, 800, .title2) }
+    static func titleLarge() -> Font { make(22, 700, .title3) }
+    static func titleMedium() -> Font { make(16, 700, .headline) }
+    static func titleSmall() -> Font { make(14, 700, .subheadline) }
+    static func bodyLarge() -> Font { make(17, 500, .body) }
+    static func bodyMedium() -> Font { make(14, 500, .callout) }
     /// Мелкий текст не меньше 13 pt (A+C).
-    static func small() -> Font { .custom(family, size: 13, relativeTo: .footnote).weight(.medium) }
-    static func label() -> Font { .custom(family, size: 17, relativeTo: .headline).weight(.heavy) }
+    static func bodySmall() -> Font { make(13, 500, .footnote) }
+    static func labelLarge() -> Font { make(17, 800, .headline) }
+    static func labelMedium() -> Font { make(13, 800, .footnote) }
+    static func labelSmall() -> Font { make(13, 700, .footnote) }
+
+    // Старые имена каркаса.
+    static func display() -> Font { displaySmall() }
+    static func headline() -> Font { headlineSmall() }
+    static func title() -> Font { titleLarge() }
+    static func body() -> Font { bodyLarge() }
+    static func small() -> Font { bodySmall() }
+    static func label() -> Font { labelLarge() }
+}
+
+/// Анимации: пружины, как SignifyMotion на Android.
+enum Motion {
+    static let gentle = Animation.spring(response: 0.45, dampingFraction: 1)
+    static let bouncy = Animation.spring(response: 0.35, dampingFraction: 0.55)
+    static let quick = 0.15, standard = 0.28, slow = 0.45
 }
 
 extension View {
@@ -105,7 +150,31 @@ extension View {
     func signifyTheme(_ mode: ThemeMode) -> some View {
         preferredColorScheme(mode == .light ? .light : mode == .dark ? .dark : nil)
             .tint(SignifyColor.primary)
-            .font(SignifyFont.body())
+            .font(SignifyFont.bodyLarge())
             .foregroundStyle(SignifyColor.onBackground)
+            .environment(\.themeMode, mode)
+    }
+}
+
+private struct ThemeModeKey: EnvironmentKey { static let defaultValue: ThemeMode = .system }
+extension EnvironmentValues {
+    var themeMode: ThemeMode {
+        get { self[ThemeModeKey.self] }
+        set { self[ThemeModeKey.self] = newValue }
+    }
+}
+
+extension Color {
+    /// Смешать с другим цветом (lerp на Android).
+    func mixed(with other: Color, _ t: Double) -> Color {
+        let a = UIColor(self), b = UIColor(other)
+        return Color(uiColor: UIColor { traits in
+            var r1: CGFloat = 0, g1: CGFloat = 0, b1: CGFloat = 0, a1: CGFloat = 0
+            var r2: CGFloat = 0, g2: CGFloat = 0, b2: CGFloat = 0, a2: CGFloat = 0
+            a.resolvedColor(with: traits).getRed(&r1, green: &g1, blue: &b1, alpha: &a1)
+            b.resolvedColor(with: traits).getRed(&r2, green: &g2, blue: &b2, alpha: &a2)
+            let k = CGFloat(t)
+            return UIColor(red: r1 + (r2 - r1) * k, green: g1 + (g2 - g1) * k, blue: b1 + (b2 - b1) * k, alpha: a1 + (a2 - a1) * k)
+        })
     }
 }

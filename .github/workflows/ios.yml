@@ -53,17 +53,22 @@ jobs:
     if: (github.event_name == 'workflow_dispatch' && inputs.build_app) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[mac]'))
     needs: logic-linux
     runs-on: macos-15
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - name: XcodeGen
         run: brew install xcodegen && cd ios && xcodegen
       - name: Тесты на симуляторе
         run: |
-          set -o pipefail
           cd ios
-          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];print(next(x['udid'] for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone')))")
-          xcodebuild test -project Signify.xcodeproj -scheme Signify -destination "id=$UDID" CODE_SIGNING_ALLOWED=NO | tail -40
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];p=[x for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone')];print(next((x['udid'] for x in p if x['name']=='iPhone 16 Pro'),p[0]['udid']))")
+          xcodebuild test -project Signify.xcodeproj -scheme Signify -destination "id=$UDID" -derivedDataPath dd CODE_SIGNING_ALLOWED=NO > /tmp/test.log 2>&1
+          code=$?
+          grep -E "error:|warning: .*(deprecated|unused)|Test Case .* failed|Executed [0-9]+ test" /tmp/test.log | sort -u | head -120
+          tail -15 /tmp/test.log
+          exit $code
+      - name: Скриншоты экранов (iPhone SE, 16 Pro, 16 Pro Max; светлая/тёмная; RU/EN)
+        run: bash ios/tools/ci-screens.sh ios/dd/Build/Products/Debug-iphonesimulator/Signify.app
       - name: Сборка без подписи (.ipa для Sideloadly)
         run: |
           set -o pipefail

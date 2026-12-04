@@ -1,0 +1,99 @@
+import SignifyCore
+import SwiftUI
+
+/// Адреса экранов внутри вкладок (Routes на Android). Урок открывается поверх всего (fullScreenCover).
+enum Route: Hashable {
+    case chapter(String)
+    case level(String)
+    case shop
+    case achievements
+    case demo
+}
+
+enum Tab: Hashable { case home, course, progress, settings }
+
+/// Корень: четыре вкладки, как на Android (Главная, Курс, Прогресс, Настройки).
+/// Переходы — нативные iOS (стек навигации со свайпом назад); на вложенных экранах вкладки скрыты, как на Android.
+struct RootView: View {
+    @Environment(AppEnvironment.self) private var env
+    @State private var tab: Tab = .home
+    @State private var homePath: [Route] = []
+    @State private var coursePath: [Route] = []
+    @State private var progressPath: [Route] = []
+    @State private var settingsPath: [Route] = []
+    @State private var routed = false
+
+    var body: some View {
+        @Bindable var env = env
+        TabView(selection: $tab) {
+            NavigationStack(path: $homePath) { HomeScreen().routes() }
+                .tabItem { Label(env.strings("tab_home"), systemImage: tab == .home ? "house.fill" : "house") }
+                .tag(Tab.home)
+            NavigationStack(path: $coursePath) { CourseScreen().routes() }
+                .tabItem { Label(env.strings("tab_course"), systemImage: tab == .course ? "map.fill" : "map") }
+                .tag(Tab.course)
+            NavigationStack(path: $progressPath) { ProgressScreen().routes() }
+                .tabItem { Label(env.strings("tab_progress"), systemImage: "chart.line.uptrend.xyaxis") }
+                .tag(Tab.progress)
+            NavigationStack(path: $settingsPath) { SettingsScreen().routes() }
+                .tabItem { Label(env.strings("tab_settings"), systemImage: tab == .settings ? "gearshape.fill" : "gearshape") }
+                .tag(Tab.settings)
+        }
+        .tint(SignifyColor.accentText)
+        .fullScreenCover(item: $env.openLesson) { launch in
+            LessonScreen(lessonId: launch.id).environment(env).signifyTheme(env.themeMode)
+        }
+        .onAppear(perform: applyInitialRoute)
+    }
+
+    /// Экран для скриншотов в CI (-route). В обычном запуске ничего не делает.
+    private func applyInitialRoute() {
+        guard !routed, let route = env.initialRoute else { return }
+        routed = true
+        switch route {
+        case "course": tab = .course
+        case "progress": tab = .progress
+        case "settings": tab = .settings
+        case "shop": homePath = [.shop]
+        case "achievements": tab = .progress; progressPath = [.achievements]
+        case "level": homePath = [.level(env.overview()?.nextLesson?.id ?? "alphabet-01")]
+        case "chapter": coursePath = [.chapter(ChapterGate.wordsModule)]
+        case "demo": tab = .settings; settingsPath = [.demo]
+        case let r where r.hasPrefix("lesson:"): env.openLesson = LessonLaunch(id: String(r.dropFirst("lesson:".count)))
+        default: tab = .home
+        }
+    }
+}
+
+/// Урок, открытый поверх вкладок.
+struct LessonLaunch: Identifiable, Hashable { let id: String }
+
+private struct RouteDestinations: ViewModifier {
+    func body(content: Content) -> some View {
+        content.navigationDestination(for: Route.self) { route in
+            Group {
+                switch route {
+                case .chapter(let id): ChapterScreen(chapterId: id)
+                case .level(let id): LevelScreen(levelId: id)
+                case .shop: ShopScreen()
+                case .achievements: AchievementsScreen()
+                case .demo: DemoLessonsScreen()
+                }
+            }
+            .toolbar(.hidden, for: .tabBar)
+            .toolbarBackground(SignifyColor.background, for: .navigationBar)
+            .navigationBarTitleDisplayMode(.inline)
+        }
+    }
+}
+
+extension View {
+    /// Все вложенные экраны доступны из любой вкладки.
+    func routes() -> some View { modifier(RouteDestinations()) }
+
+    /// Корень вкладки: свой заголовок в контенте (как на Android), без системной панели.
+    func tabRoot() -> some View {
+        toolbar(.hidden, for: .navigationBar)
+            .background(SignifyColor.background.ignoresSafeArea())
+    }
+}
