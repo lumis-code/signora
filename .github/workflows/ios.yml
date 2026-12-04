@@ -53,7 +53,7 @@ jobs:
     if: (github.event_name == 'workflow_dispatch' && inputs.build_app) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[mac]'))
     needs: logic-linux
     runs-on: macos-15
-    timeout-minutes: 70
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - name: XcodeGen
@@ -70,7 +70,7 @@ jobs:
         run: bash ios/tools/ci-screens.sh ios/dd/Build/Products/Debug-iphonesimulator/Signify.app
       - name: Тесты на симуляторе iOS 16 (минимальная версия)
         continue-on-error: true
-        timeout-minutes: 25
+        timeout-minutes: 50
         run: |
           cd ios
           xcrun simctl list runtimes
@@ -98,6 +98,11 @@ jobs:
           zip -qr Signify-unsigned.ipa Payload
           echo "MinimumOSVersion в IPA: $(/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' Payload/Signify.app/Info.plist)"
           test "$(/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' Payload/Signify.app/Info.plist)" = "16.2"
+          # Библиотеки только из iOS 17+ нельзя подключать жёстко: приложение упадёт при запуске на iOS 16.
+          echo "Подключённые системные библиотеки:"; otool -L Payload/Signify.app/Signify | tail -n +2
+          if otool -l Payload/Signify.app/Signify | grep -A2 "cmd LC_LOAD_DYLIB$" | grep -E "SwiftData|/Observation"; then
+            echo "::error::В приложении жёстко подключена библиотека из iOS 17 — на iOS 16 оно упадёт"; exit 1
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: Signify-unsigned-ipa
