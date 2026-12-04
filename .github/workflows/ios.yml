@@ -6,7 +6,7 @@ name: iOS
 # или при пуше в ios/development, если в сообщении коммита есть [mac].
 on:
   push:
-    branches: ["ios/development"]
+    branches: ["ios/development", "rec-ios/**"]
   pull_request:
     paths:
       - "ios/**"
