@@ -70,9 +70,10 @@ public final class SwiftDataJournalStore: JournalStore {
 
     public static let schema = Schema([SDAttempt.self, SDLessonRun.self, SDXpSpend.self, SDInventory.self, SDEquipped.self, SDFreezeUse.self, SDAchievement.self])
 
-    /// inMemory: true — для тестов.
-    public init(inMemory: Bool = false) throws {
-        let config = ModelConfiguration("Signify", schema: Self.schema, isStoredInMemoryOnly: inMemory)
+    /// inMemory: true — для тестов. url — свой файл базы (тест «после перезапуска»); nil — стандартное место.
+    public init(inMemory: Bool = false, url: URL? = nil) throws {
+        let config = url.map { ModelConfiguration("Signify", schema: Self.schema, url: $0) }
+            ?? ModelConfiguration("Signify", schema: Self.schema, isStoredInMemoryOnly: inMemory)
         let container = try ModelContainer(for: Self.schema, configurations: [config])
         context = ModelContext(container)
         context.autosaveEnabled = false

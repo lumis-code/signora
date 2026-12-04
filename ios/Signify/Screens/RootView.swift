@@ -83,6 +83,8 @@ private struct RouteDestinations: ViewModifier {
             .toolbar(.hidden, for: .tabBar)
             .toolbarBackground(SignifyColor.background, for: .navigationBar)
             .navigationBarTitleDisplayMode(.inline)
+            // Только стрелка «назад»: системная подпись была бы на языке телефона, а не приложения.
+            .toolbarRole(.editor)
         }
     }
 }

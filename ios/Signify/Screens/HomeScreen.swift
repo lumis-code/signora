@@ -97,6 +97,8 @@ private struct HeroCard: View {
                 }
                 Text(next != nil ? env.strings("home_level_n_title", levelIndex + 1, next!.title) : env.strings("home_new_levels_soon"))
                     .font(SignifyFont.headlineMedium())
+                    // Узкий экран (iPhone SE): длинное слово уменьшается, а не рвётся посередине.
+                    .lineLimit(2).minimumScaleFactor(0.6)
                     .padding(.top, 6)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.trailing, 120)

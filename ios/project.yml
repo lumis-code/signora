@@ -88,11 +88,22 @@ targets:
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
+  SignifyUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [SignifyUITests]
+    dependencies:
+      - target: Signify
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Signify
 schemes:
   Signify:
     build:
       targets:
         Signify: all
         SignifyTests: [test]
+        SignifyUITests: [test]
     test:
-      targets: [SignifyTests]
+      targets: [SignifyTests, SignifyUITests]
