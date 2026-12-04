@@ -19,7 +19,7 @@ mkdir -p "$VENDOR" "$MODELS" "$CACHE"
 
 TFLITE_VERSION="2.17.0"
 TFLITE_URL="https://dl.google.com/tflite-release/ios/prod/tensorflow/lite/release/ios/release/32/20240729-115310/TensorFlowLiteC/2.17.0/0c10b3543e01f547/TensorFlowLiteC-2.17.0.tar.gz"
-TFLITE_SHA256=""
+TFLITE_SHA256="9667b476015f136e5b332ce040e12822c4ac6d5c58947882ddc809cdff0fb99e"
 
 MP_MODELS="https://storage.googleapis.com/mediapipe-models"
 HAND_URL="$MP_MODELS/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task"
