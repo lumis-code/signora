@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Зависимости распознавания на iOS: точные версии + проверка SHA-256.
 # Кладёт всё в ios/Packages/Recognition (папки в .gitignore):
-#   Vendor/TensorFlowLiteC.xcframework           TFLite C 2.17.0 (тот же архив, что в CocoaPods TensorFlowLiteC)
+#   Vendor/TensorFlowLiteC.xcframework           TFLite C 2.17.0 (архив pod TensorFlowLiteC, перепакован как статическая библиотека)
 #   Sources/Recognition/Models/*.task            модели MediaPipe (версия 1, как latest на Android)
 #   Sources/Recognition/Models/alphabet_v2.*     модель Алихана из recognition/src/main/assets/models
 # MediaPipe Tasks iOS ставится через SPM (Package.swift, ревизия тега v1.2.3), SPM сам проверяет checksum.
@@ -67,5 +67,34 @@ mkdir -p "$CACHE/tflite-x"
 tar xzf "$TFLITE_TGZ" -C "$CACHE/tflite-x"
 XC="$(find "$CACHE/tflite-x" -type d -name TensorFlowLiteC.xcframework | head -1)"
 [ -n "$XC" ] || { echo "::error::В архиве нет TensorFlowLiteC.xcframework"; exit 1; }
-cp -R "$XC" "$VENDOR/"
+# В архиве статическая библиотека, упакованная как .framework без Info.plist. Xcode встраивает такой
+# framework в приложение, и симулятор/iPhone отказываются его ставить. Перепаковываем в xcframework
+# со статической библиотекой (libTensorFlowLiteC.a + Headers): её Xcode не встраивает, а линкует.
+python3 -I - "$XC" "$VENDOR/TensorFlowLiteC.xcframework" <<'PY'
+import pathlib, plistlib, re, shutil, sys
+src, dst = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
+info = plistlib.loads((src / "Info.plist").read_bytes())
+dst.mkdir(parents=True)
+for lib in info["AvailableLibraries"]:
+    ident = lib["LibraryIdentifier"]
+    fw = src / ident / lib["LibraryPath"]
+    binary = fw / lib.get("BinaryPath", fw.stem).split("/")[-1]
+    if binary.read_bytes()[:8] != b"!<arch>\n":
+        sys.exit(f"::error::{binary} не статическая библиотека, перепаковка не нужна или не подходит")
+    out = dst / ident
+    (out / "Headers").mkdir(parents=True)
+    shutil.copy2(binary, out / "libTensorFlowLiteC.a")
+    for h in (fw / "Headers").rglob("*"):
+        if h.is_file():
+            t = out / "Headers" / h.relative_to(fw / "Headers"); t.parent.mkdir(parents=True, exist_ok=True); shutil.copy2(h, t)
+    mm = (fw / "Modules" / "module.modulemap").read_text()
+    mm = re.sub(r"^\s*framework\s+module", "module", mm, flags=re.M)
+    (out / "Headers" / "module.modulemap").write_text(mm)
+    lib["LibraryPath"] = "libTensorFlowLiteC.a"
+    lib["HeadersPath"] = "Headers"
+    lib.pop("BinaryPath", None)
+    print(f"{ident}: {lib['SupportedArchitectures']} ->", out / "libTensorFlowLiteC.a")
+(dst / "Info.plist").write_bytes(plistlib.dumps(info))
+print("module.modulemap:\n" + mm)
+PY
 echo "Готово: $(ls "$VENDOR") ; модели: $(ls "$MODELS" | tr '\n' ' ')"
