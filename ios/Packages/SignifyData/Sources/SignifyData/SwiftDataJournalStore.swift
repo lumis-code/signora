@@ -1,7 +1,11 @@
 // Хранилище журналов на SwiftData (iOS 17+), как в утверждённом плане.
 // ВНИМАНИЕ: собирается только на Apple; в облаке Claude (Linux) не компилировалось и не проверялось.
 // Проверка: GitHub Actions (macOS) и тесты SignifyDataTests на симуляторе.
-#if canImport(SwiftData)
+// ВЫКЛЮЧЕНО (2026-12-04): приложение поддерживает iOS 16.2, а SwiftData.framework есть только с iOS 17.
+// Если этот файл собирается, приложение жёстко подключает SwiftData и падает при запуске на iOS 16
+// (так и случилось на iPhone Ассема). Хранилище сейчас — JSON-файл (FileJournalStore).
+// Включить снова: флаг SIGNIFY_SWIFTDATA и либо минимум iOS 17, либо слабое подключение (-weak_framework SwiftData).
+#if canImport(SwiftData) && SIGNIFY_SWIFTDATA
 import Foundation
 import SwiftData
 
