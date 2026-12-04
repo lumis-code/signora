@@ -53,7 +53,7 @@ jobs:
     if: (github.event_name == 'workflow_dispatch' && inputs.build_app) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[mac]'))
     needs: logic-linux
     runs-on: macos-15
-    timeout-minutes: 40
+    timeout-minutes: 70
     steps:
       - uses: actions/checkout@v4
       - name: XcodeGen
@@ -68,6 +68,26 @@ jobs:
           exit $code
       - name: Скриншоты экранов (iPhone SE, 16 Pro, 16 Pro Max; светлая/тёмная; RU/EN)
         run: bash ios/tools/ci-screens.sh ios/dd/Build/Products/Debug-iphonesimulator/Signify.app
+      - name: Тесты на симуляторе iOS 16 (минимальная версия)
+        continue-on-error: true
+        timeout-minutes: 25
+        run: |
+          cd ios
+          xcrun simctl list runtimes
+          RT=$(xcrun simctl list runtimes -j | python3 -c "import json,sys;r=[x for x in json.load(sys.stdin)['runtimes'] if x['platform']=='iOS' and x['version'].startswith('16.') and x['isAvailable']];print(r[0]['identifier'] if r else '')")
+          if [ -z "$RT" ]; then
+            echo "Симулятора iOS 16 нет, скачиваю iOS 16.4…"
+            xcodebuild -downloadPlatform iOS -buildVersion 16.4 || true
+            RT=$(xcrun simctl list runtimes -j | python3 -c "import json,sys;r=[x for x in json.load(sys.stdin)['runtimes'] if x['platform']=='iOS' and x['version'].startswith('16.') and x['isAvailable']];print(r[0]['identifier'] if r else '')")
+          fi
+          if [ -z "$RT" ]; then echo "::warning::Симулятор iOS 16 недоступен на сборщике"; exit 1; fi
+          echo "Рантайм: $RT"
+          UDID=$(xcrun simctl create "iPhone 14 iOS16" "com.apple.CoreSimulator.SimDeviceType.iPhone-14" "$RT")
+          xcodebuild test -project Signify.xcodeproj -scheme Signify -destination "id=$UDID" -derivedDataPath dd16 CODE_SIGNING_ALLOWED=NO > /tmp/test16.log 2>&1 && code=0 || code=$?
+          grep -E "error:|Test Case .* failed|Executed [0-9]+ test|Failing tests" /tmp/test16.log | sort -u | head -80 || true
+          tail -8 /tmp/test16.log
+          bash tools/ci-screens-16.sh "$UDID" dd16/Build/Products/Debug-iphonesimulator/Signify.app || true
+          exit $code
       - name: Сборка без подписи (.ipa для Sideloadly)
         run: |
           set -o pipefail
@@ -76,6 +96,8 @@ jobs:
             -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO | tail -5
           mkdir -p Payload && cp -R build/Build/Products/Release-iphoneos/Signify.app Payload/
           zip -qr Signify-unsigned.ipa Payload
+          echo "MinimumOSVersion в IPA: $(/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' Payload/Signify.app/Info.plist)"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' Payload/Signify.app/Info.plist)" = "16.2"
       - uses: actions/upload-artifact@v4
         with:
           name: Signify-unsigned-ipa
