@@ -1,6 +1,6 @@
-# Контракт 2 (iOS): `SignRecognizer` на Swift — ЧЕРНОВИК
+# Контракт 2 (iOS): `SignRecognizer` на Swift
 
-**Статус: черновик, ждёт одобрения Ассема и Алихана.** Это Swift-копия
+**Статус: одобрен Ассемом и Алиханом (2026-12-04).** Менять только отдельным PR с согласия обоих. Это Swift-копия
 [контракта Android](sign-recognizer.md). Android-контракт не меняется.
 
 Код: [`ios/Packages/RecognitionAPI/`](../../ios/Packages/RecognitionAPI/)
