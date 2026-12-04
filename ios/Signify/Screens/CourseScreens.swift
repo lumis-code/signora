@@ -5,7 +5,7 @@ import SwiftUI
 
 /// Вкладка «Курс»: карта обучения по всем главам.
 struct CourseScreen: View {
-    @Environment(AppEnvironment.self) private var env
+    @EnvironmentObject private var env: AppEnvironment
 
     var body: some View {
         Group {
@@ -29,7 +29,7 @@ struct CourseScreen: View {
 /// Страница главы: та же карта, только одна глава.
 struct ChapterScreen: View {
     let chapterId: String
-    @Environment(AppEnvironment.self) private var env
+    @EnvironmentObject private var env: AppEnvironment
 
     var body: some View {
         let chapter = env.overview()?.modules.first { $0.id == chapterId }
@@ -45,7 +45,7 @@ struct ChapterScreen: View {
 /// Страница уровня: цель, буквы, число заданий, кнопка начала.
 struct LevelScreen: View {
     let levelId: String
-    @Environment(AppEnvironment.self) private var env
+    @EnvironmentObject private var env: AppEnvironment
 
     var body: some View {
         let data = env.overview()
@@ -66,7 +66,7 @@ private struct LevelContent: View {
     let index: Int
     let level: LessonItem
     let lesson: Lesson?
-    @Environment(AppEnvironment.self) private var env
+    @EnvironmentObject private var env: AppEnvironment
 
     var body: some View {
         let comingSoon = level.status == .comingSoon
@@ -132,7 +132,7 @@ private struct LevelContent: View {
 /// Буквы уровня: есть ли учебный материал (плашка) и тренировал ли ученик букву (подпись).
 private struct LettersRow: View {
     let level: LessonItem
-    @Environment(AppEnvironment.self) private var env
+    @EnvironmentObject private var env: AppEnvironment
 
     var body: some View {
         HStack(alignment: .top, spacing: Spacing.sm) {

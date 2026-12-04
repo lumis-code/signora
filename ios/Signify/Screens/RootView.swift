@@ -15,7 +15,7 @@ enum Tab: Hashable { case home, course, progress, settings }
 /// Корень: четыре вкладки, как на Android (Главная, Курс, Прогресс, Настройки).
 /// Переходы — нативные iOS (стек навигации со свайпом назад); на вложенных экранах вкладки скрыты, как на Android.
 struct RootView: View {
-    @Environment(AppEnvironment.self) private var env
+    @EnvironmentObject private var env: AppEnvironment
     @State private var tab: Tab = .home
     @State private var homePath: [Route] = []
     @State private var coursePath: [Route] = []
@@ -24,7 +24,6 @@ struct RootView: View {
     @State private var routed = false
 
     var body: some View {
-        @Bindable var env = env
         TabView(selection: $tab) {
             NavigationStack(path: $homePath) { HomeScreen().routes() }
                 .tabItem { Label(env.strings("tab_home"), systemImage: tab == .home ? "house.fill" : "house") }
@@ -41,7 +40,7 @@ struct RootView: View {
         }
         .tint(SignifyColor.accentText)
         .fullScreenCover(item: $env.openLesson) { launch in
-            LessonScreen(lessonId: launch.id).environment(env).signifyTheme(env.themeMode)
+            LessonScreen(lessonId: launch.id).environmentObject(env).signifyTheme(env.themeMode)
         }
         .onAppear(perform: applyInitialRoute)
     }

@@ -91,7 +91,7 @@ struct AchievementBadge: View {
 struct AchievementUnlockedOverlay: View {
     let def: AchievementDef
     let onDismiss: () -> Void
-    @Environment(AppEnvironment.self) private var env
+    @EnvironmentObject private var env: AppEnvironment
 
     var body: some View {
         ZStack {
@@ -123,7 +123,7 @@ struct AchievementUnlockedOverlay: View {
 /// Плашка «новое достижение» на экране итога урока (урок не прерывается).
 struct AchievementInlineCard: View {
     let def: AchievementDef
-    @Environment(AppEnvironment.self) private var env
+    @EnvironmentObject private var env: AppEnvironment
     var body: some View {
         HStack(spacing: Spacing.md) {
             AchievementBadge(def: def, unlocked: true, progress: 1, size: 52)
@@ -143,7 +143,7 @@ struct AchievementInlineCard: View {
 }
 
 struct AchievementsScreen: View {
-    @Environment(AppEnvironment.self) private var env
+    @EnvironmentObject private var env: AppEnvironment
     @State private var opened: AchievementView?
 
     var body: some View {
@@ -182,7 +182,7 @@ struct AchievementsScreen: View {
 
 private struct Summary: View {
     let state: AchievementsState
-    @Environment(AppEnvironment.self) private var env
+    @EnvironmentObject private var env: AppEnvironment
     var body: some View {
         let total = state.items.count
         SignifyCard {
@@ -204,7 +204,7 @@ private struct Summary: View {
 private struct AchievementCard: View {
     let a: AchievementView
     let onTap: () -> Void
-    @Environment(AppEnvironment.self) private var env
+    @EnvironmentObject private var env: AppEnvironment
 
     private var statusText: String {
         if a.unlocked { return env.strings("ach_status_unlocked") }
@@ -247,7 +247,7 @@ private struct AchievementCard: View {
 private struct AchievementDetails: View {
     let a: AchievementView
     let onDismiss: () -> Void
-    @Environment(AppEnvironment.self) private var env
+    @EnvironmentObject private var env: AppEnvironment
 
     var body: some View {
         let progress = a.target == 0 ? 0 : Double(a.progress) / Double(a.target)

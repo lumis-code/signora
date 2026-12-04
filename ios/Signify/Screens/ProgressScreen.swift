@@ -5,7 +5,7 @@ import SwiftUI
 // Порт ui/progress/ProgressScreen.kt. Имени пользователя нет (регистрации нет), поэтому «Гость», как на Android без входа.
 
 struct ProgressScreen: View {
-    @Environment(AppEnvironment.self) private var env
+    @EnvironmentObject private var env: AppEnvironment
 
     var body: some View {
         Group {
@@ -102,7 +102,7 @@ private struct Stat: View {
 /// Вход в «Достижения»: счёт и последние полученные медали.
 private struct AchievementsEntry: View {
     let state: AchievementsState
-    @Environment(AppEnvironment.self) private var env
+    @EnvironmentObject private var env: AppEnvironment
 
     var body: some View {
         let latest = state.items.filter(\.unlocked).sorted { ($0.unlockedAtMs ?? 0) > ($1.unlockedAtMs ?? 0) }.prefix(3)

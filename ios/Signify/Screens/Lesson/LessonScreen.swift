@@ -3,9 +3,8 @@ import SignifyData
 import SwiftUI
 
 /// Состояние урока для SwiftUI: обёртка над LessonFlow (логика и запись — в SignifyData, проверены тестами).
-@Observable
-final class LessonModel {
-    private(set) var state: LessonFlow.State
+final class LessonModel: ObservableObject {
+    @Published private(set) var state: LessonFlow.State
     let flow: LessonFlow
 
     init(flow: LessonFlow, onRecorded: @escaping () -> Void) {
@@ -22,7 +21,7 @@ final class LessonModel {
 /// Урок (порт ui/lesson/LessonScreen.kt): прогресс, этап, задание, панель ответа, итог.
 struct LessonScreen: View {
     let lessonId: String
-    @Environment(AppEnvironment.self) private var env
+    @EnvironmentObject private var env: AppEnvironment
     @State private var model: LessonModel?
     @State private var confirmExit = false
     @State private var showUnlocked = false
@@ -31,7 +30,7 @@ struct LessonScreen: View {
         ZStack {
             SignifyColor.background.ignoresSafeArea()
             if let model {
-                content(model)
+                Observe(model) { content($0) }
             } else {
                 LoadingView()
             }
@@ -79,11 +78,19 @@ struct LessonScreen: View {
     private func close() { env.openLesson = nil }
 }
 
+/// Перерисовывает содержимое, когда меняется модель (на iOS 16 нет Observation).
+private struct Observe<M: ObservableObject, Content: View>: View {
+    @ObservedObject var model: M
+    let content: (M) -> Content
+    init(_ model: M, @ViewBuilder content: @escaping (M) -> Content) { self.model = model; self.content = content }
+    var body: some View { content(model) }
+}
+
 private struct PlayingView: View {
     let state: LessonFlow.Playing
     let flow: LessonFlow
     let onExit: () -> Void
-    @Environment(AppEnvironment.self) private var env
+    @EnvironmentObject private var env: AppEnvironment
     @State private var feedback: (Exercise, Grade)?
 
     var body: some View {
@@ -113,7 +120,8 @@ private struct PlayingView: View {
             }
         }
         .animation(.spring(response: 0.4, dampingFraction: 0.62), value: state.grade != nil)
-        .onChange(of: state.grade, initial: true) { _, g in
+        .onAppear { if let g = state.grade { feedback = (state.exercise, g) } }
+        .onChange(of: state.grade) { g in
             if let g { feedback = (state.exercise, g) }
         }
     }
@@ -123,7 +131,7 @@ private struct PlayingView: View {
 private struct StageHeader: View {
     let stage: LessonStage
     let level: LevelInfo?
-    @Environment(AppEnvironment.self) private var env
+    @EnvironmentObject private var env: AppEnvironment
 
     private var titleKey: String {
         switch stage {
@@ -162,7 +170,7 @@ private struct FeedbackPanel: View {
     let grade: Grade
     let onContinue: () -> Void
     let onRetry: (() -> Void)?
-    @Environment(AppEnvironment.self) private var env
+    @EnvironmentObject private var env: AppEnvironment
 
     private var look: (String, String, Color, Color) {
         if !exercise.graded { return (env.strings("fb_remembered"), "checkmark", SignifyColor.successContainer, SignifyColor.onSuccessContainer) }
@@ -205,7 +213,7 @@ private struct FeedbackPanel: View {
         }
         .foregroundStyle(content)
         .padding(Spacing.md)
-        .background(UnevenRoundedRectangle(topLeadingRadius: Radius.xl, topTrailingRadius: Radius.xl).fill(container).ignoresSafeArea(edges: .bottom))
+        .background(TopRoundedRectangle(radius: Radius.xl).fill(container).ignoresSafeArea(edges: .bottom))
         .accessibilityElement(children: .contain)
     }
 }

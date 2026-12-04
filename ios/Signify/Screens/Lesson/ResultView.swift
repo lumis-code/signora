@@ -7,7 +7,7 @@ struct ResultView: View {
     let state: LessonFlow.Finished
     let onReview: () -> Void
     let onClose: () -> Void
-    @Environment(AppEnvironment.self) private var env
+    @EnvironmentObject private var env: AppEnvironment
 
     var body: some View {
         let r = state.result
@@ -93,7 +93,7 @@ private struct LessonStatsCard: View {
     let xpText: String
     var newGestures: Int? = nil
     var gestureCheckNote = false
-    @Environment(AppEnvironment.self) private var env
+    @EnvironmentObject private var env: AppEnvironment
 
     var body: some View {
         SignifyCard {
@@ -179,7 +179,7 @@ private struct StatRow: View {
 struct ChapterUnlockedView: View {
     let onLearnWord: () -> Void
     let onContinueLetters: () -> Void
-    @Environment(AppEnvironment.self) private var env
+    @EnvironmentObject private var env: AppEnvironment
 
     var body: some View {
         ZStack {

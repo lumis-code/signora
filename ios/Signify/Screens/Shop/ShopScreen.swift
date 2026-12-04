@@ -5,7 +5,7 @@ import SwiftUI
 // Порт ui/shop/ShopScreen.kt: тратим заработанные XP. Уроки и главы за XP не продаются.
 
 struct ShopScreen: View {
-    @Environment(AppEnvironment.self) private var env
+    @EnvironmentObject private var env: AppEnvironment
 
     /// Открытое подтверждение покупки. purchaseId создаётся один раз (повторное нажатие не купит дважды).
     private struct Pending { let item: ShopItem; let purchaseId: String; var busy = false }
@@ -104,7 +104,7 @@ struct ShopScreen: View {
 
 private struct BalanceCard: View {
     let wallet: Wallet
-    @Environment(AppEnvironment.self) private var env
+    @EnvironmentObject private var env: AppEnvironment
     var body: some View {
         SignifyCard {
             HStack(spacing: Spacing.sm) {
@@ -130,7 +130,7 @@ private struct ItemRow: View {
     let onBuy: () -> Void
     let onEquip: () -> Void
     let onUnequip: () -> Void
-    @Environment(AppEnvironment.self) private var env
+    @EnvironmentObject private var env: AppEnvironment
 
     var body: some View {
         let owned = item.slot != nil && wallet.owned.contains(item.id)

@@ -8,7 +8,7 @@ struct LetterIntroView: View {
     let e: Exercise.LetterIntro
     let onDone: () -> Void
     @State private var page = 0
-    @Environment(AppEnvironment.self) private var env
+    @EnvironmentObject private var env: AppEnvironment
 
     var body: some View {
         let cards = e.cards
@@ -34,7 +34,7 @@ struct LetterIntroView: View {
 
 private struct IntroCardView: View {
     let card: IntroCard
-    @Environment(AppEnvironment.self) private var env
+    @EnvironmentObject private var env: AppEnvironment
     var body: some View {
         VStack(spacing: Spacing.sm) {
             BigLetter(char: card.char, available: card.available)
@@ -60,7 +60,7 @@ private struct IntroCardView: View {
 struct MaterialPendingView: View {
     let e: Exercise.MaterialPending
     let onNext: () -> Void
-    @Environment(AppEnvironment.self) private var env
+    @EnvironmentObject private var env: AppEnvironment
     var body: some View {
         VStack(spacing: Spacing.md) {
             Text(env.strings("pending_title", e.char)).font(SignifyFont.titleLarge()).accessibilityAddTraits(.isHeader)
@@ -76,7 +76,7 @@ struct MaterialPendingView: View {
 struct WordIntroView: View {
     let e: Exercise.WordIntro
     let onDone: () -> Void
-    @Environment(AppEnvironment.self) private var env
+    @EnvironmentObject private var env: AppEnvironment
     var body: some View {
         VStack(spacing: Spacing.md) {
             Text(e.card.word).font(SignifyFont.displayMedium()).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader)
@@ -95,7 +95,7 @@ struct MatchPairsView: View {
     @State private var video: String?
     @State private var word: String?
     @State private var flash: (String, String)?
-    @Environment(AppEnvironment.self) private var env
+    @EnvironmentObject private var env: AppEnvironment
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.sm) {
@@ -204,7 +204,7 @@ private struct MatchTile<Content: View>: View {
 struct TrueFalseView: View {
     let e: Exercise.TrueFalse; let mock: Bool; let revealed: Bool; let onAnswer: (Answer) -> Void
     @State private var picked: Bool?
-    @Environment(AppEnvironment.self) private var env
+    @EnvironmentObject private var env: AppEnvironment
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.sm) {
             Text(env.strings("ex_true_false_title", e.shown)).font(SignifyFont.titleLarge()).accessibilityAddTraits(.isHeader)
@@ -233,7 +233,7 @@ struct QuickRoundView: View {
     @State private var index = 0
     @State private var picked: String?
     @State private var wrong: [String] = []
-    @Environment(AppEnvironment.self) private var env
+    @EnvironmentObject private var env: AppEnvironment
 
     var body: some View {
         let item = e.items.at(index) ?? e.items[e.items.count - 1]

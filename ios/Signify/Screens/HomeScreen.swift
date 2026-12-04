@@ -5,7 +5,7 @@ import SwiftUI
 /// Главная (порт ui/home/HomeScreen.kt): логотип, приветствие, большая карточка «Продолжить»,
 /// дневная цель и серия. Одно главное действие на экране.
 struct HomeScreen: View {
-    @Environment(AppEnvironment.self) private var env
+    @EnvironmentObject private var env: AppEnvironment
 
     var body: some View {
         let freezes = env.unnoticedFreezes()
@@ -43,7 +43,7 @@ struct HomeScreen: View {
 private struct TopBar: View {
     let data: LearningOverview
     let wallet: Wallet
-    @Environment(AppEnvironment.self) private var env
+    @EnvironmentObject private var env: AppEnvironment
 
     var body: some View {
         HStack(spacing: Spacing.sm) {
@@ -63,7 +63,7 @@ private struct TopBar: View {
 
 private struct Greeting: View {
     let data: LearningOverview
-    @Environment(AppEnvironment.self) private var env
+    @EnvironmentObject private var env: AppEnvironment
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -82,7 +82,7 @@ private struct Greeting: View {
 /// Большая карточка продолжения обучения с маскотом.
 private struct HeroCard: View {
     let data: LearningOverview
-    @Environment(AppEnvironment.self) private var env
+    @EnvironmentObject private var env: AppEnvironment
 
     var body: some View {
         let chapter = data.currentChapter
@@ -132,7 +132,7 @@ private struct HeroCard: View {
 private struct StatsRow: View {
     let data: LearningOverview
     let wallet: Wallet
-    @Environment(AppEnvironment.self) private var env
+    @EnvironmentObject private var env: AppEnvironment
 
     var body: some View {
         HStack(alignment: .top, spacing: Spacing.md) {
@@ -175,7 +175,7 @@ private struct FreezeUsedDialog: View {
     let days: [LocalDate]
     let left: Int
     let onOk: () -> Void
-    @Environment(AppEnvironment.self) private var env
+    @EnvironmentObject private var env: AppEnvironment
 
     var body: some View {
         let dates = days.map { formatDay($0, env.locale) }

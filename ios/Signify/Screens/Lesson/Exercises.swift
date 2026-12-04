@@ -47,7 +47,7 @@ func optionState(_ option: String, picked: String?, answer: String, revealed: Bo
 /// Посмотри жест и запомни.
 private struct WatchLearnView: View {
     let e: Exercise.WatchLearn; let mock: Bool; let revealed: Bool; let onAnswer: (Answer) -> Void
-    @Environment(AppEnvironment.self) private var env
+    @EnvironmentObject private var env: AppEnvironment
     var body: some View {
         VStack(spacing: Spacing.sm) {
             ExerciseTitle(text: env.strings("ex_new_sign"))
@@ -66,7 +66,7 @@ private struct WatchLearnView: View {
 private struct RecognizeView: View {
     let e: Exercise.Recognize; let mock: Bool; let revealed: Bool; let onAnswer: (Answer) -> Void
     @State private var picked: String?
-    @Environment(AppEnvironment.self) private var env
+    @EnvironmentObject private var env: AppEnvironment
     var body: some View {
         VStack(spacing: Spacing.sm) {
             ExerciseTitle(text: env.strings("ex_recognize_title"))
@@ -86,7 +86,7 @@ private struct RecognizeView: View {
 private struct ChooseSignView: View {
     let e: Exercise.ChooseSign; let mock: Bool; let revealed: Bool; let onAnswer: (Answer) -> Void
     @State private var picked: String?
-    @Environment(AppEnvironment.self) private var env
+    @EnvironmentObject private var env: AppEnvironment
     var body: some View {
         VStack(spacing: Spacing.sm) {
             ExerciseTitle(text: env.strings("ex_choose_title", e.prompt))
@@ -113,7 +113,7 @@ private struct ChooseSignView: View {
 private struct RecallView: View {
     let e: Exercise.Recall; let mock: Bool; let revealed: Bool; let onAnswer: (Answer) -> Void
     @State private var shown = false
-    @Environment(AppEnvironment.self) private var env
+    @EnvironmentObject private var env: AppEnvironment
     var body: some View {
         VStack(spacing: Spacing.sm) {
             ExerciseTitle(text: env.strings("ex_recall_title"))
@@ -141,8 +141,8 @@ private struct RecallView: View {
 private struct PracticeView: View {
     let e: Exercise.Practice; let mock: Bool; let revealed: Bool; let checking: Bool; let aiCheck: Bool
     let flow: LessonFlow
-    @State private var camera = CameraModel()
-    @Environment(AppEnvironment.self) private var env
+    @StateObject private var camera = CameraModel()
+    @EnvironmentObject private var env: AppEnvironment
 
     var body: some View {
         let cameraReady = camera.status == .streaming
@@ -199,7 +199,7 @@ private struct ConversationView: View {
     @State private var turn = 0
     @State private var mistakes = 0
     @State private var picked: String?
-    @Environment(AppEnvironment.self) private var env
+    @EnvironmentObject private var env: AppEnvironment
 
     var body: some View {
         VStack(spacing: Spacing.sm) {

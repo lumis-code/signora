@@ -105,7 +105,7 @@ struct StatusBadge: View {
 
 /// Плашка «ДЕМО»: всё, что помечено MOCK DATA, не является эталоном жеста.
 struct MockBadge: View {
-    @Environment(AppEnvironment.self) private var env
+    @EnvironmentObject private var env: AppEnvironment
     var body: some View {
         StatusBadge(text: env.strings("demo"), color: SignifyColor.warning)
             .accessibilityLabel(env.strings("demo_cd"))
@@ -122,7 +122,7 @@ struct SignVideo: View {
     var height: CGFloat? = nil
     /// Подсказка, пока видео нет: без видео ответ можно только угадать.
     var noVideoHint: String? = nil
-    @Environment(AppEnvironment.self) private var env
+    @EnvironmentObject private var env: AppEnvironment
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Radius.lg, style: .continuous)
@@ -152,7 +152,7 @@ struct GestureVideoArea: View {
     let video: String?
     let label: String
     var height: CGFloat? = nil
-    @Environment(AppEnvironment.self) private var env
+    @EnvironmentObject private var env: AppEnvironment
 
     var body: some View {
         if let video {

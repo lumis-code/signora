@@ -7,7 +7,7 @@ import SwiftUI
 // без кнопки «Создать аккаунт».
 
 struct SettingsScreen: View {
-    @Environment(AppEnvironment.self) private var env
+    @EnvironmentObject private var env: AppEnvironment
 
     var body: some View {
         ScrollView {
@@ -118,7 +118,7 @@ private struct SignLanguageOption: View {
     let language: SignLanguage
     let selected: Bool
     let onSelect: () -> Void
-    @Environment(AppEnvironment.self) private var env
+    @EnvironmentObject private var env: AppEnvironment
 
     var body: some View {
         let available = language.available
@@ -133,7 +133,7 @@ private struct SignLanguageOption: View {
 
 /// Демо-уроки со всеми типами заданий (MOCK DATA). Не входят в курс.
 struct DemoLessonsScreen: View {
-    @Environment(AppEnvironment.self) private var env
+    @EnvironmentObject private var env: AppEnvironment
 
     var body: some View {
         let lessons = (env.content.course(language: "rsl")?.demoLessonIds ?? []).compactMap { env.content.lesson(id: $0) }

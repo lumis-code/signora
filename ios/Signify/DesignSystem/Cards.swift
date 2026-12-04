@@ -149,3 +149,13 @@ struct SignifyCard<Content: View>: View {
         }
     }
 }
+
+/// Прямоугольник, скруглённый только сверху (панель ответа в уроке).
+/// Своя форма вместо UnevenRoundedRectangle, которого нет в iOS 16.
+struct TopRoundedRectangle: Shape {
+    let radius: CGFloat
+    func path(in rect: CGRect) -> Path {
+        Path(UIBezierPath(roundedRect: rect, byRoundingCorners: [.topLeft, .topRight],
+                          cornerRadii: CGSize(width: radius, height: radius)).cgPath)
+    }
+}

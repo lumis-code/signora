@@ -36,7 +36,7 @@ struct Mascot: View {
     let pose: MascotPose
     var size: CGFloat = 160
     var animated = true
-    @Environment(AppEnvironment.self) private var env
+    @EnvironmentObject private var env: AppEnvironment
 
     init(_ pose: MascotPose, size: CGFloat = 160, animated: Bool = true) {
         self.pose = pose; self.size = size; self.animated = animated
@@ -76,7 +76,7 @@ struct BrandLogo: View {
 
 /// Три состояния экрана с данными: загрузка, ошибка, пусто (States.kt).
 struct LoadingView: View {
-    @Environment(AppEnvironment.self) private var env
+    @EnvironmentObject private var env: AppEnvironment
     var body: some View {
         VStack(spacing: Spacing.md) {
             Mascot(.thinking, size: 140)
@@ -102,7 +102,7 @@ struct EmptyStateView: View {
 
 struct ErrorStateView: View {
     let retry: (() -> Void)?
-    @Environment(AppEnvironment.self) private var env
+    @EnvironmentObject private var env: AppEnvironment
     var body: some View {
         VStack(spacing: Spacing.sm) {
             Mascot(.cry, size: 140, animated: false)

@@ -57,7 +57,7 @@ struct Sticker: View {
     let index: Int
     let size: CGFloat
     var collected = true
-    @Environment(AppEnvironment.self) private var env
+    @EnvironmentObject private var env: AppEnvironment
     @Environment(\.colorScheme) private var scheme
 
     private var colors: (Color, Color) {
@@ -93,7 +93,7 @@ struct Sticker: View {
 /// Альбом стикеров (экран «Прогресс»).
 struct StickerAlbum: View {
     let slots: [StickerSlot]
-    @Environment(AppEnvironment.self) private var env
+    @EnvironmentObject private var env: AppEnvironment
 
     var body: some View {
         let got = slots.filter(\.collected).count

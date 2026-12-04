@@ -110,7 +110,7 @@ struct AnimatedNumber: View {
     var font: Font = SignifyFont.titleLarge()
     var body: some View {
         Text("\(value)\(suffix)").font(font)
-            .contentTransition(.numericText(value: Double(value)))
+            .contentTransition(.numericText())
             .animation(.easeOut(duration: Motion.slow * 2), value: value)
     }
 }

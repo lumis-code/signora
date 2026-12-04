@@ -5,6 +5,7 @@
 import Foundation
 import SwiftData
 
+@available(iOS 17, macOS 14, *)
 @Model final class SDAttempt {
     @Attribute(.unique) var id: String
     var timestampMs: Int64; var language: String; var lessonId: String; var exerciseType: String
@@ -16,6 +17,7 @@ import SwiftData
     var record: AttemptRecord { .init(id: id, timestampMs: timestampMs, language: language, lessonId: lessonId, exerciseType: exerciseType, signId: signId, correct: correct, score: score, attemptNumber: attemptNumber, syncedAtMs: syncedAtMs) }
 }
 
+@available(iOS 17, macOS 14, *)
 @Model final class SDLessonRun {
     @Attribute(.unique) var id: String
     /// lessonId + "|" + startedAtMs: одно прохождение не пишется дважды.
@@ -29,6 +31,7 @@ import SwiftData
     var record: LessonRunRecord { .init(id: id, lessonId: lessonId, language: language, startedAtMs: startedAtMs, finishedAtMs: finishedAtMs, xp: xp, correctFirstTry: correctFirstTry, graded: graded, syncedAtMs: syncedAtMs) }
 }
 
+@available(iOS 17, macOS 14, *)
 @Model final class SDXpSpend {
     @Attribute(.unique) var purchaseId: String
     var itemId: String; var cost: Int; var atMs: Int64; var day: String; var syncedAtMs: Int64?
@@ -36,6 +39,7 @@ import SwiftData
     var record: XpSpendRecord { .init(purchaseId: purchaseId, itemId: itemId, cost: cost, atMs: atMs, day: day, syncedAtMs: syncedAtMs) }
 }
 
+@available(iOS 17, macOS 14, *)
 @Model final class SDInventory {
     @Attribute(.unique) var itemId: String
     var purchaseId: String; var acquiredAtMs: Int64
@@ -43,6 +47,7 @@ import SwiftData
     var record: InventoryRecord { .init(itemId: itemId, purchaseId: purchaseId, acquiredAtMs: acquiredAtMs) }
 }
 
+@available(iOS 17, macOS 14, *)
 @Model final class SDEquipped {
     @Attribute(.unique) var slot: String
     var itemId: String
@@ -50,6 +55,7 @@ import SwiftData
     var record: EquippedRecord { .init(slot: slot, itemId: itemId) }
 }
 
+@available(iOS 17, macOS 14, *)
 @Model final class SDFreezeUse {
     @Attribute(.unique) var day: String
     var usedAtMs: Int64; var noticed: Bool
@@ -57,6 +63,7 @@ import SwiftData
     var record: FreezeUseRecord { .init(day: day, usedAtMs: usedAtMs, noticed: noticed) }
 }
 
+@available(iOS 17, macOS 14, *)
 @Model final class SDAchievement {
     @Attribute(.unique) var id: String
     var unlockedAtMs: Int64; var xpReward: Int; var noticed: Bool
@@ -65,6 +72,7 @@ import SwiftData
 }
 
 /// Журналы в SwiftData. Уникальность проверяется перед вставкой (как IGNORE в Room), сохранение — сразу.
+@available(iOS 17, macOS 14, *)
 public final class SwiftDataJournalStore: JournalStore {
     private let context: ModelContext
 

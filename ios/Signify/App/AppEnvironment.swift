@@ -1,12 +1,11 @@
 import Foundation
-import Observation
+import Combine
 import RecognitionAPI
 import SignifyCore
 import SignifyData
 
 /// Все зависимости приложения в одном месте (как AppContainer на Android).
-@Observable
-final class AppEnvironment {
+final class AppEnvironment: ObservableObject {
     let content: ContentLibrary
     let store: JournalStore
     let profileStore: ProfileStore
@@ -18,15 +17,15 @@ final class AppEnvironment {
     let aiCheckEnabled: Bool
     let strings: L10n
 
-    var themeMode: ThemeMode { didSet { profileStore.themeMode = themeMode } }
-    var locale: AppLocale { didSet { profileStore.appLocale = locale; strings.locale = locale } }
-    var profile: UserProfile { didSet { profileStore.profile = profile; changed() } }
+    @Published var themeMode: ThemeMode { didSet { profileStore.themeMode = themeMode } }
+    @Published var locale: AppLocale { didSet { profileStore.appLocale = locale; strings.locale = locale } }
+    @Published var profile: UserProfile { didSet { profileStore.profile = profile; changed() } }
     /// Растёт после каждой записи в журнал: экраны, которые читают данные через методы ниже, перерисовываются.
-    private(set) var revision = 0
+    @Published private(set) var revision = 0
     /// Экран, который открыть при запуске (для скриншотов в CI: -route shop).
     var initialRoute: String?
     /// Урок, открытый поверх вкладок.
-    var openLesson: LessonLaunch?
+    @Published var openLesson: LessonLaunch?
 
     init(content: ContentLibrary, store: JournalStore, profileStore: ProfileStore, recognizer: SignRecognizer, clock: AppClock = .system) {
         self.content = content

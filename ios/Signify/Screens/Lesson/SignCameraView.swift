@@ -9,13 +9,12 @@ enum CameraStatus: Equatable { case noPermission(blocked: Bool), starting, strea
 /// МЕСТО ИНТЕГРАЦИИ РАСПОЗНАВАНИЯ: `onFrame` получает каждый кадр (CVPixelBuffer + время).
 /// Пока проверка ИИ выключена, кадры никуда не идут. Алихан подключает SignRecognizer
 /// через LessonFlow.startCheck / cameraResult (см. RecognizerProvider).
-@Observable
-final class CameraModel: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
-    private(set) var status: CameraStatus = .starting
+final class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBufferDelegate {
+    @Published private(set) var status: CameraStatus = .starting
     let session = AVCaptureSession()
-    @ObservationIgnored var onFrame: ((CVPixelBuffer, Int64) -> Void)?
-    @ObservationIgnored private let queue = DispatchQueue(label: "signify.camera")
-    @ObservationIgnored private var configured = false
+    var onFrame: ((CVPixelBuffer, Int64) -> Void)?
+    private let queue = DispatchQueue(label: "signify.camera")
+    private var configured = false
 
     func start() {
         switch AVCaptureDevice.authorizationStatus(for: .video) {
@@ -91,9 +90,9 @@ private struct CameraPreview: UIViewRepresentable {
 
 /// Окно камеры в задании: разрешение, запуск, ошибка — с понятными действиями (SignCameraView.kt).
 struct SignCameraView: View {
-    let camera: CameraModel
+    @ObservedObject var camera: CameraModel
     let onSkip: (() -> Void)?
-    @Environment(AppEnvironment.self) private var env
+    @EnvironmentObject private var env: AppEnvironment
     @Environment(\.openURL) private var openURL
 
     var body: some View {

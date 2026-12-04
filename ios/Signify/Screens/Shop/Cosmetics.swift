@@ -114,7 +114,7 @@ private struct Pill: View {
 struct FreezePill: View {
     let freezes: Int
     var colors: ProfileThemeColors = .of(nil)
-    @Environment(AppEnvironment.self) private var env
+    @EnvironmentObject private var env: AppEnvironment
     var body: some View {
         Pill(systemImage: "snowflake", text: "\(freezes)/\(Shop.freezeMax)",
              description: freezes == 0 ? env.strings("freeze_none") : env.strings("freeze_stock_cd", freezes, Shop.freezeMax),
@@ -129,7 +129,7 @@ struct ProfileCard: View {
     let wallet: Wallet
     /// Ссылка «Магазин» на карточке (как на Android в «Прогрессе»).
     var shopLink = false
-    @Environment(AppEnvironment.self) private var env
+    @EnvironmentObject private var env: AppEnvironment
 
     private func look(_ slot: Slot) -> ItemLook? { wallet.equipped[slot].flatMap { Shop.item($0)?.look } }
 

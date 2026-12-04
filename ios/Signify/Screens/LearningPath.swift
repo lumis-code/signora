@@ -199,7 +199,7 @@ private struct PathRow<Node: View>: View {
 /// Баннер главы: номер, название, описание, прогресс и хребет на фоне.
 private struct ChapterBanner: View {
     let chapter: ModuleItem
-    @Environment(AppEnvironment.self) private var env
+    @EnvironmentObject private var env: AppEnvironment
 
     var body: some View {
         let active = !chapter.stub && !chapter.lessons.isEmpty
@@ -258,7 +258,7 @@ private struct ChapterBanner: View {
 /// Глава без уровней: честно говорим, что она готовится.
 private struct SoonBlock: View {
     let chapter: ModuleItem
-    @Environment(AppEnvironment.self) private var env
+    @EnvironmentObject private var env: AppEnvironment
     var body: some View {
         HStack(spacing: Spacing.sm) {
             Image(systemName: "lock.fill").foregroundStyle(SignifyColor.onSurfaceVariant)
@@ -276,7 +276,7 @@ private struct LevelNode: View {
     let level: LessonItem
     let pos: Int
     let current: Bool
-    @Environment(AppEnvironment.self) private var env
+    @EnvironmentObject private var env: AppEnvironment
 
     private var colors: (Color, Color, Color) {
         switch level.status {
@@ -351,7 +351,7 @@ private struct LevelNode: View {
 
 /// Тёмный пузырь «Старт!» над текущим уровнем, с хвостиком вниз.
 private struct StartBubble: View {
-    @Environment(AppEnvironment.self) private var env
+    @EnvironmentObject private var env: AppEnvironment
     var body: some View {
         VStack(spacing: 0) {
             Text(env.strings("path_start")).font(SignifyFont.labelLarge()).foregroundStyle(SignifyColor.onTooltip)
@@ -391,7 +391,7 @@ private struct PulseRing: View {
 /// Контрольная точка: после каждых 4 уровней и в конце главы.
 private struct CheckpointNode: View {
     let afterLevels: Int, reached: Bool, final: Bool
-    @Environment(AppEnvironment.self) private var env
+    @EnvironmentObject private var env: AppEnvironment
     var body: some View {
         let face = reached ? SignifyColor.reward : SignifyColor.surfaceContainerHighest
         let fg = reached ? SignifyColor.onHero : SignifyColor.onSurfaceVariant
