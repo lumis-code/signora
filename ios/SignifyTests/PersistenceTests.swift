@@ -3,8 +3,8 @@ import SignifyCore
 import SignifyData
 @testable import Signify
 
-/// XP, прогресс, покупки и достижения сохраняются после перезапуска — в настоящей базе SwiftData,
-/// которую использует приложение. «Перезапуск» = новое окружение поверх того же файла базы.
+/// XP, прогресс, покупки и достижения сохраняются после перезапуска — в том же хранилище,
+/// которое использует приложение (JSON-файл, решение 2026-12-04). «Перезапуск» = новое окружение поверх того же файла базы.
 final class PersistenceTests: XCTestCase {
     private var dir: URL!
 
@@ -19,7 +19,7 @@ final class PersistenceTests: XCTestCase {
         let resources = Bundle.main.resourceURL!
         let coverage = RecognizerProvider.coverage(resources: resources)
         let content = ContentLibrary(source: DirectoryContentSource(bundleResources: resources), recognizable: { coverage })
-        let store = try SwiftDataJournalStore(url: dir.appendingPathComponent("journal.store"))
+        let store = FileJournalStore(url: dir.appendingPathComponent("journal.json"))
         return AppEnvironment(content: content, store: store, profileStore: ProfileStore(kv: kv), recognizer: RecognizerProvider.create())
     }
 
