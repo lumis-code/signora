@@ -24,6 +24,10 @@ on:
         description: "Собрать приложение на macOS (тратит минуты macOS)"
         type: boolean
         default: true
+      audit_runs:
+        description: "Проверить IPA из прошлых запусков (номера запусков через пробел)"
+        type: string
+        default: ""
       build_recognition:
         description: "Распознавание на симуляторе iOS: MediaPipe + TFLite (тратит минуты macOS)"
         type: boolean
@@ -58,6 +62,34 @@ jobs:
         run: swift test --package-path ios/Packages/Recognition
       - name: Зависимости распознавания скачиваются, SHA-256 совпадают
         run: bash ios/tools/fetch-recognition-deps.sh
+
+  # Проверка уже собранных IPA из прошлых запусков (Run workflow → audit_runs), без сборки.
+  ipa-audit:
+    if: github.event_name == 'workflow_dispatch' && inputs.audit_runs != ''
+    runs-on: macos-15
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Скачать и проверить IPA
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUNS: ${{ inputs.audit_runs }}
+        run: |
+          code=0
+          for id in $RUNS; do
+            echo "################ запуск $id ################"
+            gh run view "$id" --json headBranch,headSha,createdAt -q '"ветка \(.headBranch), коммит \(.headSha[0:7]), \(.createdAt)"' || true
+            rm -rf "/tmp/a/$id" && mkdir -p "/tmp/a/$id" && cd "/tmp/a/$id"
+            if ! gh run download "$id" -R "$GITHUB_REPOSITORY" -n Signify-unsigned-ipa -D .; then echo "нет IPA"; cd - >/dev/null; continue; fi
+            unzip -q Signify-unsigned.ipa
+            echo "Размер IPA: $(du -h Signify-unsigned.ipa | cut -f1); MinimumOSVersion: $(/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' Payload/Signify.app/Info.plist)"
+            bash "$GITHUB_WORKSPACE/ios/tools/check-ipa.sh" Payload/Signify.app 16.2 || code=1
+            cd - >/dev/null
+          done
+          exit $code
 
   # MediaPipe + TFLite на симуляторе iOS: модели грузятся, TFLite совпадает с Python, нет дублей символов.
   # Запуск: Actions → iOS → Run workflow (build_recognition) или [rec] в сообщении коммита.
@@ -139,11 +171,10 @@ jobs:
           ls -la Payload/Signify.app/*.bundle 2>/dev/null | head || true
           echo "MinimumOSVersion в IPA: $(/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' Payload/Signify.app/Info.plist)"
           test "$(/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' Payload/Signify.app/Info.plist)" = "16.2"
-          # Библиотеки только из iOS 17+ нельзя подключать жёстко: приложение упадёт при запуске на iOS 16.
-          echo "Подключённые системные библиотеки:"; otool -L Payload/Signify.app/Signify | tail -n +2
-          if otool -l Payload/Signify.app/Signify | grep -A2 "cmd LC_LOAD_DYLIB$" | grep -E "SwiftData|/Observation"; then
-            echo "::error::В приложении жёстко подключена библиотека из iOS 17 — на iOS 16 оно упадёт"; exit 1
-          fi
+          # Проверки, чтобы падала сборка, а не телефон: minos, библиотеки iOS 17+, @rpath, Info.plist фреймворков.
+          echo "Подключённые библиотеки:"; otool -L Payload/Signify.app/Signify | tail -n +2
+          RT16=$(xcrun simctl list runtimes -j | python3 -c "import json,sys;r=[x for x in json.load(sys.stdin)['runtimes'] if x['platform']=='iOS' and x['version'].startswith('16.')];print(r[0].get('runtimeRoot','') if r else '')")
+          bash tools/check-ipa.sh Payload/Signify.app 16.2 "$RT16"
       - uses: actions/upload-artifact@v4
         with:
           name: Signify-unsigned-ipa
