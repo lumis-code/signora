@@ -15,6 +15,8 @@ on:
       - "app/src/main/kotlin/com/signora/app/data/content/**"
       - "app/src/main/kotlin/com/signora/app/recognition/RecognitionCoverage.kt"
       - "app/src/main/res/values*/strings.xml"
+      - "recognition/src/test/resources/**"
+      - "recognition/src/main/assets/models/**"
       - ".github/workflows/ios.yml"
   workflow_dispatch:
     inputs:
@@ -48,6 +50,8 @@ jobs:
         run: swift test --package-path ios/Packages/SignifyData
       - name: RecognitionAPI
         run: swift test --package-path ios/Packages/RecognitionAPI
+      - name: Recognition (признаки, окно и решение; сверка с parity_v1.json)
+        run: swift test --package-path ios/Packages/Recognition
 
   app-macos:
     if: (github.event_name == 'workflow_dispatch' && inputs.build_app) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[mac]'))

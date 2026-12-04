@@ -1,5 +1,6 @@
 // swift-tools-version:5.10
-// Зона Алихана: распознавание жестов на iOS (MediaPipe + TFLite). Пока только заготовка.
+// Зона Алихана: распознавание жестов на iOS (MediaPipe + TFLite).
+// RecognitionCore — чистый Swift (признаки, окно и решение): собирается и тестируется на Linux.
 import PackageDescription
 
 let package = Package(
@@ -7,5 +8,9 @@ let package = Package(
     platforms: [.iOS("16.2"), .macOS(.v14)],
     products: [.library(name: "Recognition", targets: ["Recognition"])],
     dependencies: [.package(path: "../RecognitionAPI")],
-    targets: [.target(name: "Recognition", dependencies: ["RecognitionAPI"])]
+    targets: [
+        .target(name: "RecognitionCore"),
+        .target(name: "Recognition", dependencies: ["RecognitionAPI", "RecognitionCore"]),
+        .testTarget(name: "RecognitionCoreTests", dependencies: ["RecognitionCore"]),
+    ]
 )
