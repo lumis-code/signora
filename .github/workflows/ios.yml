@@ -93,6 +93,8 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
+      - name: TFLite и модели распознавания (точные версии, SHA-256)
+        run: bash ios/tools/fetch-recognition-deps.sh
       - name: XcodeGen
         run: brew install xcodegen && cd ios && xcodegen
       - name: Тесты на симуляторе
@@ -133,6 +135,8 @@ jobs:
             -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO | tail -5
           mkdir -p Payload && cp -R build/Build/Products/Release-iphoneos/Signify.app Payload/
           zip -qr Signify-unsigned.ipa Payload
+          echo "Размер: IPA $(du -h Signify-unsigned.ipa | cut -f1), приложение $(du -sh Payload/Signify.app | cut -f1)"
+          ls -la Payload/Signify.app/*.bundle 2>/dev/null | head || true
           echo "MinimumOSVersion в IPA: $(/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' Payload/Signify.app/Info.plist)"
           test "$(/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' Payload/Signify.app/Info.plist)" = "16.2"
           # Библиотеки только из iOS 17+ нельзя подключать жёстко: приложение упадёт при запуске на iOS 16.

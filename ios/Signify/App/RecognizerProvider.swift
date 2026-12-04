@@ -1,19 +1,26 @@
 import Foundation
+import Recognition
 import RecognitionAPI
 import SignifyCore
 
 /// ЕДИНСТВЕННОЕ место, где выбирается распознаватель жестов (как RecognizerProvider на Android).
 ///
-/// Решение Ассема (2026-12-03): уроки на iOS собираются так же, как на Android с моделью алфавита.
-/// Все 11 уровней главы 1 открыты, задания с камерой стоят на своих местах.
-/// Но пока у iOS нет настоящего распознавателя (зона Алихана, ios/Packages/Recognition),
-/// проверка ИИ ВЫКЛЮЧЕНА: камера работает как тренировка («Я потренировался», 5 XP).
-/// Когда Алихан подключит распознаватель, меняется только `create()`, и `aiCheckEnabled` станет true.
+/// С 2026-12-04 на iOS подключён настоящий распознаватель Алихана (MediaPipe + модель алфавита),
+/// как на Android. Жесты, которых модель не знает, остаются тренировкой («Я потренировался», 5 XP).
+/// Модель alphabet_v2 (Bukva) — только для тестов, в релиз не идёт.
 enum RecognizerProvider {
     static let signsFile = "signs.csv"
     static let labelsFile = "alphabet_v2.labels.json"
 
-    static func create() -> SignRecognizer { FakeSignRecognizer() }
+    /// ОТКАТ ОДНОЙ СТРОКОЙ: false — снова заглушка, проверка ИИ выключена (камера = тренировка).
+    static let useRealRecognizer = true
+
+    static func create() -> SignRecognizer {
+        guard useRealRecognizer, let csv = Bundle.main.url(forResource: "signs", withExtension: "csv") else {
+            return FakeSignRecognizer()
+        }
+        return MediaPipeSignRecognizer(signsCsv: csv)
+    }
 
     /// Включена ли проверка жестов ИИ. С заглушкой выключена.
     static func aiCheckEnabled(_ recognizer: SignRecognizer) -> Bool { !(recognizer is FakeSignRecognizer) }

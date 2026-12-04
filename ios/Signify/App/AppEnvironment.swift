@@ -13,6 +13,8 @@ final class AppEnvironment: ObservableObject {
     let economy: EconomyRepository
     let achievements: AchievementRepository
     let recognizer: SignRecognizer
+    /// Камера урока → распознаватель (один на приложение, как на Android один на урок).
+    let signCheck: SignCheck
     /// false, пока нет настоящего распознавателя: камера в уроке = тренировка без проверки ИИ.
     let aiCheckEnabled: Bool
     let strings: L10n
@@ -32,6 +34,7 @@ final class AppEnvironment: ObservableObject {
         self.store = store
         self.profileStore = profileStore
         self.recognizer = recognizer
+        signCheck = SignCheck(recognizer)
         aiCheckEnabled = RecognizerProvider.aiCheckEnabled(recognizer)
         attemptLog = AttemptLog(store: store, clock: clock)
         economy = EconomyRepository(store: store, clock: clock)
