@@ -98,9 +98,11 @@ for lib in info["AvailableLibraries"]:
         sys.exit(f"::error::{binary}: неизвестный формат (первые байты {first[:16].hex()}), перепаковка не подходит")
     for h in (fw / "Headers").rglob("*"):
         if h.is_file():
-            t = out / "Headers" / h.relative_to(fw / "Headers"); t.parent.mkdir(parents=True, exist_ok=True); shutil.copy2(h, t)
+            # Заголовки подключают друг друга как <TensorFlowLiteC/x.h>, поэтому кладём их в папку TensorFlowLiteC/.
+            t = out / "Headers" / "TensorFlowLiteC" / h.relative_to(fw / "Headers"); t.parent.mkdir(parents=True, exist_ok=True); shutil.copy2(h, t)
     mm = (fw / "Modules" / "module.modulemap").read_text()
     mm = re.sub(r"^\s*framework\s+module", "module", mm, flags=re.M)
+    mm = re.sub(r'(header|umbrella)\s+"([^"]+)"', r'\1 "TensorFlowLiteC/\2"', mm)
     (out / "Headers" / "module.modulemap").write_text(mm)
     lib["LibraryPath"] = "libTensorFlowLiteC.a"
     lib["HeadersPath"] = "Headers"
