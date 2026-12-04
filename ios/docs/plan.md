@@ -128,7 +128,7 @@ ios/
   Packages/
     SignifyCore/               чистый Swift без UI: модели, сборка уроков, Grader, LessonSession, XP,
                                серия, заморозка, магазин, достижения, парсеры JSON/CSV. Тесты.
-    SignifyData/               хранение (SwiftData) и репозитории за протоколами
+    SignifyData/               хранение (JSON-файл; SwiftData отложен) и репозитории за протоколами
     RecognitionAPI/            протокол SignRecognizer + FakeSignRecognizer (общий контракт, Ассем и Алихан)
     Recognition/               MediaPipe + TFLite (зона Алихана)
   SignifyTests/, SignifyUITests/
@@ -137,7 +137,7 @@ ios/
 Почему так:
 - **SignifyCore на чистом Swift** собирается и тестируется на Linux/Windows (Swift есть и там), без Mac.
   Так тратим меньше минут macOS: вся логика уроков и XP проверяется бесплатно.
-- Экраны: SwiftUI, `@Observable` (iOS 17), `NavigationStack`, `TabView`. Минимум iOS 17.
+- Экраны: SwiftUI, `ObservableObject` и `@EnvironmentObject`, `NavigationStack`, `TabView`. Минимум iOS 16.2 (решение 2026-12-04: у Ассема iPhone на 16.2; `@Observable` и SwiftData из iOS 17 не используем).
 - Зависимости только бесплатные: MediaPipeTasksVision и TensorFlowLite (LiteRT) для распознавания, XcodeGen
   для проекта. Остальное системное.
 
