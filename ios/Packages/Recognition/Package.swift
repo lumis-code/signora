@@ -4,7 +4,7 @@ import PackageDescription
 
 let package = Package(
     name: "Recognition",
-    platforms: [.iOS(.v17), .macOS(.v14)],
+    platforms: [.iOS("16.2"), .macOS(.v14)],
     products: [.library(name: "Recognition", targets: ["Recognition"])],
     dependencies: [.package(path: "../RecognitionAPI")],
     targets: [.target(name: "Recognition", dependencies: ["RecognitionAPI"])]

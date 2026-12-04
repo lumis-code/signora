@@ -5,7 +5,7 @@ import PackageDescription
 
 let package = Package(
     name: "SignifyData",
-    platforms: [.iOS(.v17), .macOS(.v14)],
+    platforms: [.iOS("16.2"), .macOS(.v14)],
     products: [.library(name: "SignifyData", targets: ["SignifyData"])],
     dependencies: [.package(path: "../SignifyCore")],
     targets: [
