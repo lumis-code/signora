@@ -24,13 +24,13 @@ final class NavigationUITests: XCTestCase {
         app.buttons["Shop"].firstMatch.tap()
         let buy = app.buttons["Buy for 200 XP"].firstMatch
         XCTAssertTrue(buy.waitForExistence(timeout: 5))
-        let balanceBefore = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'You can spend'")).firstMatch.label
+        let balanceBefore = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'You can spend'")).firstMatch.label
         buy.tap()
         app.buttons["Yes, buy"].tap()
         XCTAssertTrue(app.buttons["OK"].waitForExistence(timeout: 5))
         app.buttons["OK"].tap()
         XCTAssertTrue(app.staticTexts["In stock: 1 of 2"].waitForExistence(timeout: 5), "заморозка в запасе")
-        let balanceAfter = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'You can spend'")).firstMatch.label
+        let balanceAfter = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'You can spend'")).firstMatch.label
         XCTAssertFalse(balanceBefore.isEmpty)
         XCTAssertNotEqual(balanceBefore, balanceAfter, "XP списались")
         app.navigationBars.buttons.firstMatch.tap()
