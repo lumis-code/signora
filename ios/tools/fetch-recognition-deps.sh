@@ -79,7 +79,10 @@ for lib in info["AvailableLibraries"]:
     ident = lib["LibraryIdentifier"]
     fw = src / ident / lib["LibraryPath"]
     binary = fw / lib.get("BinaryPath", fw.stem).split("/")[-1]
-    if binary.read_bytes()[:8] != b"!<arch>\n":
+    data = binary.read_bytes()
+    if data[:4] == b"\xca\xfe\xba\xbe":  # «толстый» файл (arm64 + x86_64): смотрим первую часть
+        data = data[int.from_bytes(data[16:20], "big"):]
+    if data[:8] != b"!<arch>\n":
         sys.exit(f"::error::{binary} не статическая библиотека, перепаковка не нужна или не подходит")
     out = dst / ident
     (out / "Headers").mkdir(parents=True)
