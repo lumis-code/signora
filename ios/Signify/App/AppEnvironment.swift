@@ -31,16 +31,33 @@ final class AppEnvironment: ObservableObject {
     /// Урок, открытый поверх вкладок.
     @Published var openLesson: LessonLaunch?
 
+    private let clock: AppClock
+    private let journal: VersionedJournalStore
+    /// Данные экранов считаются из журнала один раз на изменение (журнал, профиль, день, язык), а не при каждой перерисовке.
+    private let summaryMemo = Memo<DataKey, ProgressSummary>()
+    private let overviewMemo = Memo<DataKey, LearningOverview?>()
+    private let walletMemo = Memo<DataKey, Wallet>()
+    private let achievementsMemo = Memo<DataKey, AchievementsState>()
+    private let digestMemo = Memo<DataKey, AchievementsDigest>()
+    private let unnoticedAchievementsMemo = Memo<DataKey, [AchievementDef]>()
+    private let unnoticedFreezesMemo = Memo<DataKey, [LocalDate]>()
+    /// Собранные уроки для экрана уровня (контент в бандле не меняется, поэтому кеш без ключа версии).
+    private var lessonInfoCache = [String: Lesson?]()
+
     init(content: ContentLibrary, store: JournalStore, profileStore: ProfileStore, recognizer: SignRecognizer, clock: AppClock = .system) {
         self.content = content
-        self.store = store
+        // Все записи идут через счётчик версий: по нему кеш данных экранов узнаёт об изменениях.
+        let journal = VersionedJournalStore(store)
+        self.journal = journal
+        self.store = journal
         self.profileStore = profileStore
         self.recognizer = recognizer
+        self.clock = clock
         signCheck = SignCheck(recognizer)
         aiCheckEnabled = RecognizerProvider.aiCheckEnabled(recognizer)
-        attemptLog = AttemptLog(store: store, clock: clock)
-        economy = EconomyRepository(store: store, clock: clock)
-        achievements = AchievementRepository(store: store, content: content, dailyGoalMinutes: { profileStore.profile.dailyGoal.minutes }, clock: clock)
+        attemptLog = AttemptLog(store: journal, clock: clock)
+        economy = EconomyRepository(store: journal, clock: clock)
+        achievements = AchievementRepository(store: journal, content: content, dailyGoalMinutes: { profileStore.profile.dailyGoal.minutes }, clock: clock)
         themeMode = profileStore.themeMode
         profile = profileStore.profile
         // Первый запуск: язык телефона, если поддерживаем; у тех, кто уже учился, — русский (как на Android).
@@ -69,22 +86,36 @@ final class AppEnvironment: ObservableObject {
         changed()
     }
 
-    // MARK: данные для экранов (читают revision, поэтому обновляются сами)
+    // MARK: данные для экранов (читают revision, поэтому обновляются сами; считаются один раз на изменение)
+
+    /// Ключ кеша: запись в журнал, изменение профиля (revision), смена дня (серия, минуты за сегодня) и языка интерфейса.
+    struct DataKey: Equatable { let journal: Int; let revision: Int; let day: LocalDate; let locale: AppLocale }
+    private var dataKey: DataKey { DataKey(journal: journal.version, revision: revision, day: clock.today, locale: locale) }
 
     func summary() -> ProgressSummary {
-        _ = revision
-        return attemptLog.summary(language: profile.signLanguageId, frozenDays: economy.frozenDays())
+        summaryMemo.value(for: dataKey) { _ in attemptLog.summary(language: profile.signLanguageId, frozenDays: economy.frozenDays()) }
     }
 
     /// Главная, карта, прогресс (HomeViewModel на Android).
     func overview() -> LearningOverview? {
-        content.overview(profile: profile, summary: summary())
+        overviewMemo.value(for: dataKey) { _ in content.overview(profile: profile, summary: summary()) }
     }
 
-    func wallet() -> Wallet { _ = revision; return economy.wallet() }
-    func achievementsState() -> AchievementsState { _ = revision; return achievements.state() }
-    func unnoticedAchievements() -> [AchievementDef] { _ = revision; return achievements.unnoticed() }
-    func unnoticedFreezes() -> [LocalDate] { _ = revision; return economy.unnoticedFreezes() }
+    func wallet() -> Wallet { walletMemo.value(for: dataKey) { _ in economy.wallet() } }
+    func achievementsState() -> AchievementsState { achievementsMemo.value(for: dataKey) { _ in achievements.state() } }
+    /// Достижения по разделам и последние полученные (экраны «Достижения» и «Прогресс»).
+    func achievementsDigest() -> AchievementsDigest { digestMemo.value(for: dataKey) { _ in AchievementsDigest(achievementsState()) } }
+    func unnoticedAchievements() -> [AchievementDef] { unnoticedAchievementsMemo.value(for: dataKey) { _ in achievements.unnoticed() } }
+    func unnoticedFreezes() -> [LocalDate] { unnoticedFreezesMemo.value(for: dataKey) { _ in economy.unnoticedFreezes() } }
+
+    /// Урок для экрана уровня (число заданий, демо). Уровень алфавита собирается из материала —
+    /// это делается один раз на id, а не при каждой перерисовке. Сам урок для прохождения строит LessonFlow.
+    func lessonInfo(_ id: String) -> Lesson? {
+        if let cached = lessonInfoCache[id] { return cached }
+        let lesson = content.lesson(id: id)
+        lessonInfoCache[id] = .some(lesson)
+        return lesson
+    }
 
     func markAchievementsNoticed(_ ids: [String]) { achievements.markNoticed(ids); changed() }
     func markFreezesNoticed() { economy.markFreezesNoticed(); changed() }
@@ -101,6 +132,7 @@ extension AppEnvironment {
     /// `-theme light|dark`, `-locale ru|en`, `-route home|course|progress|settings|shop|achievements|level|chapter|demo|result`,
     /// `-route lesson:<id>` — начало урока, `-route exercise:<тип>` — первое задание этого типа (`Exercise.type`),
     /// `-route feedback:<тип>` — то же задание с неверным ответом (панель ошибки), `-route result` — итог урока.
+    /// `-reduceMotion YES` — «Уменьшить движение» без смены настройки симулятора (Motion.forcedByPreview).
     /// `-seedLevels N` — пройти первые N уровней алфавита настоящим движком урока (как ученик), чтобы на экранах был прогресс.
     static func fromLaunchArguments() -> AppEnvironment {
         let defaults = UserDefaults.standard
@@ -169,5 +201,17 @@ struct LessonPreviewStop: Equatable {
         case .recall: return .selfReport(false)
         default: return LessonFlow.correctAnswer(e)
         }
+    }
+}
+
+/// Значение, которое пересчитывается только при смене ключа (кеш для данных экранов).
+final class Memo<Key: Equatable, Value> {
+    private var stored: (key: Key, value: Value)?
+
+    func value(for key: Key, _ make: (Key) -> Value) -> Value {
+        if let stored, stored.key == key { return stored.value }
+        let v = make(key)
+        stored = (key, v)
+        return v
     }
 }

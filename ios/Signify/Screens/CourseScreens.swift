@@ -52,7 +52,7 @@ struct LevelScreen: View {
         let located = data?.locate(levelId)
         Group {
             if let loc = located {
-                LevelContent(index: loc.1, level: loc.0.lessons[loc.1], lesson: env.content.lesson(id: levelId))
+                LevelContent(index: loc.1, level: loc.0.lessons[loc.1], lesson: env.lessonInfo(levelId))
                     .navigationTitle(env.strings("chapter_n_title", loc.0.number, loc.0.title))
             } else {
                 EmptyStateView(text: env.strings("level_not_found"))

@@ -9,8 +9,6 @@ struct SignifyProgressBar: View {
     var color: Color = SignifyColor.primary
     var track: Color = SignifyColor.surfaceContainerHighest
     var shine = true
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var shineX: CGFloat = -0.4
 
     var body: some View {
         let p = min(max(progress, 0), 1)
@@ -24,28 +22,34 @@ struct SignifyProgressBar: View {
                             Capsule().fill(.white.opacity(0.3)).frame(height: height / 4)
                                 .padding(.horizontal, height / 2).padding(.top, height / 5)
                         }
-                        .overlay {
-                            if shine && !reduceMotion {
-                                GeometryReader { g in
-                                    LinearGradient(colors: [.clear, .white.opacity(0.55), .clear], startPoint: .leading, endPoint: .trailing)
-                                        .frame(width: g.size.width * 0.3)
-                                        .offset(x: g.size.width * shineX)
-                                }
-                                .clipShape(Capsule())
-                            }
-                        }
+                        .overlay { if shine { ShineSweep() } }
                         .frame(width: geo.size.width * p)
                 }
             }
         }
         .frame(height: height)
-        .animation(Motion.gentle, value: p)
-        .onAppear {
-            guard shine, !reduceMotion else { return }
-            withAnimation(.easeInOut(duration: 2.2).repeatForever(autoreverses: false)) { shineX = 1.2 }
-        }
+        .motion(.settle, value: p)
         .accessibilityElement()
         .accessibilityValue("\(Int(p * 100))%")
+    }
+}
+
+/// Бегущий блик по заполненной части полосы (2,2 с, FastOutSlowIn). Стоит, когда полосы не видно
+/// или движение уменьшено (тогда блика нет совсем).
+private struct ShineSweep: View {
+    @Environment(\.signifyReduceMotion) private var reduceMotion
+    var body: some View {
+        if Motion.decorations(reduceMotion: reduceMotion) {
+            GeometryReader { g in
+                Looping(period: Motion.shinePeriod) { phase in
+                    LinearGradient(colors: [.clear, .white.opacity(0.55), .clear], startPoint: .leading, endPoint: .trailing)
+                        .frame(width: g.size.width * 0.3)
+                        .offset(x: g.size.width * (-0.4 + 1.6 * Motion.fastOutSlowIn(phase)))
+                }
+            }
+            .clipShape(Capsule())
+            .allowsHitTesting(false)
+        }
     }
 }
 
@@ -67,7 +71,7 @@ struct ProgressRing<Content: View>: View {
             content()
         }
         .frame(width: size, height: size)
-        .animation(Motion.gentle, value: p)
+        .motion(.settle, value: p)
     }
 }
 

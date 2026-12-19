@@ -80,7 +80,7 @@ struct OptionCard: View {
         }
         .buttonStyle(OptionStyle(container: container, border: border, edge: edge, state: state))
         .disabled(!interactive)
-        .animation(.easeInOut(duration: Motion.quick), value: state)
+        .motion(.select, value: state)
         .accessibilityAddTraits(state == .selected || state == .correct ? .isSelected : [])
     }
 }
@@ -103,7 +103,7 @@ private struct OptionStyle: ButtonStyle {
             .offset(y: pressed ? 4 : 0)
             .background(alignment: .top) { if state != .disabled { shape.fill(edge).offset(y: 4) } }
             .padding(.bottom, 4)
-            .animation(Motion.bouncy, value: pressed)
+            .motion(.press, value: pressed)
     }
 }
 

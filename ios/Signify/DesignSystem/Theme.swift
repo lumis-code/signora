@@ -150,11 +150,217 @@ enum SignifyFont {
     static func label() -> Font { labelLarge() }
 }
 
-/// Анимации: пружины, как SignifyMotion на Android.
+// MARK: анимации
+
+/// Кривая анимации в числах (чтобы пресеты можно было проверить тестом).
+/// Пружины переведены из Compose: response = 2π / √stiffness, dampingFraction = dampingRatio.
+enum MotionCurve: Equatable {
+    case spring(response: Double, damping: Double)
+    /// Кривая Безье, как CubicBezierEasing на Android. Y больше 1 — перелёт («отскок»).
+    case bezier(Double, Double, Double, Double, duration: Double, delay: Double = 0)
+
+    var isSpring: Bool { if case .spring = self { return true } else { return false } }
+
+    /// Есть ли отскок: пружина с затуханием меньше 1 или кривая, которая выходит за конечное значение.
+    var overshoots: Bool {
+        switch self {
+        case .spring(_, let damping): damping < 1
+        case let .bezier(_, y1, _, y2, _, _): y1 > 1 || y2 > 1 || y1 < 0 || y2 < 0
+        }
+    }
+
+    var animation: Animation {
+        switch self {
+        case let .spring(response, damping): .spring(response: response, dampingFraction: damping)
+        case let .bezier(x1, y1, x2, y2, duration, delay): .timingCurve(x1, y1, x2, y2, duration: duration).delay(delay)
+        }
+    }
+}
+
+/// Все анимации приложения — только эти пресеты (SignifyMotion и эффекты Effects.kt на Android).
+/// При «Уменьшить движение» каждый пресет становится спокойным: без пружин и отскоков.
+enum MotionPreset: CaseIterable {
+    /// Кнопка и карточка проседают на грань (chunky, SignifyMotion.bouncy).
+    case press
+    /// Полоса и кольцо прогресса доезжают до значения (SignifyMotion.gentle).
+    case settle
+    /// Вариант ответа меняет цвет: выбран, верно, неверно.
+    case select
+    /// «+XP», значок ответа, медаль: 0.6 → 1.12 → 1 (popIn).
+    case pop
+    /// Стикер «шлёпается» в альбом (slapIn).
+    case slap
+    /// Панель ответа выезжает снизу с пружинкой.
+    case panelIn
+    /// Панель ответа уезжает.
+    case panelOut
+    /// Новое задание урока проявляется (чуть позже, чем гаснет старое).
+    case swapIn
+    /// Прошлое задание урока гаснет.
+    case swapOut
+    /// Карточка знакомства с буквой проявляется.
+    case pageIn
+    /// Прошлая карточка знакомства гаснет.
+    case pageOut
+    /// Итог урока, новая глава, окно достижения появляются.
+    case appear
+    /// Диалог появляется и исчезает.
+    case dialog
+    /// Бегущий счётчик XP и минут (AnimatedNumber).
+    case count
+    /// Прокрутка к пояснениям ответа.
+    case scroll
+
+    /// Кривая: как на Android; при «Уменьшить движение» — спокойная, без пружин.
+    func curve(reduceMotion: Bool) -> MotionCurve {
+        let full = fullCurve
+        guard reduceMotion, full.isSpring || full.overshoots else { return full }
+        switch self {
+        case .settle, .appear: return Motion.easing(Motion.standard)
+        default: return Motion.easing(Motion.quick)
+        }
+    }
+
+    func animation(reduceMotion: Bool) -> Animation { curve(reduceMotion: reduceMotion).animation }
+
+    private var fullCurve: MotionCurve {
+        switch self {
+        case .press: Motion.bouncy
+        case .settle, .dialog: Motion.gentle
+        case .select: Motion.easing(Motion.quick)
+        case .pop: .bezier(0.3, 1.6, 0.5, 1, duration: 0.6)
+        case .slap: .bezier(0.3, 1.5, 0.5, 1, duration: 0.7)
+        case .panelIn: .spring(response: Motion.response(stiffness: 400), damping: 0.62)
+        case .panelOut, .swapOut: Motion.easing(Motion.quick)
+        case .swapIn: Motion.easing(0.2, delay: 0.06)
+        case .pageIn: Motion.easing(0.18)
+        case .pageOut: Motion.easing(0.12)
+        case .appear, .scroll: Motion.easing(Motion.standard)
+        case .count: Motion.easing(Motion.slow * 2)
+        }
+    }
+}
+
+/// Числа движения (SignifyMotion на Android) и правила «Уменьшить движение».
 enum Motion {
-    static let gentle = Animation.spring(response: 0.45, dampingFraction: 1)
-    static let bouncy = Animation.spring(response: 0.35, dampingFraction: 0.55)
+    /// Spring.DampingRatioNoBouncy + StiffnessMediumLow.
+    static let gentle = MotionCurve.spring(response: Motion.response(stiffness: 400), damping: 1)
+    /// Spring.DampingRatioMediumBouncy + StiffnessMedium.
+    static let bouncy = MotionCurve.spring(response: Motion.response(stiffness: 1500), damping: 0.5)
     static let quick = 0.15, standard = 0.28, slow = 0.45
+
+    /// Период плавания барса и пузыря «Старт!» туда и обратно (gentleFloat: 2 с в одну сторону).
+    static let floatPeriod = 4.0
+    /// Блик бежит по полосе прогресса.
+    static let shinePeriod = 2.2
+    /// Волна вокруг текущего уровня на карте.
+    static let pulsePeriod = 1.8
+    /// Конфетти летит один раз.
+    static let confettiDuration = 2.6
+
+    /// Пружина Compose (масса 1) → response SwiftUI.
+    static func response(stiffness: Double) -> Double { 2 * .pi / stiffness.squareRoot() }
+
+    /// FastOutSlowIn — стандартная кривая Android (tween по умолчанию).
+    static func easing(_ duration: Double, delay: Double = 0) -> MotionCurve { .bezier(0.4, 0, 0.2, 1, duration: duration, delay: delay) }
+
+    /// Значение FastOutSlowIn в точке t (0…1) — для повторяющихся анимаций по часам.
+    static func fastOutSlowIn(_ t: Double) -> Double { bezierY(0.4, 0, 0.2, 1, at: min(max(t, 0), 1)) }
+
+    /// Y кривой Безье (0,0)–(x1,y1)–(x2,y2)–(1,1) при данном X (поиск делением пополам).
+    static func bezierY(_ x1: Double, _ y1: Double, _ x2: Double, _ y2: Double, at x: Double) -> Double {
+        func coord(_ a: Double, _ b: Double, _ t: Double) -> Double { 3 * (1 - t) * (1 - t) * t * a + 3 * (1 - t) * t * t * b + t * t * t }
+        var lo = 0.0, hi = 1.0, t = x
+        for _ in 0..<24 {
+            t = (lo + hi) / 2
+            if coord(x1, x2, t) < x { lo = t } else { hi = t }
+        }
+        return coord(y1, y2, t)
+    }
+
+    /// Конфетти, блик, плавание и пульс — только когда движение не уменьшено.
+    static func decorations(reduceMotion: Bool) -> Bool { !reduceMotion }
+
+    /// Уменьшать ли движение: системная настройка или флаг превью для скриншотов.
+    static func isReduced(system: Bool, forced: Bool) -> Bool { system || forced }
+
+    /// Флаг превью `-reduceMotion YES`: действует только в режиме просмотра `-uiPreview`.
+    static func forcedByPreview(arguments: [String]) -> Bool {
+        guard arguments.contains("-uiPreview"), let i = arguments.firstIndex(of: "-reduceMotion"), i + 1 < arguments.count else { return false }
+        return ["YES", "yes", "1", "true", "TRUE"].contains(arguments[i + 1])
+    }
+
+    /// Флаг превью этого запуска.
+    static let previewForced = Motion.forcedByPreview(arguments: ProcessInfo.processInfo.arguments)
+}
+
+private struct ReduceMotionKey: EnvironmentKey { static let defaultValue = false }
+extension EnvironmentValues {
+    /// «Уменьшить движение» для экранов Signify: системная настройка или флаг превью. Читать его, а не accessibilityReduceMotion.
+    var signifyReduceMotion: Bool {
+        get { self[ReduceMotionKey.self] }
+        set { self[ReduceMotionKey.self] = newValue }
+    }
+}
+
+/// Кладёт в окружение итоговый признак «Уменьшить движение».
+private struct MotionEnvironment: ViewModifier {
+    let forced: Bool
+    @Environment(\.accessibilityReduceMotion) private var system
+    func body(content: Content) -> some View {
+        content.environment(\.signifyReduceMotion, Motion.isReduced(system: system, forced: forced))
+    }
+}
+
+/// Анимация из пресета при изменении `value` (вместо голых `.animation(.spring(...))`).
+private struct PresetAnimation<Value: Equatable>: ViewModifier {
+    let preset: MotionPreset
+    let value: Value
+    @Environment(\.signifyReduceMotion) private var reduceMotion
+    func body(content: Content) -> some View {
+        content.animation(preset.animation(reduceMotion: reduceMotion), value: value)
+    }
+}
+
+extension View {
+    func motion<Value: Equatable>(_ preset: MotionPreset, value: Value) -> some View {
+        modifier(PresetAnimation(preset: preset, value: value))
+    }
+}
+
+/// Переходы (появление и исчезновение) из пресетов. Анимация вшита в переход, поэтому соседи
+/// не анимируют свои размеры: меняются только прозрачность и сдвиг самого элемента.
+enum MotionTransition {
+    /// Смена задания урока: старое гаснет, новое проявляется поверх (без сдвига раскладки).
+    static func swap(reduceMotion: Bool) -> AnyTransition {
+        .asymmetric(insertion: .opacity.animation(MotionPreset.swapIn.animation(reduceMotion: reduceMotion)),
+                    removal: .opacity.animation(MotionPreset.swapOut.animation(reduceMotion: reduceMotion)))
+    }
+
+    /// Карточки знакомства с буквами.
+    static func page(reduceMotion: Bool) -> AnyTransition {
+        .asymmetric(insertion: .opacity.animation(MotionPreset.pageIn.animation(reduceMotion: reduceMotion)),
+                    removal: .opacity.animation(MotionPreset.pageOut.animation(reduceMotion: reduceMotion)))
+    }
+
+    /// Панель ответа выезжает снизу; при «Уменьшить движение» — только проявляется.
+    static func panel(reduceMotion: Bool) -> AnyTransition {
+        let move: AnyTransition = reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity)
+        return .asymmetric(insertion: move.animation(MotionPreset.panelIn.animation(reduceMotion: reduceMotion)),
+                           removal: move.animation(MotionPreset.panelOut.animation(reduceMotion: reduceMotion)))
+    }
+
+    /// Итог урока, новая глава, окно достижения: проявляются и чуть поднимаются.
+    static func appear(reduceMotion: Bool) -> AnyTransition {
+        let insertion: AnyTransition = reduceMotion ? .opacity : .opacity.combined(with: .offset(y: Spacing.lg))
+        return .asymmetric(insertion: insertion.animation(MotionPreset.appear.animation(reduceMotion: reduceMotion)),
+                           removal: .opacity.animation(MotionPreset.swapOut.animation(reduceMotion: reduceMotion)))
+    }
+
+    /// Карточка диалога (анимацию даёт `.motion(.dialog, …)` у диалога).
+    static func dialog(reduceMotion: Bool) -> AnyTransition {
+        reduceMotion ? .opacity : .scale(scale: 0.9).combined(with: .opacity)
+    }
 }
 
 extension View {
@@ -165,6 +371,7 @@ extension View {
             .font(SignifyFont.bodyLarge())
             .foregroundStyle(SignifyColor.onBackground)
             .environment(\.themeMode, mode)
+            .modifier(MotionEnvironment(forced: Motion.previewForced))
     }
 }
 

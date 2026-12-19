@@ -136,7 +136,7 @@ struct DemoLessonsScreen: View {
     @EnvironmentObject private var env: AppEnvironment
 
     var body: some View {
-        let lessons = (env.content.course(language: "rsl")?.demoLessonIds ?? []).compactMap { env.content.lesson(id: $0) }
+        let lessons = (env.content.course(language: "rsl")?.demoLessonIds ?? []).compactMap { env.lessonInfo($0) }
         Group {
             if lessons.isEmpty {
                 EmptyStateView(text: env.strings("demo_none"))

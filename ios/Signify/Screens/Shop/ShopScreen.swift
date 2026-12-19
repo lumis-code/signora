@@ -14,12 +14,18 @@ struct ShopScreen: View {
     @State private var pending: Pending?
     @State private var message: Message?
 
+    /// Товары по разделам: каталог постоянный, делим его один раз, а не при каждой перерисовке.
+    private struct ShopSection { let category: ShopCategory; let items: [ShopItem] }
+    private static let sections: [ShopSection] =
+        ShopCategory.allCases.map { c in ShopSection(category: c, items: Shop.items.filter { $0.category == c }) }
+
     var body: some View {
         let w = env.wallet()
         ScrollView {
             LazyVStack(alignment: .leading, spacing: Spacing.sm) {
                 BalanceCard(wallet: w)
-                ForEach(ShopCategory.allCases, id: \.self) { category in
+                ForEach(Self.sections, id: \.category) { section in
+                    let category = section.category
                     VStack(alignment: .leading, spacing: 2) {
                         Text(ShopTexts.categoryTitle(category, env.strings)).font(SignifyFont.titleLarge())
                             .accessibilityAddTraits(.isHeader)
@@ -27,7 +33,7 @@ struct ShopScreen: View {
                             .foregroundStyle(SignifyColor.onSurfaceVariant)
                     }
                     .padding(.top, Spacing.md).padding(.bottom, 2)
-                    ForEach(Shop.items.filter { $0.category == category }, id: \.id) { item in
+                    ForEach(section.items, id: \.id) { item in
                         ItemRow(item: item, wallet: w,
                                 onBuy: { ask(item) },
                                 onEquip: { env.economy.equip(item); env.changed() },

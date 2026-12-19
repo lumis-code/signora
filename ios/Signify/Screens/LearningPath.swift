@@ -67,9 +67,11 @@ struct LearningPath<Header: View>: View {
     let modules: [ModuleItem]
     @ViewBuilder var header: () -> Header
     @State private var scrolled = false
+    /// Точки тропы пересобираются, только когда поменялись главы (а не при каждой перерисовке).
+    @State private var entriesMemo = Memo<[ModuleItem], [PathEntry]>()
 
     var body: some View {
-        let entries = buildEntries(modules)
+        let entries = entriesMemo.value(for: modules) { buildEntries($0) }
         GeometryReader { geo in
             let amplitude = min(max((min(geo.size.width, Spacing.contentMaxWidth) - currentNodeSize) / 2 - 40, 40), 110)
             ScrollViewReader { proxy in
@@ -378,20 +380,16 @@ private struct Triangle: Shape {
     }
 }
 
-/// Мягкая волна вокруг текущего уровня.
+/// Мягкая волна вокруг текущего уровня. Идёт, только пока узел на экране; при «Уменьшить движение» — кольцо стоит.
 private struct PulseRing: View {
     let size: CGFloat
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var k: CGFloat = 0
     var body: some View {
-        Circle().stroke(SignifyColor.primary.opacity(0.35 * (1 - k)), lineWidth: 4)
-            .frame(width: size, height: size)
-            .scaleEffect(1 + 0.35 * k)
-            .onAppear {
-                guard !reduceMotion else { return }
-                withAnimation(.linear(duration: 1.8).repeatForever(autoreverses: false)) { k = 1 }
-            }
-            .accessibilityHidden(true)
+        Looping(period: Motion.pulsePeriod) { k in
+            Circle().stroke(SignifyColor.primary.opacity(0.35 * (1 - k)), lineWidth: 4)
+                .frame(width: size, height: size)
+                .scaleEffect(1 + 0.35 * k)
+        }
+        .accessibilityHidden(true)
     }
 }
 

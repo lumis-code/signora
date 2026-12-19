@@ -28,7 +28,7 @@ struct ProgressScreen: View {
             VStack(alignment: .leading, spacing: Spacing.md) {
                 Text(env.strings("tab_progress")).font(SignifyFont.headlineMedium()).accessibilityAddTraits(.isHeader)
                 ProfileCard(name: env.strings("guest"), streakDays: s.streakDays, wallet: env.wallet(), shopLink: true)
-                AchievementsEntry(state: env.achievementsState())
+                AchievementsEntry(state: env.achievementsState(), latest: env.achievementsDigest().latest)
                 // Альбом стикеров: буквы пройденных уровней.
                 if !slots.isEmpty { StickerAlbum(slots: slots) }
                 if s.totalXp == 0 {
@@ -102,11 +102,12 @@ private struct Stat: View {
 /// Вход в «Достижения»: счёт и последние полученные медали.
 private struct AchievementsEntry: View {
     let state: AchievementsState
+    /// Последние полученные медали (AchievementsDigest).
+    let latest: [AchievementView]
     @EnvironmentObject private var env: AppEnvironment
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        let latest = Array(state.items.filter(\.unlocked).sorted { ($0.unlockedAtMs ?? 0) > ($1.unlockedAtMs ?? 0) }.prefix(3))
         NavigationLink(value: Route.achievements) {
             HStack(spacing: Spacing.xs) {
                 // С крупным шрифтом медали под текстом: слово «Достижения» не рвётся посередине.

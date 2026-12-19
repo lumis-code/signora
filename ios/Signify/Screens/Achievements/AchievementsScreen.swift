@@ -50,6 +50,23 @@ enum AchievementTexts {
     }
 }
 
+/// Достижения по разделам и последние полученные. Считаются один раз на изменение данных
+/// (кеш в AppEnvironment), а не в body при каждой перерисовке.
+struct AchievementsDigest {
+    struct CategorySection { let category: AchievementCategory; let items: [AchievementView]; let unlocked: Int }
+    let sections: [CategorySection]
+    /// Последние полученные, новые первыми.
+    let latest: [AchievementView]
+
+    init(_ state: AchievementsState, latestCount: Int = 3) {
+        sections = AchievementCategory.allCases.map { c in
+            let items = state.items.filter { $0.def.category == c }
+            return CategorySection(category: c, items: items, unlocked: items.filter(\.unlocked).count)
+        }
+        latest = Array(state.items.filter(\.unlocked).sorted { ($0.unlockedAtMs ?? 0) > ($1.unlockedAtMs ?? 0) }.prefix(latestCount))
+    }
+}
+
 /// Медаль достижения. `progress` 0…1 рисуется кольцом, пока достижение не получено.
 struct AchievementBadge: View {
     let def: AchievementDef
@@ -92,6 +109,7 @@ struct AchievementUnlockedOverlay: View {
     let def: AchievementDef
     let onDismiss: () -> Void
     @EnvironmentObject private var env: AppEnvironment
+    @Environment(\.signifyReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack {
@@ -110,7 +128,7 @@ struct AchievementUnlockedOverlay: View {
             .padding(Spacing.lg)
             .accessibilityAddTraits(.isModal)
         }
-        .transition(.opacity)
+        .transition(MotionTransition.appear(reduceMotion: reduceMotion))
         .id(def.id)
     }
 
@@ -158,6 +176,7 @@ struct AchievementsScreen: View {
 
     var body: some View {
         let s = env.achievementsState()
+        let digest = env.achievementsDigest()
         // С крупным шрифтом в две колонки названия не влезают — одна колонка.
         let columns = Array(repeating: GridItem(.flexible(), spacing: Spacing.sm), count: typeSize.isAccessibilitySize ? 1 : 2)
         ScrollView {
@@ -165,15 +184,14 @@ struct AchievementsScreen: View {
                 Section {
                     EmptyView()
                 } header: { Summary(state: s) }
-                ForEach(AchievementCategory.allCases, id: \.self) { category in
-                    let inCategory = s.items.filter { $0.def.category == category }
+                ForEach(digest.sections, id: \.category) { section in
                     Section {
-                        ForEach(inCategory, id: \.def.id) { a in AchievementCard(a: a) { opened = a } }
+                        ForEach(section.items, id: \.def.id) { a in AchievementCard(a: a) { opened = a } }
                     } header: {
                         HStack(alignment: .firstTextBaseline) {
-                            Text(AchievementTexts.category(category, env.strings)).font(SignifyFont.titleLarge()).paragraph().accessibilityAddTraits(.isHeader)
+                            Text(AchievementTexts.category(section.category, env.strings)).font(SignifyFont.titleLarge()).paragraph().accessibilityAddTraits(.isHeader)
                             Spacer(minLength: Spacing.sm)
-                            Text(env.strings("n_of_m", inCategory.filter(\.unlocked).count, inCategory.count))
+                            Text(env.strings("n_of_m", section.unlocked, section.items.count))
                                 .font(SignifyFont.labelLarge()).foregroundStyle(SignifyColor.onSurfaceVariant).fixedSize()
                         }
                         .padding(.top, Spacing.md)

@@ -37,7 +37,7 @@ struct ChunkyStyle: ButtonStyle {
                 if isEnabled { shape.fill(edge).offset(y: depth) }
             }
             .padding(.bottom, depth)
-            .animation(Motion.bouncy, value: pressed)
+            .motion(.press, value: pressed)
     }
 }
 

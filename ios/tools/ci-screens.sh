@@ -5,7 +5,7 @@
 # «Устройство · экран · тема · язык».
 #
 # Использование: ci-screens.sh path/to/Signify.app [basic|full]
-#   full (по умолчанию, ~15 мин, 105 снимков): все экраны на каждом устройстве;
+#   full (по умолчанию, ~15 мин, 108 снимков): все экраны на каждом устройстве и 3 снимка с «Уменьшить движение»;
 #   basic (7,5 мин, 52 снимка): все экраны и задания на iPhone 16 Pro, на остальных размерах — главные экраны.
 set -u
 APP="$1"
@@ -44,19 +44,23 @@ shot() { # udid label name args...
   echo "=====END $name"
 }
 
-# Список: маршрут или маршрут,тема,язык (по умолчанию light,ru). Крупный шрифт: FONT=ax2.
+# Список: маршрут или маршрут,тема,язык[,reduce] (по умолчанию light,ru). Крупный шрифт: FONT=ax2.
+# reduce — «Уменьшить движение» (-reduceMotion YES): без пружин, конфетти, блика и плавания.
 run_specs() { # udid device-name prefix specs...
   local udid=$1 dev=$2 prefix=$3; shift 3
-  local spec route theme locale extra font_label name
+  local spec route theme locale motion extra font_label motion_label name
   for spec in "$@"; do
-    IFS=, read -r route theme locale <<<"$spec"
+    IFS=, read -r route theme locale motion <<<"$spec"
     theme=${theme:-light}; locale=${locale:-ru}
-    extra=(); font_label=""
+    extra=(); font_label=""; motion_label=""
     if [ "${FONT:-}" = ax2 ]; then
       extra=(-UIPreferredContentSizeCategoryName "$AX2_CATEGORY"); font_label=" · шрифт AX2"
     fi
-    name="${prefix}-${route//[^a-z0-9]/_}-$theme-$locale"
-    shot "$udid" "## $dev$font_label · $route · $theme · $locale" "$name" \
+    if [ "${motion:-}" = reduce ]; then
+      extra+=(-reduceMotion YES); motion_label=" · меньше движения"
+    fi
+    name="${prefix}-${route//[^a-z0-9]/_}-$theme-$locale${motion:+-$motion}"
+    shot "$udid" "## $dev$font_label · $route · $theme · $locale$motion_label" "$name" \
       -route "$route" -theme "$theme" -locale "$locale" -seedLevels 3 ${extra[@]+"${extra[@]}"}
   done
 }
@@ -99,6 +103,8 @@ START=$(date +%s)
 # Тёмная тема и английский язык — на 16 Pro в любом режиме.
 THEMES="home,dark,ru course,dark,ru exercise:recognize,dark,ru result,dark,ru shop,dark,ru achievements,dark,ru
 progress,dark,en settings,dark,en home,light,en exercise:match_pairs,light,en"
+# «Уменьшить движение» (А3): главная, панель ответа и итог урока — только в full, 3 снимка (~20 с).
+REDUCED="home,light,ru,reduce feedback:recognize,light,ru,reduce result,light,ru,reduce"
 
 if [ "$MODE" = full ]; then
   echo "Режим full: все экраны на каждом устройстве"
@@ -107,7 +113,7 @@ if [ "$MODE" = full ]; then
   # shellcheck disable=SC2086
   run_device "iPhone 16" 393pt p16 $ALL
   # shellcheck disable=SC2086
-  run_device "iPhone 16 Pro" 402pt p16pro $ALL $THEMES
+  run_device "iPhone 16 Pro" 402pt p16pro $ALL $THEMES $REDUCED
   # shellcheck disable=SC2086
   run_device "iPhone 16 Pro Max" 440pt max $ALL
 else

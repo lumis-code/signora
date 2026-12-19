@@ -9,6 +9,7 @@ struct LetterIntroView: View {
     let onDone: () -> Void
     @State private var page = 0
     @EnvironmentObject private var env: AppEnvironment
+    @Environment(\.signifyReduceMotion) private var reduceMotion
 
     var body: some View {
         let cards = e.cards
@@ -22,24 +23,27 @@ struct LetterIntroView: View {
                 }
             }
             .padding(.vertical, 2)
-            IntroCardView(card: cards[page]).id(page).transition(.opacity)
+            .motion(.select, value: page)
+            // Карточки сменяют друг друга на одном месте (ZStack): прошлая гаснет, новая проявляется, раскладка не прыгает.
+            ZStack(alignment: .top) {
+                IntroCardView(card: cards[page]).id(page).transition(MotionTransition.page(reduceMotion: reduceMotion))
+            }
             // «Назад» и «Дальше» в ряд; не помещаются (крупный шрифт) — друг под другом, главная сверху.
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: Spacing.sm) {
-                    if page > 0 { SecondaryButton(env.strings("intro_prev")) { withAnimation { page -= 1 } } }
+                    if page > 0 { SecondaryButton(env.strings("intro_prev")) { page -= 1 } }
                     nextButton(last: last)
                 }
                 VStack(spacing: Spacing.sm) {
                     nextButton(last: last)
-                    if page > 0 { SecondaryButton(env.strings("intro_prev")) { withAnimation { page -= 1 } } }
+                    if page > 0 { SecondaryButton(env.strings("intro_prev")) { page -= 1 } }
                 }
             }
         }
-        .animation(.easeInOut(duration: 0.18), value: page)
     }
 
     private func nextButton(last: Bool) -> some View {
-        PrimaryButton(env.strings(last ? "intro_start" : "intro_next")) { if last { onDone() } else { withAnimation { page += 1 } } }
+        PrimaryButton(env.strings(last ? "intro_start" : "intro_next")) { if last { onDone() } else { page += 1 } }
     }
 }
 
@@ -211,7 +215,7 @@ private struct MatchTile<Content: View>: View {
                 .contentShape(shape)
         }
         .buttonStyle(.plain)
-        .animation(.easeInOut(duration: Motion.quick), value: state)
+        .motion(.select, value: state)
         .accessibilityLabel(description)
         .accessibilityAddTraits(state == .selected || state == .correct ? .isSelected : [])
     }

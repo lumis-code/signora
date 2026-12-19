@@ -25,6 +25,7 @@ struct LessonScreen: View {
     @State private var model: LessonModel?
     @State private var confirmExit = false
     @State private var showUnlocked = false
+    @Environment(\.signifyReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack {
@@ -56,27 +57,34 @@ struct LessonScreen: View {
         .interactiveDismissDisabled()
     }
 
-    @ViewBuilder private func content(_ model: LessonModel) -> some View {
-        switch model.state {
-        case .notFound(let id):
-            VStack {
-                EmptyStateView(text: env.strings("lesson_soon", id))
-                PrimaryButton(env.strings("action_back"), action: close).padding(Spacing.md)
-            }
-        case .playing(let p):
-            PlayingView(state: p, flow: model.flow, onExit: { confirmExit = true }).contentWidth()
-        case .finished(let f):
-            if showUnlocked {
-                ChapterUnlockedView(onLearnWord: { env.openLesson = LessonLaunch(id: ChapterGate.wordsFirstLevel) }, onContinueLetters: close)
-                    .contentWidth()
-            } else {
-                ResultView(state: f, onReview: model.flow.reviewMistakes,
-                           onClose: { if f.chapterUnlocked { showUnlocked = true } else { close() } })
-                    .contentWidth()
-                    .onAppear {
-                        // Новые достижения показаны плашками на итоге — на главной не повторяем.
-                        if !f.newAchievements.isEmpty { model.flow.achievementsShown(f.newAchievements.map(\.id)); env.changed() }
-                    }
+    /// Урок, итог и «Новая глава» сменяют друг друга плавно: прошлый экран гаснет, новый проявляется поверх
+    /// (в ZStack, поэтому раскладка не прыгает).
+    private func content(_ model: LessonModel) -> some View {
+        ZStack {
+            switch model.state {
+            case .notFound(let id):
+                VStack {
+                    EmptyStateView(text: env.strings("lesson_soon", id))
+                    PrimaryButton(env.strings("action_back"), action: close).padding(Spacing.md)
+                }
+            case .playing(let p):
+                PlayingView(state: p, flow: model.flow, onExit: { confirmExit = true }).contentWidth()
+                    .transition(MotionTransition.swap(reduceMotion: reduceMotion))
+            case .finished(let f):
+                if showUnlocked {
+                    ChapterUnlockedView(onLearnWord: { env.openLesson = LessonLaunch(id: ChapterGate.wordsFirstLevel) }, onContinueLetters: close)
+                        .contentWidth()
+                        .transition(MotionTransition.appear(reduceMotion: reduceMotion))
+                } else {
+                    ResultView(state: f, onReview: model.flow.reviewMistakes,
+                               onClose: { if f.chapterUnlocked { showUnlocked = true } else { close() } })
+                        .contentWidth()
+                        .transition(MotionTransition.appear(reduceMotion: reduceMotion))
+                        .onAppear {
+                            // Новые достижения показаны плашками на итоге — на главной не повторяем.
+                            if !f.newAchievements.isEmpty { model.flow.achievementsShown(f.newAchievements.map(\.id)); env.changed() }
+                        }
+                }
             }
         }
     }
@@ -97,8 +105,8 @@ private struct PlayingView: View {
     let flow: LessonFlow
     let onExit: () -> Void
     @EnvironmentObject private var env: AppEnvironment
-    @State private var feedback: (Exercise, Grade)?
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.signifyReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(spacing: 0) {
@@ -116,41 +124,44 @@ private struct PlayingView: View {
             // Крупный шрифт: в закреплённой панели только итог, правильный ответ и кнопки, а пояснения —
             // карточкой под заданием, и задание само прокручивается к ним.
             let compact = typeSize.isAccessibilitySize
-            let details: (Exercise, Grade)? = state.grade == nil ? nil : feedback.flatMap { FeedbackDetails.hasContent($0.0, $0.1) ? $0 : nil }
-            ScrollViewReader { proxy in
-                ScrollView {
-                    VStack(spacing: Spacing.md) {
-                        ExerciseContent(state: state, flow: flow)
-                        if compact, let fb = details {
-                            FeedbackDetails(exercise: fb.0, grade: fb.1, boxed: true).id(feedbackDetailsId)
+            // Ответ берём прямо из состояния: панель появляется в том же кадре, что и оценка, и никогда не показывает
+            // прошлое задание. Уезжающая панель SwiftUI дорисовывает со старым содержимым сама.
+            let feedback: (Exercise, Grade)? = state.grade.map { (state.exercise, $0) }
+            let details: (Exercise, Grade)? = feedback.flatMap { FeedbackDetails.hasContent($0.0, $0.1) ? $0 : nil }
+            // Смена задания: старое гаснет, новое проявляется на том же месте (ZStack), а не под ним в общей
+            // прокрутке, как было раньше. Анимация вшита в переход, поэтому соседи не анимируют размеры.
+            ZStack {
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        VStack(spacing: Spacing.md) {
+                            ExerciseContent(state: state, flow: flow)
+                            if compact, let fb = details {
+                                FeedbackDetails(exercise: fb.0, grade: fb.1, boxed: true).id(feedbackDetailsId)
+                            }
                         }
+                        .padding(Spacing.md)
+                        .padding(.bottom, Spacing.xl)
                     }
-                    .padding(Spacing.md)
-                    .padding(.bottom, Spacing.xl)
-                    .id(state.step)
-                    .transition(.opacity)
+                    .onChange(of: details != nil) { shown in if compact && shown { scrollToDetails(proxy) } }
                 }
-                .onChange(of: details != nil) { shown in if compact && shown { scrollToDetails(proxy) } }
+                .id(state.step)
+                .transition(MotionTransition.swap(reduceMotion: reduceMotion))
             }
-            .animation(.easeInOut(duration: 0.2), value: state.step)
-            if let fb = feedback, state.grade != nil {
+            .frame(maxHeight: .infinity)
+            if let fb = feedback {
                 // Панель ответа получает место первой: её текст и «Продолжить» не сжимаются под задание.
+                // Выезжает снизу с пружинкой только сама панель; задание над ней не «пружинит» размером.
                 FeedbackPanel(exercise: fb.0, grade: fb.1, compact: compact, onContinue: flow.next, onRetry: state.canRetry ? flow.retryPractice : nil)
                     .layoutPriority(1)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .transition(MotionTransition.panel(reduceMotion: reduceMotion))
             }
-        }
-        .animation(.spring(response: 0.4, dampingFraction: 0.62), value: state.grade != nil)
-        .onAppear { if let g = state.grade { feedback = (state.exercise, g) } }
-        .onChange(of: state.grade) { g in
-            if let g { feedback = (state.exercise, g) }
         }
     }
 
     /// Карточка пояснений появляется в том же обновлении, что и оценка, поэтому прокручиваем на следующем шаге.
     private func scrollToDetails(_ proxy: ScrollViewProxy) {
         DispatchQueue.main.async {
-            withAnimation(.easeInOut(duration: Motion.standard)) { proxy.scrollTo(feedbackDetailsId, anchor: .top) }
+            withAnimation(MotionPreset.scroll.animation(reduceMotion: reduceMotion)) { proxy.scrollTo(feedbackDetailsId, anchor: .top) }
         }
     }
 }

@@ -37,6 +37,7 @@ struct Mascot: View {
     var size: CGFloat = 160
     var animated = true
     @EnvironmentObject private var env: AppEnvironment
+    @Environment(\.displayScale) private var displayScale
 
     init(_ pose: MascotPose, size: CGFloat = 160, animated: Bool = true) {
         self.pose = pose; self.size = size; self.animated = animated
@@ -48,14 +49,44 @@ struct Mascot: View {
     var body: some View {
         let w = pose.aspect >= 1 ? size : size * pose.aspect
         let h = pose.aspect >= 1 ? size / pose.aspect : size
-        // Картинки лежат в бандле файлами (не в каталоге ассетов), поэтому через UIImage(named:).
-        Image(uiImage: UIImage(named: pose.rawValue) ?? UIImage())
+        // Картинки лежат в бандле файлами (не в каталоге ассетов). Уменьшенная копия под размер на экране
+        // готовится один раз и берётся из кеша: большой PNG не масштабируется при каждом кадре плавания.
+        Image(uiImage: MascotImages.image(pose.rawValue, size: CGSize(width: w, height: h), scale: displayScale))
             .resizable()
             .interpolation(.high)
             .scaledToFit()
             .frame(width: w, height: h)
             .gentleFloat(animated)
             .accessibilityLabel(env.strings(pose.descriptionKey))
+    }
+}
+
+/// Картинки барса нужного размера. PNG барса до 640 px по большей стороне, а на экране он бывает и 56 pt:
+/// такую картинку уменьшаем один раз под пиксели экрана и кладём в кеш.
+enum MascotImages {
+    private static let cache = NSCache<NSString, UIImage>()
+
+    /// Уменьшать, только если картинка заметно больше места на экране.
+    static func needsDownscale(sourcePixels: CGFloat, targetPixels: CGFloat) -> Bool { sourcePixels > targetPixels * 1.25 }
+
+    static func image(_ name: String, size: CGSize, scale: CGFloat) -> UIImage {
+        let px = CGSize(width: (size.width * scale).rounded(.up), height: (size.height * scale).rounded(.up))
+        let key = "\(name)@\(Int(px.width))x\(Int(px.height))" as NSString
+        if let cached = cache.object(forKey: key) { return cached }
+        guard let source = UIImage(named: name) else { return UIImage() }
+        let sourcePx = max(source.size.width, source.size.height) * source.scale
+        guard size.width > 0, size.height > 0, needsDownscale(sourcePixels: sourcePx, targetPixels: max(px.width, px.height)) else {
+            return source
+        }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = scale
+        format.opaque = false
+        let small = UIGraphicsImageRenderer(size: size, format: format).image { ctx in
+            ctx.cgContext.interpolationQuality = .high
+            source.draw(in: CGRect(origin: .zero, size: size))
+        }
+        cache.setObject(small, forKey: key)
+        return small
     }
 }
 

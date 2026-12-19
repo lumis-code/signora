@@ -1,44 +1,82 @@
 import SwiftUI
 
 // Анимации и эффекты Signify (порт ui/designsystem/Effects.kt и Stickers.kt).
-// Все бесконечные анимации выключаются при «Уменьшить движение».
+// Кривые — только пресеты MotionPreset (Theme.swift). При «Уменьшить движение» (signifyReduceMotion)
+// нет пружин, конфетти, блика, плавания и пульса: элементы просто появляются.
 
-/// Плавное покачивание (маскот дышит, пузырь «Старт!»).
+/// Повторяющаяся анимация по часам: `phase` идёт 0 → 1 за `period` секунд и начинается заново.
+/// Идёт, только пока вид на экране и движение не уменьшено; иначе стоит в покое (phase = 0).
+/// От перерисовок не перезапускается: фаза считается от времени, а не от состояния.
+struct Looping<Content: View>: View {
+    let period: Double
+    var enabled = true
+    @ViewBuilder let content: (Double) -> Content
+    @Environment(\.signifyReduceMotion) private var reduceMotion
+    @State private var visible = false
+    @State private var start = Date()
+
+    var body: some View {
+        let running = enabled && visible && Motion.decorations(reduceMotion: reduceMotion)
+        TimelineView(.animation(minimumInterval: nil, paused: !running)) { timeline in
+            content(running ? Self.phase(timeline.date.timeIntervalSince(start), period: period) : 0)
+        }
+        .onAppear { visible = true }
+        .onDisappear { visible = false }
+    }
+
+    static func phase(_ elapsed: Double, period: Double) -> Double {
+        guard period > 0 else { return 0 }
+        let r = elapsed.truncatingRemainder(dividingBy: period) / period
+        return r < 0 ? r + 1 : r
+    }
+}
+
+/// Плавное покачивание (маскот дышит, пузырь «Старт!»): вверх на 5 pt за 2 с и обратно.
 struct GentleFloat: ViewModifier {
     var enabled = true
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var up = false
+    @ViewBuilder func body(content: Content) -> some View {
+        if enabled {
+            Looping(period: Motion.floatPeriod) { phase in
+                let there = phase * 2
+                content.offset(y: -5 * Motion.fastOutSlowIn(there < 1 ? there : 2 - there))
+            }
+        } else {
+            content
+        }
+    }
+}
+
+/// Появление с отскоком: 0.6 → 1.12 → 1 («+XP», значок ответа). Без движения — сразу на месте.
+struct PopIn: ViewModifier {
+    var delay: Double = 0
+    @Environment(\.signifyReduceMotion) private var reduceMotion
+    @State private var shown = false
     func body(content: Content) -> some View {
         content
-            .offset(y: up ? -5 : 0)
+            .scaleEffect(shown || reduceMotion ? 1 : 0.6)
             .onAppear {
-                guard enabled, !reduceMotion else { return }
-                withAnimation(.easeInOut(duration: 2).repeatForever(autoreverses: true)) { up = true }
+                guard !shown else { return }
+                withAnimation(MotionPreset.pop.animation(reduceMotion: reduceMotion).delay(delay)) { shown = true }
             }
     }
 }
 
-/// Появление с отскоком: 0.6 → 1.12 → 1 («+XP», значок ответа).
-struct PopIn: ViewModifier {
-    var delay: Double = 0
-    @State private var shown = false
-    func body(content: Content) -> some View {
-        content
-            .scaleEffect(shown ? 1 : 0.6)
-            .onAppear { withAnimation(.spring(response: 0.45, dampingFraction: 0.5).delay(delay)) { shown = true } }
-    }
-}
-
 /// Стикер «шлёпается» в альбом: падает крупным и с поворотом, потом встаёт на место.
+/// Без движения — просто проявляется.
 struct SlapIn: ViewModifier {
     var delay: Double = 0
+    @Environment(\.signifyReduceMotion) private var reduceMotion
     @State private var k: Double = 0
     func body(content: Content) -> some View {
+        let m = reduceMotion ? 1 : k
         content
-            .scaleEffect(1.6 - 0.6 * k)
-            .rotationEffect(.degrees(-20 * (1 - k)))
+            .scaleEffect(1.6 - 0.6 * m)
+            .rotationEffect(.degrees(-20 * (1 - m)))
             .opacity(min(k * 1.5, 1))
-            .onAppear { withAnimation(.spring(response: 0.55, dampingFraction: 0.55).delay(delay)) { k = 1 } }
+            .onAppear {
+                guard k == 0 else { return }
+                withAnimation(MotionPreset.slap.animation(reduceMotion: reduceMotion).delay(delay)) { k = 1 }
+            }
     }
 }
 
@@ -49,25 +87,28 @@ extension View {
 }
 
 /// Конфетти один раз при успехе (итог урока, новая глава, достижение).
+/// Кадры идут только 2,6 с и только пока конфетти на экране; потом часы останавливаются.
 struct Confetti: View {
-    var pieces = 70
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.signifyReduceMotion) private var reduceMotion
     @State private var start = Date()
-    private let colors: [Color] = [SignifyColor.primary, SignifyColor.secondary, SignifyColor.tertiary, SignifyColor.success, SignifyColor.reward]
+    @State private var running = false
+    private let parts: [Piece]
+    private static let colors: [Color] = [SignifyColor.primary, SignifyColor.secondary, SignifyColor.tertiary, SignifyColor.success, SignifyColor.reward]
 
     private struct Piece { let x0, delay, drift, speed, angle: Double; let color: Int }
-    private var parts: [Piece] {
+
+    init(pieces: Int = 70) {
         var rng = SplitMix(seed: 7)
-        return (0..<pieces).map { _ in
+        parts = (0..<pieces).map { _ in
             Piece(x0: rng.next(), delay: rng.next() * 0.3, drift: (rng.next() - 0.5) * 0.6, speed: 0.6 + rng.next() * 0.8,
                   angle: rng.next() * 360, color: Int(rng.next() * 5) % 5)
         }
     }
 
     var body: some View {
-        if reduceMotion { EmptyView() } else {
-            TimelineView(.animation) { timeline in
-                let p = timeline.date.timeIntervalSince(start) / 2.6
+        if !Motion.decorations(reduceMotion: reduceMotion) { EmptyView() } else {
+            TimelineView(.animation(minimumInterval: nil, paused: !running)) { timeline in
+                let p = running ? timeline.date.timeIntervalSince(start) / Motion.confettiDuration : 1
                 Canvas { ctx, size in
                     guard p < 1 else { return }
                     for part in parts {
@@ -79,12 +120,21 @@ struct Confetti: View {
                         c.translateBy(x: x, y: y)
                         c.rotate(by: .degrees(part.angle + t * 540))
                         let rect = CGRect(x: -6, y: -3, width: 12, height: 6 + 4 * cos(t * 9))
-                        c.fill(Path(rect), with: .color(colors[part.color].opacity(1 - t * 0.6)))
+                        c.fill(Path(rect), with: .color(Self.colors[part.color].opacity(1 - t * 0.6)))
                     }
                 }
             }
             .allowsHitTesting(false)
             .accessibilityHidden(true)
+            .task {
+                // Один полёт: запускаем при появлении и останавливаем часы, когда конфетти упало.
+                guard Date().timeIntervalSince(start) < Motion.confettiDuration else { return }
+                running = true
+                let left = Motion.confettiDuration - Date().timeIntervalSince(start)
+                try? await Task.sleep(nanoseconds: UInt64(max(left, 0) * 1_000_000_000))
+                running = false
+            }
+            .onDisappear { running = false }
         }
     }
 }
@@ -111,6 +161,6 @@ struct AnimatedNumber: View {
     var body: some View {
         Text("\(value)\(suffix)").font(font)
             .contentTransition(.numericText())
-            .animation(.easeOut(duration: Motion.slow * 2), value: value)
+            .motion(.count, value: value)
     }
 }

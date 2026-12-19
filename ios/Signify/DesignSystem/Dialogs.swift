@@ -5,7 +5,18 @@ import SwiftUI
 extension View {
     /// Показать диалог Signify, пока `isPresented`. Нажатие на затемнение — `onDismiss`.
     func signifyDialog<Content: View>(isPresented: Bool, onDismiss: @escaping () -> Void, @ViewBuilder content: @escaping () -> Content) -> some View {
-        overlay {
+        modifier(SignifyDialog(isPresented: isPresented, onDismiss: onDismiss, dialogContent: content))
+    }
+}
+
+private struct SignifyDialog<DialogContent: View>: ViewModifier {
+    let isPresented: Bool
+    let onDismiss: () -> Void
+    @ViewBuilder let dialogContent: () -> DialogContent
+    @Environment(\.signifyReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content.overlay {
             ZStack {
                 if isPresented {
                     Color.black.opacity(0.45).ignoresSafeArea()
@@ -13,17 +24,17 @@ extension View {
                         .transition(.opacity)
                     // Крупный шрифт на маленьком экране: диалог прокручивается, кнопки не уходят за край.
                     ViewThatFits(in: .vertical) {
-                        VStack(spacing: Spacing.sm) { content() }.padding(Spacing.lg)
-                        ScrollView { VStack(spacing: Spacing.sm) { content() }.padding(Spacing.lg) }
+                        VStack(spacing: Spacing.sm) { dialogContent() }.padding(Spacing.lg)
+                        ScrollView { VStack(spacing: Spacing.sm) { dialogContent() }.padding(Spacing.lg) }
                     }
                     .frame(maxWidth: 420)
                     .background(RoundedRectangle(cornerRadius: Radius.xl, style: .continuous).fill(SignifyColor.surfaceContainer))
                     .padding(Spacing.lg)
-                    .transition(.scale(scale: 0.9).combined(with: .opacity))
+                    .transition(MotionTransition.dialog(reduceMotion: reduceMotion))
                     .accessibilityAddTraits(.isModal)
                 }
             }
-            .animation(.spring(response: 0.3, dampingFraction: 0.85), value: isPresented)
+            .motion(.dialog, value: isPresented)
         }
     }
 }
