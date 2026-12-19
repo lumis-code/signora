@@ -98,6 +98,7 @@ private struct PlayingView: View {
     let onExit: () -> Void
     @EnvironmentObject private var env: AppEnvironment
     @State private var feedback: (Exercise, Grade)?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(spacing: 0) {
@@ -109,19 +110,33 @@ private struct PlayingView: View {
             .padding(.horizontal, Spacing.sm)
             if let stage = state.stage { StageHeader(stage: stage, level: state.level).padding(.horizontal, Spacing.md) }
             if state.retryRound {
-                Text(env.strings("lesson_fixing")).font(SignifyFont.labelLarge()).foregroundStyle(SignifyColor.warning)
+                Text(env.strings("lesson_fixing")).font(SignifyFont.labelLarge()).foregroundStyle(SignifyColor.warning).paragraph()
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Spacing.md)
             }
-            ScrollView {
-                ExerciseContent(state: state, flow: flow)
+            // Крупный шрифт: в закреплённой панели только итог, правильный ответ и кнопки, а пояснения —
+            // карточкой под заданием, и задание само прокручивается к ним.
+            let compact = typeSize.isAccessibilitySize
+            let details: (Exercise, Grade)? = state.grade == nil ? nil : feedback.flatMap { FeedbackDetails.hasContent($0.0, $0.1) ? $0 : nil }
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(spacing: Spacing.md) {
+                        ExerciseContent(state: state, flow: flow)
+                        if compact, let fb = details {
+                            FeedbackDetails(exercise: fb.0, grade: fb.1, boxed: true).id(feedbackDetailsId)
+                        }
+                    }
                     .padding(Spacing.md)
                     .padding(.bottom, Spacing.xl)
                     .id(state.step)
                     .transition(.opacity)
+                }
+                .onChange(of: details != nil) { shown in if compact && shown { scrollToDetails(proxy) } }
             }
             .animation(.easeInOut(duration: 0.2), value: state.step)
             if let fb = feedback, state.grade != nil {
-                FeedbackPanel(exercise: fb.0, grade: fb.1, onContinue: flow.next, onRetry: state.canRetry ? flow.retryPractice : nil)
+                // Панель ответа получает место первой: её текст и «Продолжить» не сжимаются под задание.
+                FeedbackPanel(exercise: fb.0, grade: fb.1, compact: compact, onContinue: flow.next, onRetry: state.canRetry ? flow.retryPractice : nil)
+                    .layoutPriority(1)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
@@ -131,7 +146,16 @@ private struct PlayingView: View {
             if let g { feedback = (state.exercise, g) }
         }
     }
+
+    /// Карточка пояснений появляется в том же обновлении, что и оценка, поэтому прокручиваем на следующем шаге.
+    private func scrollToDetails(_ proxy: ScrollViewProxy) {
+        DispatchQueue.main.async {
+            withAnimation(.easeInOut(duration: Motion.standard)) { proxy.scrollTo(feedbackDetailsId, anchor: .top) }
+        }
+    }
 }
+
+private let feedbackDetailsId = "feedback-details"
 
 /// Заголовок этапа: «Этап 2 из 5 · Различаем буквы» и честная пометка о материале.
 private struct StageHeader: View {
@@ -157,69 +181,135 @@ private struct StageHeader: View {
         let title = env.strings(titleKey)
         VStack(alignment: .leading, spacing: 2) {
             Text(stage.total > 0 ? env.strings("stage_n_of", stage.number, stage.total, title) : title)
-                .font(SignifyFont.labelLarge()).foregroundStyle(SignifyColor.accentText)
+                .font(SignifyFont.labelLarge()).foregroundStyle(SignifyColor.accentText).paragraph()
             let missing = level?.letters.filter { !$0.available } ?? []
             if let level, !missing.isEmpty, stage == .recognize || stage == .review {
                 let have = level.available.map(\.char).joined(separator: ", ")
                 let soon = missing.map(\.char).joined(separator: ", ")
                 Text(env.strings(stage == .recognize ? "stage_partial_recognize" : "stage_partial_review", have, soon))
-                    .font(SignifyFont.bodySmall()).foregroundStyle(SignifyColor.onSurfaceVariant)
+                    .font(SignifyFont.bodySmall()).foregroundStyle(SignifyColor.onSurfaceVariant).paragraph()
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
-/// Панель после ответа: верно/неверно, правильный ответ, объяснение.
+/// Вид панели ответа: заголовок, значок и цвета.
+private struct FeedbackLook {
+    let title: String, icon: String, container: Color, content: Color
+
+    init(_ exercise: Exercise, _ grade: Grade, _ strings: L10n) {
+        let l: (String, String, Color, Color)
+        if !exercise.graded { l = (strings("fb_remembered"), "checkmark", SignifyColor.successContainer, SignifyColor.onSuccessContainer) }
+        else if grade.skipped { l = (strings("fb_skipped"), "forward.end.fill", SignifyColor.surfaceVariant, SignifyColor.onSurfaceVariant) }
+        else if grade.unchecked { l = (strings("fb_practice_counted"), "checkmark", SignifyColor.primaryContainer, SignifyColor.onPrimaryContainer) }
+        else if grade.correct && grade.fixedMistakes > 0 { l = (strings("fb_dialog_done"), "checkmark", SignifyColor.successContainer, SignifyColor.onSuccessContainer) }
+        else if grade.correct { l = (strings("fb_correct"), "checkmark", SignifyColor.successContainer, SignifyColor.onSuccessContainer) }
+        else { l = (strings("fb_wrong"), "xmark", SignifyColor.errorContainer, SignifyColor.onErrorContainer) }
+        title = l.0; icon = l.1; container = l.2; content = l.3
+    }
+}
+
+/// Панель после ответа: верно/неверно, правильный ответ, пояснения и кнопки.
+/// `compact` (крупный шрифт): без барса и без пояснений — они карточкой под заданием, правильный ответ и кнопки видны всегда.
 private struct FeedbackPanel: View {
     let exercise: Exercise
     let grade: Grade
+    var compact = false
     let onContinue: () -> Void
     let onRetry: (() -> Void)?
     @EnvironmentObject private var env: AppEnvironment
 
-    private var look: (String, String, Color, Color) {
-        if !exercise.graded { return (env.strings("fb_remembered"), "checkmark", SignifyColor.successContainer, SignifyColor.onSuccessContainer) }
-        if grade.skipped { return (env.strings("fb_skipped"), "forward.end.fill", SignifyColor.surfaceVariant, SignifyColor.onSurfaceVariant) }
-        if grade.unchecked { return (env.strings("fb_practice_counted"), "checkmark", SignifyColor.primaryContainer, SignifyColor.onPrimaryContainer) }
-        if grade.correct && grade.fixedMistakes > 0 { return (env.strings("fb_dialog_done"), "checkmark", SignifyColor.successContainer, SignifyColor.onSuccessContainer) }
-        if grade.correct { return (env.strings("fb_correct"), "checkmark", SignifyColor.successContainer, SignifyColor.onSuccessContainer) }
-        return (env.strings("fb_wrong"), "xmark", SignifyColor.errorContainer, SignifyColor.onErrorContainer)
-    }
-
     var body: some View {
-        let l = look
-        let title = l.0, icon = l.1, container = l.2, content = l.3
+        let look = FeedbackLook(exercise, grade, env.strings)
         let good = grade.correct || grade.skipped || !exercise.graded
-        let wrong = exercise.graded && !grade.correct && !grade.skipped
         VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: Spacing.sm + 4) {
-                // Значок ✓ / ✕ в кружке: ответ виден не только по цвету.
-                Image(systemName: icon).font(.system(size: 20, weight: .black))
-                    .foregroundStyle(good ? SignifyColor.onSuccess : SignifyColor.onError)
-                    .frame(width: 44, height: 44).background(Circle().fill(good ? SignifyColor.success : SignifyColor.error))
-                    .popIn()
-                Text(title).font(SignifyFont.headlineSmall()).frame(maxWidth: .infinity, alignment: .leading)
-                // Барс реагирует: «упс» при ошибке, скрестил лапы при пропуске.
-                if grade.skipped { Mascot(.judging, size: 64, animated: false).popIn() }
-                else if wrong { Mascot(.oops, size: 64, animated: false).popIn() }
+            if compact {
+                header(look, good: good)
+            } else {
+                // Текст панели прокручивается, если не помещается; кнопки всегда видны.
+                ViewThatFits(in: .vertical) {
+                    full(look, good: good)
+                    ScrollView { full(look, good: good) }
+                }
             }
-            if wrong, let answer = grade.correctAnswer { Text(env.strings("fb_right_answer", answer)).font(SignifyFont.titleMedium()) }
-            if !grade.correct && !grade.skipped { ForEach(grade.hints, id: \.self) { Text($0).font(SignifyFont.titleSmall()) } }
-            if wrong { Text(env.strings("fb_back_later")) }
-            if grade.correct && grade.fixedMistakes > 0 { Text(env.strings("fb_dialog_fixed", grade.fixedMistakes)) }
-            if grade.aiChecked && grade.correct { Text(env.strings("fb_ai_checked")) }
-            if grade.unchecked { Text(env.strings("fb_unchecked")) }
-            else if exercise.graded, let e = exercise.explanation { Text(e) }
             PrimaryButton(env.strings("action_continue"), face: good ? SignifyColor.success : SignifyColor.error,
                           content: good ? SignifyColor.onSuccess : SignifyColor.onError,
                           edge: good ? SignifyColor.successEdge : SignifyColor.errorEdge, action: onContinue)
                 .padding(.top, Spacing.sm)
             if let onRetry { SecondaryButton(env.strings("practice_retry"), action: onRetry) }
         }
-        .foregroundStyle(content)
+        .foregroundStyle(look.content)
         .padding(Spacing.md)
-        .background(TopRoundedRectangle(radius: Radius.xl).fill(container).ignoresSafeArea(edges: .bottom))
+        .background(TopRoundedRectangle(radius: Radius.xl).fill(look.container).ignoresSafeArea(edges: .bottom))
         .accessibilityElement(children: .contain)
+    }
+
+    private var wrong: Bool { exercise.graded && !grade.correct && !grade.skipped }
+
+    /// Итог и правильный ответ — самое важное, поэтому они не прокручиваются в компактном виде.
+    private func header(_ look: FeedbackLook, good: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: Spacing.sm + 4) {
+                // Значок ✓ / ✕ в кружке: ответ виден не только по цвету.
+                Image(systemName: look.icon).font(.system(size: 20, weight: .black))
+                    .foregroundStyle(good ? SignifyColor.onSuccess : SignifyColor.onError)
+                    .frame(width: Spacing.touchTarget, height: Spacing.touchTarget)
+                    .background(Circle().fill(good ? SignifyColor.success : SignifyColor.error))
+                    .popIn()
+                Text(look.title).font(SignifyFont.headlineSmall()).paragraph().frame(maxWidth: .infinity, alignment: .leading)
+                // Барс реагирует: «упс» при ошибке, скрестил лапы при пропуске. С крупным шрифтом его нет — место тексту.
+                if !compact {
+                    if grade.skipped { Mascot(.judging, size: 64, animated: false).popIn() }
+                    else if wrong { Mascot(.oops, size: 64, animated: false).popIn() }
+                }
+            }
+            if wrong, let answer = grade.correctAnswer { Text(env.strings("fb_right_answer", answer)).font(SignifyFont.titleMedium()).paragraph() }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func full(_ look: FeedbackLook, good: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            header(look, good: good)
+            FeedbackDetails(exercise: exercise, grade: grade)
+        }
+    }
+}
+
+/// Пояснения к ответу: подсказки, «вопрос вернётся», объяснение. Абзацы переносятся целиком, без многоточия.
+/// `boxed` — отдельной карточкой цвета панели (под заданием при крупном шрифте).
+private struct FeedbackDetails: View {
+    let exercise: Exercise
+    let grade: Grade
+    var boxed = false
+    @EnvironmentObject private var env: AppEnvironment
+
+    /// Есть ли что показать (иначе карточку под заданием не рисуем).
+    static func hasContent(_ exercise: Exercise, _ grade: Grade) -> Bool {
+        let wrong = exercise.graded && !grade.correct && !grade.skipped
+        return (!grade.correct && !grade.skipped && !grade.hints.isEmpty) || wrong || (grade.correct && grade.fixedMistakes > 0)
+            || (grade.aiChecked && grade.correct) || grade.unchecked || (exercise.graded && exercise.explanation != nil)
+    }
+
+    var body: some View {
+        let wrong = exercise.graded && !grade.correct && !grade.skipped
+        let look = FeedbackLook(exercise, grade, env.strings)
+        let text = VStack(alignment: .leading, spacing: 4) {
+            if !grade.correct && !grade.skipped { ForEach(grade.hints, id: \.self) { Text($0).font(SignifyFont.titleSmall()).paragraph() } }
+            if wrong { Text(env.strings("fb_back_later")).paragraph() }
+            if grade.correct && grade.fixedMistakes > 0 { Text(env.strings("fb_dialog_fixed", grade.fixedMistakes)).paragraph() }
+            if grade.aiChecked && grade.correct { Text(env.strings("fb_ai_checked")).paragraph() }
+            if grade.unchecked { Text(env.strings("fb_unchecked")).paragraph() }
+            else if exercise.graded, let e = exercise.explanation { Text(e).paragraph() }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        if boxed {
+            text.foregroundStyle(look.content)
+                .padding(Spacing.md)
+                .background(RoundedRectangle(cornerRadius: Radius.lg, style: .continuous).fill(look.container))
+        } else {
+            text
+        }
     }
 }

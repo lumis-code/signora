@@ -34,10 +34,10 @@ struct ProgressScreen: View {
                 if s.totalXp == 0 {
                     HStack(spacing: Spacing.sm) {
                         Mascot(.sleepy, size: 96)
-                        Text(env.strings("progress_empty")).font(SignifyFont.bodyLarge()).foregroundStyle(SignifyColor.onSurfaceVariant)
+                        Text(env.strings("progress_empty")).font(SignifyFont.bodyLarge()).foregroundStyle(SignifyColor.onSurfaceVariant).paragraph()
                     }
                 }
-                HStack(spacing: Spacing.sm) {
+                HStack(alignment: .top, spacing: Spacing.sm) {
                     Stat(systemImage: "trophy.fill", tint: SignifyColor.success, label: env.strings("progress_levels"), value: done, suffix: "")
                     Stat(systemImage: "clock.fill", tint: SignifyColor.primary, label: env.strings("progress_today"), value: s.todayMinutes,
                          suffix: env.strings("minutes_suffix"))
@@ -50,17 +50,17 @@ struct ProgressScreen: View {
                 }
                 if !s.weakSignIds.isEmpty {
                     SignifyCard {
-                        Text(env.strings("progress_weak_signs", s.weakSignIds.count)).font(SignifyFont.titleMedium())
-                        Text(env.strings("progress_weak_soon")).font(SignifyFont.bodyLarge()).foregroundStyle(SignifyColor.onSurfaceVariant)
+                        Text(env.strings("progress_weak_signs", s.weakSignIds.count)).font(SignifyFont.titleMedium()).paragraph()
+                        Text(env.strings("progress_weak_soon")).font(SignifyFont.bodyLarge()).foregroundStyle(SignifyColor.onSurfaceVariant).paragraph()
                     }
                 }
                 Text(env.strings("progress_chapters")).font(SignifyFont.titleLarge()).padding(.top, Spacing.sm)
                 ForEach(chapters, id: \.id) { m in
                     SignifyCard {
-                        HStack {
-                            Text("\(m.number). \(m.title)").font(SignifyFont.titleMedium())
-                            Spacer()
-                            Text("\(m.doneCount)/\(m.lessons.count)").font(SignifyFont.titleMedium())
+                        HStack(alignment: .firstTextBaseline) {
+                            Text("\(m.number). \(m.title)").font(SignifyFont.titleMedium()).paragraph()
+                            Spacer(minLength: Spacing.sm)
+                            Text("\(m.doneCount)/\(m.lessons.count)").font(SignifyFont.titleMedium()).fixedSize()
                         }
                         SignifyProgressBar(progress: m.progress).padding(.top, Spacing.sm)
                     }
@@ -90,7 +90,7 @@ private struct Stat: View {
                     .frame(width: 40, height: 40).background(Circle().fill(tint.opacity(0.15)))
                 VStack(alignment: .leading, spacing: 0) {
                     AnimatedNumber(value: value, suffix: suffix)
-                    Text(label).font(SignifyFont.bodySmall()).foregroundStyle(SignifyColor.onSurfaceVariant)
+                    Text(label).font(SignifyFont.bodySmall()).foregroundStyle(SignifyColor.onSurfaceVariant).paragraph()
                 }
             }
         }
@@ -103,23 +103,43 @@ private struct Stat: View {
 private struct AchievementsEntry: View {
     let state: AchievementsState
     @EnvironmentObject private var env: AppEnvironment
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        let latest = state.items.filter(\.unlocked).sorted { ($0.unlockedAtMs ?? 0) > ($1.unlockedAtMs ?? 0) }.prefix(3)
+        let latest = Array(state.items.filter(\.unlocked).sorted { ($0.unlockedAtMs ?? 0) > ($1.unlockedAtMs ?? 0) }.prefix(3))
         NavigationLink(value: Route.achievements) {
-            HStack(spacing: 4) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(env.strings("ach_title")).font(SignifyFont.titleMedium())
-                    Text(env.strings("ach_unlocked_of", state.unlockedCount, state.items.count))
-                        .font(SignifyFont.bodyMedium()).foregroundStyle(SignifyColor.onSurfaceVariant)
+            HStack(spacing: Spacing.xs) {
+                // С крупным шрифтом медали под текстом: слово «Достижения» не рвётся посередине.
+                if typeSize.isAccessibilitySize {
+                    VStack(alignment: .leading, spacing: Spacing.sm) {
+                        texts
+                        badges(latest)
+                    }
+                    Spacer(minLength: 0)
+                } else {
+                    texts
+                    Spacer(minLength: 0)
+                    badges(latest)
                 }
-                Spacer(minLength: 0)
-                ForEach(Array(latest), id: \.def.id) { AchievementBadge(def: $0.def, unlocked: true, progress: 1, size: 40) }
                 Image(systemName: "chevron.right").font(.system(size: 15, weight: .bold)).foregroundStyle(SignifyColor.primary)
             }
             .padding(Spacing.md + 4)
         }
         .buttonStyle(ChunkyStyle(face: SignifyColor.surfaceContainer, content: SignifyColor.onSurface, edge: SignifyColor.cardEdge,
                                  depth: 4, radius: Radius.lg, minHeight: 0, hPadding: 0, vPadding: 0, textAlignment: .leading))
+    }
+
+    private var texts: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(env.strings("ach_title")).font(SignifyFont.titleMedium()).paragraph()
+            Text(env.strings("ach_unlocked_of", state.unlockedCount, state.items.count))
+                .font(SignifyFont.bodyMedium()).foregroundStyle(SignifyColor.onSurfaceVariant).paragraph()
+        }
+    }
+
+    private func badges(_ latest: [AchievementView]) -> some View {
+        HStack(spacing: Spacing.xs) {
+            ForEach(latest, id: \.def.id) { AchievementBadge(def: $0.def, unlocked: true, progress: 1, size: 40) }
+        }
     }
 }

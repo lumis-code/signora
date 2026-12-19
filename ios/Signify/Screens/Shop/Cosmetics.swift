@@ -100,7 +100,7 @@ private struct Pill: View {
     var body: some View {
         HStack(spacing: 4) {
             Image(systemName: systemImage).font(.system(size: 14, weight: .bold))
-            Text(text).font(SignifyFont.labelMedium())
+            Text(text).font(SignifyFont.labelMedium()).lineLimit(1).minimumScaleFactor(0.7)
         }
         .foregroundStyle(colors.content)
         .padding(.horizontal, 10).padding(.vertical, 6)
@@ -141,24 +141,23 @@ struct ProfileCard: View {
                 Avatar(name: name, frame: look(.avatarFrame))
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: Spacing.sm) {
-                        Text(name).font(SignifyFont.titleLarge()).lineLimit(1)
+                        Text(name).font(SignifyFont.titleLarge()).lineLimit(1).minimumScaleFactor(0.7)
                         ItemBadge(look: look(.badge))
                     }
-                    Text(env.strings("xp_earned", wallet.earnedXp)).font(SignifyFont.bodyMedium()).foregroundStyle(t.muted)
+                    Text(env.strings("xp_earned", wallet.earnedXp)).font(SignifyFont.bodyMedium()).foregroundStyle(t.muted).paragraph()
                 }
                 Spacer(minLength: 0)
             }
-            HStack(spacing: Spacing.sm) {
-                Pill(systemImage: "flame.fill", text: env.strings.plural("days", count: streakDays, streakDays),
-                     description: env.strings.plural("streak_days_cd", count: streakDays, streakDays), colors: t)
-                FreezePill(freezes: wallet.freezes, colors: t)
-                Spacer(minLength: 0)
-                if shopLink {
-                    NavigationLink(value: Route.shop) {
-                        Text(env.strings("shop")).font(SignifyFont.labelLarge()).foregroundStyle(t.content)
-                            .frame(minHeight: Spacing.touchTarget).padding(.horizontal, Spacing.sm)
-                    }
-                    .buttonStyle(.plain)
+            // Серия, заморозки и «Магазин» в ряд; с крупным шрифтом «Магазин» уходит на свою строку.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Spacing.sm) {
+                    pills(t)
+                    Spacer(minLength: 0)
+                    shopButton(t)
+                }
+                VStack(alignment: .leading, spacing: Spacing.xs) {
+                    HStack(spacing: Spacing.sm) { pills(t) }
+                    shopButton(t)
                 }
             }
         }
@@ -167,6 +166,22 @@ struct ProfileCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(shape.fill(t.background))
         .cardEdge(shape)
+    }
+
+    @ViewBuilder private func pills(_ t: ProfileThemeColors) -> some View {
+        Pill(systemImage: "flame.fill", text: env.strings.plural("days", count: streakDays, streakDays),
+             description: env.strings.plural("streak_days_cd", count: streakDays, streakDays), colors: t)
+        FreezePill(freezes: wallet.freezes, colors: t)
+    }
+
+    @ViewBuilder private func shopButton(_ t: ProfileThemeColors) -> some View {
+        if shopLink {
+            NavigationLink(value: Route.shop) {
+                Text(env.strings("shop")).font(SignifyFont.labelLarge()).foregroundStyle(t.content)
+                    .frame(minHeight: Spacing.touchTarget).padding(.horizontal, Spacing.sm)
+            }
+            .buttonStyle(.plain)
+        }
     }
 }
 

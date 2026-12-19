@@ -93,6 +93,16 @@ enum Spacing {
     static let contentMaxWidth: CGFloat = 600
 }
 
+/// Размеры барса (большая сторона картинки, как на Android).
+enum MascotSize {
+    /// Барс в большой карточке главной.
+    static let hero: CGFloat = 150
+    /// Он же при крупном шрифте (Dynamic Type accessibility): меньше, чтобы тексту и «Продолжить» хватило места.
+    static let heroCompact: CGFloat = 104
+    /// Какую часть ширины барса текст карточки оставляет свободной справа (барс немного заходит на край).
+    static let heroTextInset: CGFloat = 0.8
+}
+
 /// Скругления (Shapes на Android).
 enum Radius { static let xs: CGFloat = 8, sm: CGFloat = 12, md: CGFloat = 20, lg: CGFloat = 28, xl: CGFloat = 36 }
 
@@ -128,6 +138,8 @@ enum SignifyFont {
     static func labelLarge() -> Font { make(17, 800, .headline) }
     static func labelMedium() -> Font { make(13, 800, .footnote) }
     static func labelSmall() -> Font { make(13, 700, .footnote) }
+    /// Высота строки labelMedium при обычном размере шрифта (по ней считаем место под подписи на карте курса).
+    static let labelMediumLineHeight: CGFloat = 18
 
     // Старые имена каркаса.
     static func display() -> Font { displaySmall() }

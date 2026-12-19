@@ -63,8 +63,8 @@ struct OptionCard: View {
                         .background(dark ? SignifyColor.surfaceContainerHigh : SignifyColor.primaryContainer, in: RoundedRectangle(cornerRadius: 14))
                 }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(SignifyFont.titleMedium()).foregroundStyle(textColor)
-                    if let subtitle { Text(subtitle).font(SignifyFont.bodyMedium()).foregroundStyle(SignifyColor.onSurfaceVariant) }
+                    Text(title).font(SignifyFont.titleMedium()).foregroundStyle(textColor).paragraph()
+                    if let subtitle { Text(subtitle).font(SignifyFont.bodyMedium()).foregroundStyle(SignifyColor.onSurfaceVariant).paragraph() }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 switch state {

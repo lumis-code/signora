@@ -97,16 +97,11 @@ struct AchievementUnlockedOverlay: View {
         ZStack {
             Color.black.opacity(0.45).ignoresSafeArea().onTapGesture(perform: onDismiss)
             ZStack {
-                VStack(spacing: Spacing.sm) {
-                    Text(env.strings("ach_unlocked_title")).font(SignifyFont.labelLarge()).foregroundStyle(SignifyColor.onSurfaceVariant)
-                    AchievementBadge(def: def, unlocked: true, progress: 1, size: 112).popIn()
-                    Text(AchievementTexts.title(def, env.strings)).font(SignifyFont.headlineSmall()).multilineTextAlignment(.center)
-                    Text(AchievementTexts.description(def, env.strings)).font(SignifyFont.bodyLarge())
-                        .foregroundStyle(SignifyColor.onSurfaceVariant).multilineTextAlignment(.center)
-                    StatusBadge(text: env.strings("result_xp_value", def.reward), color: SignifyColor.reward)
-                    PrimaryButton(env.strings("action_great"), action: onDismiss).padding(.top, Spacing.xs)
+                // Крупный шрифт на маленьком экране: карточка прокручивается, кнопка не уходит за край.
+                ViewThatFits(in: .vertical) {
+                    card
+                    ScrollView { card }
                 }
-                .padding(Spacing.lg)
                 Confetti(pieces: 40).allowsHitTesting(false)
             }
             .frame(maxWidth: 420)
@@ -117,6 +112,20 @@ struct AchievementUnlockedOverlay: View {
         }
         .transition(.opacity)
         .id(def.id)
+    }
+
+    private var card: some View {
+        VStack(spacing: Spacing.sm) {
+            Text(env.strings("ach_unlocked_title")).font(SignifyFont.labelLarge()).foregroundStyle(SignifyColor.onSurfaceVariant)
+                .multilineTextAlignment(.center).paragraph()
+            AchievementBadge(def: def, unlocked: true, progress: 1, size: 112).popIn()
+            Text(AchievementTexts.title(def, env.strings)).font(SignifyFont.headlineSmall()).multilineTextAlignment(.center).paragraph()
+            Text(AchievementTexts.description(def, env.strings)).font(SignifyFont.bodyLarge())
+                .foregroundStyle(SignifyColor.onSurfaceVariant).multilineTextAlignment(.center).paragraph()
+            StatusBadge(text: env.strings("result_xp_value", def.reward), color: SignifyColor.reward)
+            PrimaryButton(env.strings("action_great"), action: onDismiss).padding(.top, Spacing.xs)
+        }
+        .padding(Spacing.lg)
     }
 }
 
@@ -129,11 +138,11 @@ struct AchievementInlineCard: View {
             AchievementBadge(def: def, unlocked: true, progress: 1, size: 52)
             VStack(alignment: .leading, spacing: 1) {
                 Text(env.strings("ach_new")).font(SignifyFont.labelMedium())
-                Text(AchievementTexts.title(def, env.strings)).font(SignifyFont.titleMedium())
-                Text(AchievementTexts.description(def, env.strings)).font(SignifyFont.bodySmall())
+                Text(AchievementTexts.title(def, env.strings)).font(SignifyFont.titleMedium()).paragraph()
+                Text(AchievementTexts.description(def, env.strings)).font(SignifyFont.bodySmall()).paragraph()
             }
             Spacer(minLength: 0)
-            Text(env.strings("result_xp_value", def.reward)).font(SignifyFont.titleMedium())
+            Text(env.strings("result_xp_value", def.reward)).font(SignifyFont.titleMedium()).fixedSize()
         }
         .foregroundStyle(SignifyColor.onPrimaryContainer)
         .padding(Spacing.md)
@@ -144,11 +153,13 @@ struct AchievementInlineCard: View {
 
 struct AchievementsScreen: View {
     @EnvironmentObject private var env: AppEnvironment
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var opened: AchievementView?
 
     var body: some View {
         let s = env.achievementsState()
-        let columns = [GridItem(.flexible(), spacing: Spacing.sm), GridItem(.flexible(), spacing: Spacing.sm)]
+        // С крупным шрифтом в две колонки названия не влезают — одна колонка.
+        let columns = Array(repeating: GridItem(.flexible(), spacing: Spacing.sm), count: typeSize.isAccessibilitySize ? 1 : 2)
         ScrollView {
             LazyVGrid(columns: columns, spacing: Spacing.sm) {
                 Section {
@@ -159,11 +170,11 @@ struct AchievementsScreen: View {
                     Section {
                         ForEach(inCategory, id: \.def.id) { a in AchievementCard(a: a) { opened = a } }
                     } header: {
-                        HStack {
-                            Text(AchievementTexts.category(category, env.strings)).font(SignifyFont.titleLarge()).accessibilityAddTraits(.isHeader)
-                            Spacer()
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(AchievementTexts.category(category, env.strings)).font(SignifyFont.titleLarge()).paragraph().accessibilityAddTraits(.isHeader)
+                            Spacer(minLength: Spacing.sm)
                             Text(env.strings("n_of_m", inCategory.filter(\.unlocked).count, inCategory.count))
-                                .font(SignifyFont.labelLarge()).foregroundStyle(SignifyColor.onSurfaceVariant)
+                                .font(SignifyFont.labelLarge()).foregroundStyle(SignifyColor.onSurfaceVariant).fixedSize()
                         }
                         .padding(.top, Spacing.md)
                     }
@@ -183,20 +194,38 @@ struct AchievementsScreen: View {
 private struct Summary: View {
     let state: AchievementsState
     @EnvironmentObject private var env: AppEnvironment
+    @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
         let total = state.items.count
         SignifyCard {
-            HStack(spacing: Spacing.sm) {
-                VStack(alignment: .leading, spacing: Spacing.xs) {
-                    Text(env.strings("ach_unlocked_of", state.unlockedCount, total)).font(SignifyFont.headlineSmall())
-                    Text(env.strings("ach_unlocked_label")).font(SignifyFont.bodyLarge()).foregroundStyle(SignifyColor.onSurfaceVariant)
-                    SignifyProgressBar(progress: total == 0 ? 0 : Double(state.unlockedCount) / Double(total), height: 10).padding(.vertical, Spacing.xs)
-                    StatusBadge(text: env.strings("ach_reward_total", state.rewardXp), color: SignifyColor.reward)
+            // С крупным шрифтом барс уходит под текст: строкам и плашке награды нужна вся ширина.
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: Spacing.sm) {
+                    texts(total)
+                    mascot
                 }
-                Spacer(minLength: 0)
-                Mascot(state.unlockedCount > 0 ? .cheer : .reading, size: 96, animated: false)
+            } else {
+                HStack(spacing: Spacing.sm) {
+                    texts(total)
+                    Spacer(minLength: 0)
+                    mascot
+                }
             }
         }
+    }
+
+    private func texts(_ total: Int) -> some View {
+        VStack(alignment: .leading, spacing: Spacing.xs) {
+            Text(env.strings("ach_unlocked_of", state.unlockedCount, total)).font(SignifyFont.headlineSmall()).paragraph()
+            Text(env.strings("ach_unlocked_label")).font(SignifyFont.bodyLarge()).foregroundStyle(SignifyColor.onSurfaceVariant).paragraph()
+            SignifyProgressBar(progress: total == 0 ? 0 : Double(state.unlockedCount) / Double(total), height: 10).padding(.vertical, Spacing.xs)
+            // Плашка с текстом длиннее обычной: можно в две строки.
+            StatusBadge(text: env.strings("ach_reward_total", state.rewardXp), color: SignifyColor.reward, lines: 2)
+        }
+    }
+
+    private var mascot: some View {
+        Mascot(state.unlockedCount > 0 ? .cheer : .reading, size: 96, animated: false)
     }
 }
 
@@ -217,9 +246,11 @@ private struct AchievementCard: View {
         let title = AchievementTexts.title(a.def, env.strings)
         let content = VStack(spacing: Spacing.sm) {
             AchievementBadge(def: a.def, unlocked: a.unlocked, progress: a.target == 0 ? 0 : Double(a.progress) / Double(a.target))
-            Text(title).font(SignifyFont.titleSmall()).multilineTextAlignment(.center).lineLimit(2, reservesSpace: true)
+            // Две строки с запасом: карточки в ряду одной высоты; длинное название уменьшается, а не обрезается.
+            Text(title).font(SignifyFont.titleSmall()).multilineTextAlignment(.center).lineLimit(2, reservesSpace: true).minimumScaleFactor(0.7)
                 .foregroundStyle(a.unlocked || a.started ? SignifyColor.onSurface : SignifyColor.onSurfaceVariant)
             Text(a.unlocked ? env.strings("result_xp_value", a.def.reward) : statusText).font(SignifyFont.labelMedium())
+                .lineLimit(1).minimumScaleFactor(0.7)
                 .foregroundStyle(a.unlocked ? SignifyColor.success : SignifyColor.onSurfaceVariant)
         }
         .padding(Spacing.md).frame(maxWidth: .infinity)
@@ -252,9 +283,9 @@ private struct AchievementDetails: View {
     var body: some View {
         let progress = a.target == 0 ? 0 : Double(a.progress) / Double(a.target)
         AchievementBadge(def: a.def, unlocked: a.unlocked, progress: progress, size: 104)
-        Text(AchievementTexts.title(a.def, env.strings)).font(SignifyFont.headlineSmall()).multilineTextAlignment(.center)
+        Text(AchievementTexts.title(a.def, env.strings)).font(SignifyFont.headlineSmall()).multilineTextAlignment(.center).paragraph()
         Text(AchievementTexts.description(a.def, env.strings)).font(SignifyFont.bodyLarge())
-            .foregroundStyle(SignifyColor.onSurfaceVariant).multilineTextAlignment(.center)
+            .foregroundStyle(SignifyColor.onSurfaceVariant).multilineTextAlignment(.center).paragraph()
         if let ms = a.unlockedAtMs {
             Text(env.strings("ach_unlocked_on", formatDate(ms))).font(SignifyFont.bodySmall())
         } else {

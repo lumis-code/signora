@@ -9,6 +9,8 @@ private let checkpointEvery = 4
 private let rowHeight: CGFloat = 104
 private let nodeSize: CGFloat = 76
 private let currentNodeSize: CGFloat = 88
+/// Ширина подписи под узлом: длинное название уменьшается, а не уходит за край экрана.
+private let nodeLabelWidth: CGFloat = nodeSize * 2
 
 private enum PathEntry: Identifiable {
     case banner(ModuleItem)
@@ -117,10 +119,12 @@ private struct PathRow<Node: View>: View {
     let pos: Int, first: Bool, last: Bool, amplitude: CGFloat, roadDone: Bool
     var tall = false
     @ViewBuilder var node: () -> Node
+    /// Подпись под узлом растёт со шрифтом (labelMedium — стиль footnote); строка тропы растёт на разницу.
+    @ScaledMetric(relativeTo: .footnote) private var labelHeight: CGFloat = SignifyFont.labelMediumLineHeight
 
     var body: some View {
         let x = wave(pos)
-        let h = tall ? rowHeight + 56 : rowHeight
+        let h = (tall ? rowHeight + 56 : rowHeight) + max(labelHeight - SignifyFont.labelMediumLineHeight, 0)
         ZStack {
             Canvas { ctx, size in
                 let cx = size.width / 2
@@ -208,12 +212,12 @@ private struct ChapterBanner: View {
         let shape = RoundedRectangle(cornerRadius: Radius.lg, style: .continuous)
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text(env.strings("chapter_n", chapter.number)).font(SignifyFont.labelLarge())
-                Spacer()
+                Text(env.strings("chapter_n", chapter.number)).font(SignifyFont.labelLarge()).paragraph()
+                Spacer(minLength: Spacing.sm)
                 if !active { StatusBadge(text: env.strings("soon"), color: fg) }
             }
-            Text(chapter.title).font(SignifyFont.headlineSmall())
-            Text(chapter.description).font(SignifyFont.bodyMedium()).foregroundStyle(fg.opacity(0.85))
+            Text(chapter.title).font(SignifyFont.headlineSmall()).paragraph()
+            Text(chapter.description).font(SignifyFont.bodyMedium()).foregroundStyle(fg.opacity(0.85)).paragraph()
             if active {
                 SignifyProgressBar(progress: chapter.progress, height: 10, color: fg, track: fg.opacity(0.18)).padding(.top, Spacing.sm)
                 Text(env.strings.plural("levels_done_of", count: chapter.lessons.count, chapter.doneCount, chapter.lessons.count))
@@ -263,8 +267,8 @@ private struct SoonBlock: View {
         HStack(spacing: Spacing.sm) {
             Image(systemName: "lock.fill").foregroundStyle(SignifyColor.onSurfaceVariant)
                 .frame(width: 44, height: 44).background(Circle().fill(SignifyColor.surfaceContainerHighest))
-            Text(env.strings("path_chapter_preparing")).font(SignifyFont.bodyMedium()).foregroundStyle(SignifyColor.onSurfaceVariant)
-            Spacer()
+            Text(env.strings("path_chapter_preparing")).font(SignifyFont.bodyMedium()).foregroundStyle(SignifyColor.onSurfaceVariant).paragraph()
+            Spacer(minLength: 0)
         }
         .padding(Spacing.sm)
     }
@@ -316,8 +320,11 @@ private struct LevelNode: View {
             Text(level.letters.isEmpty ? level.title : "\(index + 1) · " + level.letters.map(\.char).joined(separator: " "))
                 .font(SignifyFont.labelMedium())
                 .foregroundStyle(muted ? SignifyColor.onSurfaceVariant : SignifyColor.onSurface)
-                .lineLimit(1).fixedSize()
-                .offset(y: 20)
+                .lineLimit(1).minimumScaleFactor(0.6)
+                .frame(width: nodeLabelWidth)
+                // Верх подписи — сразу под узлом, какой бы высоты ни была строка.
+                .alignmentGuide(.bottom) { $0[.top] }
+                .offset(y: 2)
                 .accessibilityHidden(true)
         }
         .overlay(alignment: .top) {
@@ -402,7 +409,11 @@ private struct CheckpointNode: View {
             .background(shape.fill(face))
             .cardEdge(shape, edge: face.mixed(with: .black, 0.2), depth: 6)
             .overlay(alignment: .bottom) {
-                Text(label).font(SignifyFont.labelMedium()).foregroundStyle(SignifyColor.onSurfaceVariant).lineLimit(1).fixedSize().offset(y: 20)
+                Text(label).font(SignifyFont.labelMedium()).foregroundStyle(SignifyColor.onSurfaceVariant)
+                    .lineLimit(1).minimumScaleFactor(0.6)
+                    .frame(width: nodeLabelWidth)
+                    .alignmentGuide(.bottom) { $0[.top] }
+                    .offset(y: 2)
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(env.strings.plural(reached ? "checkpoint_cd_reached" : "checkpoint_cd_ahead", count: afterLevels, label, afterLevels))

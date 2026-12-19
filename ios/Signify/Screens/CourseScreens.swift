@@ -13,7 +13,7 @@ struct CourseScreen: View {
                 LearningPath(modules: data.modules) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(env.strings("tab_course")).font(SignifyFont.headlineMedium()).accessibilityAddTraits(.isHeader)
-                        Text(signLanguageTitle(data.profile.languageCode, env)).foregroundStyle(SignifyColor.onSurfaceVariant)
+                        Text(signLanguageTitle(data.profile.languageCode, env)).foregroundStyle(SignifyColor.onSurfaceVariant).paragraph()
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.top, Spacing.md)
@@ -76,16 +76,16 @@ private struct LevelContent: View {
             VStack(spacing: Spacing.md) {
                 Mascot(comingSoon || locked ? .sleeping : done ? .cheer : .hello, size: comingSoon || locked ? 200 : 140)
                 Text(env.strings("level_n", index + 1)).font(SignifyFont.labelLarge()).foregroundStyle(SignifyColor.onSurfaceVariant)
-                Text(level.title).font(SignifyFont.displaySmall()).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader)
+                Text(level.title).font(SignifyFont.displaySmall()).multilineTextAlignment(.center).paragraph().accessibilityAddTraits(.isHeader)
                 if !level.letters.isEmpty { LettersRow(level: level) }
                 if locked {
                     StatusBadge(text: env.strings("level_closed_badge"), color: SignifyColor.onSurfaceVariant)
                     Text(env.strings(index == 0 ? "level_opens_after_abv" : "level_opens_after_previous"))
-                        .font(SignifyFont.bodyLarge()).multilineTextAlignment(.center).foregroundStyle(SignifyColor.onSurfaceVariant)
+                        .font(SignifyFont.bodyLarge()).multilineTextAlignment(.center).foregroundStyle(SignifyColor.onSurfaceVariant).paragraph()
                 } else if comingSoon {
                     StatusBadge(text: env.strings("in_development"), color: SignifyColor.onSurfaceVariant)
                     Text(env.strings(level.letters.isEmpty ? "level_preparing" : "level_letters_preparing"))
-                        .font(SignifyFont.bodyLarge()).multilineTextAlignment(.center).foregroundStyle(SignifyColor.onSurfaceVariant)
+                        .font(SignifyFont.bodyLarge()).multilineTextAlignment(.center).foregroundStyle(SignifyColor.onSurfaceVariant).paragraph()
                 } else {
                     if done { StatusBadge(text: env.strings("level_done"), color: SignifyColor.success) }
                     // Бонус за первый уровень главы 2: x2 XP за первое прохождение.
@@ -95,7 +95,7 @@ private struct LevelContent: View {
                     SignifyCard {
                         if let goal = level.goal {
                             Text(env.strings("level_goal")).font(SignifyFont.labelLarge()).foregroundStyle(SignifyColor.onSurfaceVariant)
-                            Text(goal).font(SignifyFont.titleMedium()).padding(.bottom, Spacing.md)
+                            Text(goal).font(SignifyFont.titleMedium()).paragraph().padding(.bottom, Spacing.md)
                         }
                         HStack(alignment: .top) {
                             InfoCell(label: env.strings("level_tasks"), value: "\(lesson?.exercises.count ?? 0)")
@@ -109,16 +109,16 @@ private struct LevelContent: View {
                     }
                     if lesson?.mock == true { StatusBadge(text: env.strings("demo"), color: SignifyColor.warning) }
                     if !level.letters.isEmpty {
-                        Text(env.strings("level_one_lesson")).font(SignifyFont.bodyMedium()).multilineTextAlignment(.center)
+                        Text(env.strings("level_one_lesson")).font(SignifyFont.bodyMedium()).multilineTextAlignment(.center).paragraph()
                     }
                     if level.partial {
-                        Text(env.strings("level_partial_note")).font(SignifyFont.bodyMedium()).multilineTextAlignment(.center)
+                        Text(env.strings("level_partial_note")).font(SignifyFont.bodyMedium()).multilineTextAlignment(.center).paragraph()
                             .foregroundStyle(SignifyColor.onSurfaceVariant)
                     }
                     PrimaryButton(env.strings(done ? "level_again" : "level_start")) { env.openLesson = LessonLaunch(id: level.id) }
                         .disabled(lesson == nil)
                     if done {
-                        Text(env.strings("level_replay_no_xp")).font(SignifyFont.bodySmall()).multilineTextAlignment(.center)
+                        Text(env.strings("level_replay_no_xp")).font(SignifyFont.bodySmall()).multilineTextAlignment(.center).paragraph()
                             .foregroundStyle(SignifyColor.onSurfaceVariant)
                     }
                 }
@@ -142,11 +142,12 @@ private struct LettersRow: View {
                 VStack(spacing: 4) {
                     Text(l.char).font(SignifyFont.headlineMedium())
                         .foregroundStyle(l.ready ? SignifyColor.onPrimaryContainer : SignifyColor.onSurfaceVariant)
+                        .lineLimit(1).minimumScaleFactor(0.5)
                         .frame(width: 64, height: 64)
                         .background(RoundedRectangle(cornerRadius: Radius.md).fill(l.ready ? SignifyColor.primaryContainer : SignifyColor.surfaceContainerHighest))
                     StatusBadge(text: material, color: l.ready ? SignifyColor.success : SignifyColor.onSurfaceVariant)
                     if l.practised {
-                        Text(practised).font(SignifyFont.labelSmall()).foregroundStyle(SignifyColor.onSurfaceVariant).multilineTextAlignment(.center)
+                        Text(practised).font(SignifyFont.labelSmall()).foregroundStyle(SignifyColor.onSurfaceVariant).multilineTextAlignment(.center).paragraph()
                     }
                 }
                 .frame(width: 104)
@@ -162,8 +163,8 @@ private struct InfoCell: View {
     let value: String
     var body: some View {
         VStack(alignment: .leading) {
-            Text(label).font(SignifyFont.labelLarge()).foregroundStyle(SignifyColor.onSurfaceVariant)
-            Text(value).font(SignifyFont.headlineSmall())
+            Text(label).font(SignifyFont.labelLarge()).foregroundStyle(SignifyColor.onSurfaceVariant).paragraph()
+            Text(value).font(SignifyFont.headlineSmall()).lineLimit(1).minimumScaleFactor(0.6)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

@@ -32,7 +32,7 @@ struct ExerciseContent: View {
 private struct ExerciseTitle: View {
     let text: String
     var body: some View {
-        Text(text).font(SignifyFont.titleLarge()).frame(maxWidth: .infinity, alignment: .leading).accessibilityAddTraits(.isHeader)
+        Text(text).font(SignifyFont.titleLarge()).paragraph().frame(maxWidth: .infinity, alignment: .leading).accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -92,7 +92,7 @@ private struct ChooseSignView: View {
             ExerciseTitle(text: env.strings("ex_choose_title", e.prompt))
             if e.options.allSatisfy({ $0.video == "placeholder" }) {
                 let right = (e.options.firstIndex { $0.signId == e.answerSignId } ?? 0) + 1
-                Text(env.strings("ex_choose_hint", right)).font(SignifyFont.titleMedium()).foregroundStyle(SignifyColor.warning)
+                Text(env.strings("ex_choose_hint", right)).font(SignifyFont.titleMedium()).foregroundStyle(SignifyColor.warning).paragraph()
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             ForEach(Array(e.options.enumerated()), id: \.offset) { i, option in
@@ -148,7 +148,7 @@ private struct PracticeView: View {
         let cameraReady = camera.status == .streaming
         VStack(spacing: Spacing.sm) {
             if let target = e.target, e.word {
-                Text(env.strings("practice_word_title", target)).font(SignifyFont.headlineMedium())
+                Text(env.strings("practice_word_title", target)).font(SignifyFont.headlineMedium()).paragraph()
                     .frame(maxWidth: .infinity, alignment: .leading).accessibilityAddTraits(.isHeader)
             } else if let target = e.target {
                 ExerciseTitle(text: env.strings("practice_letter_title", target))
@@ -156,7 +156,7 @@ private struct PracticeView: View {
             } else {
                 ExerciseTitle(text: env.strings("ex_practice_title"))
             }
-            if let hint = e.hint { Text(hint).foregroundStyle(SignifyColor.onSurfaceVariant).frame(maxWidth: .infinity, alignment: .leading) }
+            if let hint = e.hint { Text(hint).foregroundStyle(SignifyColor.onSurfaceVariant).paragraph().frame(maxWidth: .infinity, alignment: .leading) }
             if e.word { GestureVideoArea(video: e.video == "placeholder" ? nil : e.video, label: e.target ?? "", height: 120) }
             else { SignVideo(video: e.video, label: e.signId, mock: mock, height: 120) }
             // Камера на своём месте. Кадры → camera.onFrame → SignCheck → распознаватель Алихана.
@@ -181,7 +181,7 @@ private struct PracticeView: View {
                 if checking {
                     HStack {
                         ProgressView().tint(SignifyColor.primary)
-                        Text(env.strings("ex_watching")).frame(maxWidth: .infinity, alignment: .leading)
+                        Text(env.strings("ex_watching")).paragraph().frame(maxWidth: .infinity, alignment: .leading)
                         QuietButton(env.strings("action_skip"), action: flow.skipCheck)
                     }
                 } else {

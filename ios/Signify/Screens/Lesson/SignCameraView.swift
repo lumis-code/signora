@@ -103,16 +103,23 @@ struct SignCameraView: View {
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        ZStack {
-            SignifyColor.surfaceContainerHigh
+        Group {
             switch camera.status {
             case .streaming:
-                CameraPreview(session: camera.session).accessibilityLabel(env.strings("camera_preview_cd"))
+                // Кадр камеры — строго квадрат.
+                ZStack {
+                    SignifyColor.surfaceContainerHigh
+                    CameraPreview(session: camera.session).accessibilityLabel(env.strings("camera_preview_cd"))
+                }
+                .aspectRatio(1, contentMode: .fit)
             case .starting:
                 VStack(spacing: Spacing.sm) {
                     ProgressView().tint(SignifyColor.primary)
-                    Text(env.strings("camera_starting")).foregroundStyle(SignifyColor.onSurfaceVariant)
+                    Text(env.strings("camera_starting")).foregroundStyle(SignifyColor.onSurfaceVariant).multilineTextAlignment(.center).paragraph()
                 }
+                .padding(Spacing.md)
+                .frame(maxWidth: .infinity)
+                .minAspectRatio(1)
             case .failed:
                 message(env.strings("camera_failed"), primary: (env.strings("camera_retry"), camera.retry))
             case .noPermission(let blocked):
@@ -122,18 +129,21 @@ struct SignCameraView: View {
                         }) : (env.strings("camera_allow"), camera.requestAccess))
             }
         }
-        .aspectRatio(1, contentMode: .fit)
+        .background(SignifyColor.surfaceContainerHigh)
         .clipShape(RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
         .onAppear(perform: camera.start)
         .onDisappear(perform: camera.stop)
     }
 
+    /// Сообщение с действиями. Не ниже квадрата, а с крупным шрифтом блок растёт, и кнопки не обрезаются.
     private func message(_ text: String, primary: (String, () -> Void)) -> some View {
         VStack(spacing: Spacing.sm) {
-            Text(text).multilineTextAlignment(.center).foregroundStyle(SignifyColor.onSurface)
+            Text(text).multilineTextAlignment(.center).foregroundStyle(SignifyColor.onSurface).paragraph()
             PrimaryButton(primary.0, action: primary.1)
             if let onSkip { QuietButton(env.strings("camera_skip_task"), action: onSkip) }
         }
         .padding(Spacing.md)
+        .frame(maxWidth: .infinity)
+        .minAspectRatio(1)
     }
 }

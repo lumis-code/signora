@@ -2,6 +2,14 @@ import SignifyCore
 import SignifyData
 import SwiftUI
 
+extension MascotPose {
+    /// Барс на итоге урока, как ResultScreen на Android: ни одной ошибки в проверенных ответах — «в восторге»
+    /// (решение 2026-12-03), иначе радуется. Без проверенных ответов (только тренировка) хвалить «без ошибок» не за что.
+    static func forResult(graded: Int, mistakes: Int) -> MascotPose {
+        graded > 0 && mistakes == 0 ? .mindBlown : .cheer
+    }
+}
+
 /// Итог урока (ResultScreen на Android): барс, «+XP», точность, время, стикеры, статистика, достижения, ошибки.
 struct ResultView: View {
     let state: LessonFlow.Finished
@@ -14,30 +22,29 @@ struct ResultView: View {
         let level = state.isReview ? nil : state.lesson.level
         let vocab = state.isReview ? nil : state.lesson.vocabulary
         let minutes = max((r.finishedAtMs - r.startedAtMs) / 60_000, 1)
-        let perfect = r.graded > 0 && r.mistakes.isEmpty
         ZStack {
             ScrollView {
                 VStack(spacing: Spacing.md) {
-                    Mascot(perfect ? .mindBlown : .cheer, size: 200).padding(.top, Spacing.md)
+                    Mascot(.forResult(graded: r.graded, mistakes: r.mistakes.count), size: 200).padding(.top, Spacing.md)
                     Text(state.isReview ? env.strings("result_review_done")
                          : level.map { env.strings("result_level_n_done", $0.number) }
                          ?? vocab.map { env.strings("result_level_n_done", $0.number) }
                          ?? env.strings("result_level_done"))
-                        .font(SignifyFont.headlineMedium()).multilineTextAlignment(.center)
+                        .font(SignifyFont.headlineMedium()).multilineTextAlignment(.center).paragraph()
                     Text(level?.letters.map(\.char).joined(separator: " · ") ?? state.lesson.title)
                         .font(level != nil ? SignifyFont.headlineSmall() : SignifyFont.titleMedium())
-                        .foregroundStyle(SignifyColor.onSurfaceVariant)
+                        .foregroundStyle(SignifyColor.onSurfaceVariant).multilineTextAlignment(.center).paragraph()
                     if let award = state.award {
                         // «+20 XP» выпрыгивает с отскоком (повторы дают меньше).
-                        Text(env.strings("result_xp_value", award.xp)).font(SignifyFont.displaySmall()).lineLimit(1).popIn()
+                        Text(env.strings("result_xp_value", award.xp)).font(SignifyFont.displaySmall()).lineLimit(1).minimumScaleFactor(0.6).popIn()
                     }
-                    HStack(spacing: Spacing.sm) {
+                    HStack(alignment: .top, spacing: Spacing.sm) {
                         if r.graded > 0 { ResultStat(label: env.strings("result_accuracy"), value: env.strings("percent", Int(r.accuracy * 100))) }
                         ResultStat(label: env.strings("result_time"), value: env.strings("minutes_short", Int(minutes)))
                     }
                     if state.award?.kind == .replay {
                         Text(env.strings("result_replay_none")).font(SignifyFont.bodyMedium()).foregroundStyle(SignifyColor.onSurfaceVariant)
-                            .multilineTextAlignment(.center)
+                            .multilineTextAlignment(.center).paragraph()
                     } else if state.award?.kind == .first && state.xpMultiplier > 1 {
                         StatusBadge(text: env.strings("result_xp_bonus", state.xpMultiplier), color: SignifyColor.warning)
                     }
@@ -54,15 +61,17 @@ struct ResultView: View {
                                     newGestures: vocab.flatMap { $0.words.isEmpty ? nil : $0.words.filter(\.isNew).count },
                                     gestureCheckNote: vocab != nil && r.graded == 0)
                     ForEach(state.newAchievements, id: \.id) { AchievementInlineCard(def: $0) }
-                    if !r.newSignIds.isEmpty { Text(env.strings("result_new_signs", r.newSignIds.count)).font(SignifyFont.titleMedium()) }
+                    if !r.newSignIds.isEmpty {
+                        Text(env.strings("result_new_signs", r.newSignIds.count)).font(SignifyFont.titleMedium()).multilineTextAlignment(.center).paragraph()
+                    }
                     if !r.mistakes.isEmpty {
                         SignifyCard {
                             HStack {
                                 VStack(alignment: .leading) {
-                                    Text(env.strings("result_mistakes", r.mistakes.count)).font(SignifyFont.titleMedium())
-                                    Text(env.strings("result_review_hint")).foregroundStyle(SignifyColor.onSurfaceVariant)
+                                    Text(env.strings("result_mistakes", r.mistakes.count)).font(SignifyFont.titleMedium()).paragraph()
+                                    Text(env.strings("result_review_hint")).foregroundStyle(SignifyColor.onSurfaceVariant).paragraph()
                                 }
-                                Spacer()
+                                .frame(maxWidth: .infinity, alignment: .leading)
                                 Mascot(.finger, size: 72, animated: false)
                             }
                         }
@@ -82,7 +91,7 @@ private struct ResultStat: View {
     var body: some View {
         SignifyCard {
             Text(label).font(SignifyFont.labelMedium()).foregroundStyle(SignifyColor.onSurfaceVariant)
-            Text(value).font(SignifyFont.titleLarge())
+            Text(value).font(SignifyFont.titleLarge()).lineLimit(1).minimumScaleFactor(0.6)
         }
     }
 }
@@ -94,6 +103,8 @@ private struct LessonStatsCard: View {
     var newGestures: Int? = nil
     var gestureCheckNote = false
     @EnvironmentObject private var env: AppEnvironment
+    /// Плитка буквы растёт вместе со шрифтом.
+    @ScaledMetric(relativeTo: .headline) private var letterBox: CGFloat = 36
 
     var body: some View {
         SignifyCard {
@@ -111,43 +122,46 @@ private struct LessonStatsCard: View {
             if !result.words.isEmpty { StatRow(label: env.strings("stats_words_practised"), value: "\(result.words.count)") }
             StatRow(label: env.strings("result_xp"), value: xpText)
             if gestureCheckNote {
-                Text(env.strings("stats_gesture_check_note")).font(SignifyFont.bodySmall()).foregroundStyle(SignifyColor.onSurfaceVariant).padding(.top, Spacing.xs)
+                Text(env.strings("stats_gesture_check_note")).font(SignifyFont.bodySmall()).foregroundStyle(SignifyColor.onSurfaceVariant).paragraph()
+                    .padding(.top, Spacing.xs)
             }
             if !result.words.isEmpty {
                 Divider().padding(.vertical, Spacing.sm)
                 ForEach(Array(result.words.enumerated()), id: \.offset) { _, w in
                     let detail = env.strings("stats_letter_questions", w.correctFirstTry, w.questions)
                     let mark = env.strings(w.needsPractice ? "stats_word_needs_practice" : "stats_word_first_try")
-                    HStack {
+                    // Слово и плашка в ряд; длинная плашка (крупный шрифт, узкий экран) уходит под слово.
+                    AdaptiveStack(spacing: Spacing.sm) {
                         VStack(alignment: .leading) {
                             Text(w.word).font(SignifyFont.titleMedium())
                             Text(detail).font(SignifyFont.bodySmall()).foregroundStyle(SignifyColor.onSurfaceVariant)
                         }
-                        Spacer()
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         StatusBadge(text: mark, color: w.needsPractice ? SignifyColor.warning : SignifyColor.success)
                     }
                     .padding(.vertical, 4)
                     .accessibilityElement(children: .ignore).accessibilityLabel("\(w.word): \(detail), \(mark)")
                 }
-                Text(env.strings("stats_note_ai")).font(SignifyFont.bodySmall()).foregroundStyle(SignifyColor.onSurfaceVariant).padding(.top, Spacing.xs)
+                Text(env.strings("stats_note_ai")).font(SignifyFont.bodySmall()).foregroundStyle(SignifyColor.onSurfaceVariant).paragraph()
+                    .padding(.top, Spacing.xs)
             }
             if !result.letters.isEmpty {
                 Divider().padding(.vertical, Spacing.sm)
                 ForEach(Array(result.letters.enumerated()), id: \.offset) { _, l in
                     let detail = letterDetail(l)
                     HStack(spacing: Spacing.sm) {
-                        Text(l.char).font(SignifyFont.titleMedium())
+                        Text(l.char).font(SignifyFont.titleMedium()).lineLimit(1).minimumScaleFactor(0.5)
                             .foregroundStyle(l.available ? SignifyColor.onPrimaryContainer : SignifyColor.onSurfaceVariant)
-                            .frame(width: 36, height: 36)
+                            .frame(width: letterBox, height: letterBox)
                             .background(RoundedRectangle(cornerRadius: Radius.sm).fill(l.available ? SignifyColor.primaryContainer : SignifyColor.surfaceContainerHighest))
-                        Text(detail).foregroundStyle(l.available ? SignifyColor.onSurface : SignifyColor.onSurfaceVariant)
-                        Spacer()
+                        Text(detail).foregroundStyle(l.available ? SignifyColor.onSurface : SignifyColor.onSurfaceVariant).paragraph()
+                        Spacer(minLength: 0)
                     }
                     .padding(.vertical, 4)
                     .accessibilityElement(children: .ignore).accessibilityLabel("\(l.char): \(detail)")
                 }
                 Text(env.strings(result.letters.contains(where: \.aiVerified) ? "stats_note_ai" : "stats_note"))
-                    .font(SignifyFont.bodySmall()).foregroundStyle(SignifyColor.onSurfaceVariant).padding(.top, Spacing.xs)
+                    .font(SignifyFont.bodySmall()).foregroundStyle(SignifyColor.onSurfaceVariant).paragraph().padding(.top, Spacing.xs)
             }
         }
     }
@@ -165,10 +179,10 @@ private struct LessonStatsCard: View {
 private struct StatRow: View {
     let label: String, value: String
     var body: some View {
-        HStack {
-            Text(label).foregroundStyle(SignifyColor.onSurfaceVariant)
-            Spacer()
-            Text(value).font(SignifyFont.titleMedium())
+        HStack(alignment: .firstTextBaseline) {
+            Text(label).foregroundStyle(SignifyColor.onSurfaceVariant).paragraph()
+            Spacer(minLength: Spacing.sm)
+            Text(value).font(SignifyFont.titleMedium()).fixedSize()
         }
         .padding(.vertical, 3)
         .accessibilityElement(children: .combine)
@@ -189,10 +203,10 @@ struct ChapterUnlockedView: View {
                     Text(env.strings("chapter_unlocked_title")).font(SignifyFont.headlineMedium()).multilineTextAlignment(.center)
                         .accessibilityAddTraits(.isHeader)
                     Text(env.strings("chapter_unlocked_subtitle")).font(SignifyFont.titleMedium()).foregroundStyle(SignifyColor.onSurfaceVariant)
-                        .multilineTextAlignment(.center)
+                        .multilineTextAlignment(.center).paragraph()
                     SignVideo(video: LetterMaterials.placeholder, label: env.strings("chapter_unlocked_teaser_word"),
                               noVideoHint: env.strings("chapter_unlocked_teaser_word"))
-                    Text(env.strings("chapter_unlocked_teaser")).font(SignifyFont.titleMedium()).multilineTextAlignment(.center)
+                    Text(env.strings("chapter_unlocked_teaser")).font(SignifyFont.titleMedium()).multilineTextAlignment(.center).paragraph()
                     StatusBadge(text: env.strings("result_xp_bonus", ChapterGate.firstWordsXpMultiplier), color: SignifyColor.warning)
                     PrimaryButton(env.strings("chapter_unlocked_learn"), action: onLearnWord).padding(.top, Spacing.md)
                     QuietButton(env.strings("chapter_unlocked_letters"), action: onContinueLetters)

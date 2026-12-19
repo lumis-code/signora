@@ -11,13 +11,16 @@ extension View {
                     Color.black.opacity(0.45).ignoresSafeArea()
                         .onTapGesture(perform: onDismiss)
                         .transition(.opacity)
-                    VStack(spacing: Spacing.sm) { content() }
-                        .padding(Spacing.lg)
-                        .frame(maxWidth: 420)
-                        .background(RoundedRectangle(cornerRadius: Radius.xl, style: .continuous).fill(SignifyColor.surfaceContainer))
-                        .padding(Spacing.lg)
-                        .transition(.scale(scale: 0.9).combined(with: .opacity))
-                        .accessibilityAddTraits(.isModal)
+                    // Крупный шрифт на маленьком экране: диалог прокручивается, кнопки не уходят за край.
+                    ViewThatFits(in: .vertical) {
+                        VStack(spacing: Spacing.sm) { content() }.padding(Spacing.lg)
+                        ScrollView { VStack(spacing: Spacing.sm) { content() }.padding(Spacing.lg) }
+                    }
+                    .frame(maxWidth: 420)
+                    .background(RoundedRectangle(cornerRadius: Radius.xl, style: .continuous).fill(SignifyColor.surfaceContainer))
+                    .padding(Spacing.lg)
+                    .transition(.scale(scale: 0.9).combined(with: .opacity))
+                    .accessibilityAddTraits(.isModal)
                 }
             }
             .animation(.spring(response: 0.3, dampingFraction: 0.85), value: isPresented)
@@ -38,7 +41,9 @@ struct SignifyDialogContent: View {
     var body: some View {
         if let pose { Mascot(pose, size: 110, animated: false) }
         Text(title).font(SignifyFont.headlineSmall()).multilineTextAlignment(.center)
+            .paragraph()
         Text(text).font(SignifyFont.bodyLarge()).foregroundStyle(SignifyColor.onSurfaceVariant).multilineTextAlignment(.center)
+            .paragraph()
         PrimaryButton(dismiss, action: onDismiss).padding(.top, Spacing.sm)
         if !confirm.isEmpty { QuietButton(confirm, action: onConfirm) }
     }
@@ -74,6 +79,7 @@ struct Sticker: View {
         let inner = RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
         Text(char)
             .font(SignifyFont.make(size * 0.46, 800, .title2))
+            .lineLimit(1).minimumScaleFactor(0.5)
             .foregroundStyle(collected ? colors.1 : SignifyColor.onSurfaceVariant)
             .frame(width: size, height: size)
             .background {
@@ -98,10 +104,10 @@ struct StickerAlbum: View {
     var body: some View {
         let got = slots.filter(\.collected).count
         SignifyCard {
-            HStack {
+            HStack(alignment: .firstTextBaseline) {
                 Text(env.strings("stickers_album")).font(SignifyFont.titleMedium())
                 Spacer()
-                Text(env.strings("stickers_count", got, slots.count)).font(SignifyFont.titleMedium())
+                Text(env.strings("stickers_count", got, slots.count)).font(SignifyFont.titleMedium()).fixedSize()
             }
             .padding(.bottom, Spacing.sm)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 52, maximum: 52), spacing: 10)], alignment: .leading, spacing: 10) {

@@ -45,7 +45,7 @@ struct ShopScreen: View {
         }
         .signifyDialog(isPresented: message != nil, onDismiss: { message = nil }) {
             if let message {
-                Text(messageText(message)).font(SignifyFont.titleMedium()).multilineTextAlignment(.center)
+                Text(messageText(message)).font(SignifyFont.titleMedium()).multilineTextAlignment(.center).paragraph()
                 PrimaryButton(env.strings("action_ok")) { self.message = nil }.padding(.top, Spacing.sm)
             }
         }
@@ -76,9 +76,9 @@ struct ShopScreen: View {
     @ViewBuilder private func confirmContent(_ p: Pending, balance: Int) -> some View {
         ItemPreview(look: p.item.look, size: 72)
         Text(env.strings("shop_confirm_title", ShopTexts.title(p.item, env.strings)))
-            .font(SignifyFont.headlineSmall()).multilineTextAlignment(.center)
+            .font(SignifyFont.headlineSmall()).multilineTextAlignment(.center).paragraph()
         Text(env.strings("shop_confirm_text", p.item.price, max(balance - p.item.price, 0)))
-            .font(SignifyFont.bodyLarge()).foregroundStyle(SignifyColor.onSurfaceVariant).multilineTextAlignment(.center)
+            .font(SignifyFont.bodyLarge()).foregroundStyle(SignifyColor.onSurfaceVariant).multilineTextAlignment(.center).paragraph()
         PrimaryButton(p.busy ? env.strings("shop_buying") : env.strings("shop_yes_buy"), action: confirm)
             .disabled(p.busy).padding(.top, Spacing.sm)
         QuietButton(env.strings("action_cancel"), action: cancel)
@@ -107,20 +107,38 @@ private struct BalanceCard: View {
     @EnvironmentObject private var env: AppEnvironment
     var body: some View {
         SignifyCard {
-            HStack(spacing: Spacing.sm) {
-                Image(systemName: "star.fill").font(.system(size: 28)).foregroundStyle(SignifyColor.reward).accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("\(wallet.balance) XP").font(SignifyFont.headlineSmall())
-                    Text(env.strings("shop_can_spend")).font(SignifyFont.bodyMedium()).foregroundStyle(SignifyColor.onSurfaceVariant)
+            // Звезда, баланс и заморозки в ряд; не помещается (крупный шрифт) — заморозки уходят под баланс.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Spacing.sm) {
+                    star
+                    balance
+                    Spacer(minLength: 0)
+                    FreezePill(freezes: wallet.freezes)
                 }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(env.strings("shop_balance_cd", wallet.balance))
-                Spacer(minLength: 0)
-                FreezePill(freezes: wallet.freezes)
+                VStack(alignment: .leading, spacing: Spacing.sm) {
+                    HStack(alignment: .firstTextBaseline, spacing: Spacing.sm) {
+                        star
+                        balance
+                    }
+                    FreezePill(freezes: wallet.freezes)
+                }
             }
             Text(env.strings("shop_note", wallet.earnedXp)).font(SignifyFont.bodySmall())
-                .foregroundStyle(SignifyColor.onSurfaceVariant).padding(.top, Spacing.sm)
+                .foregroundStyle(SignifyColor.onSurfaceVariant).paragraph().padding(.top, Spacing.sm)
         }
+    }
+
+    private var star: some View {
+        Image(systemName: "star.fill").font(.system(size: 28)).foregroundStyle(SignifyColor.reward).accessibilityHidden(true)
+    }
+
+    private var balance: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("\(wallet.balance) XP").font(SignifyFont.headlineSmall()).lineLimit(1).minimumScaleFactor(0.6)
+            Text(env.strings("shop_can_spend")).font(SignifyFont.bodyMedium()).foregroundStyle(SignifyColor.onSurfaceVariant).paragraph()
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(env.strings("shop_balance_cd", wallet.balance))
     }
 }
 
@@ -145,15 +163,16 @@ private struct ItemRow: View {
                     ItemPreview(look: item.look)
                 }
                 VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 6) {
-                        Text(ShopTexts.title(item, env.strings)).font(SignifyFont.titleMedium())
+                    // Название и «Редкий» в ряд, а если тесно — плашка под названием.
+                    AdaptiveStack(spacing: 6) {
+                        Text(ShopTexts.title(item, env.strings)).font(SignifyFont.titleMedium()).paragraph()
                         if item.rare { StatusBadge(text: env.strings("shop_rare"), color: SignifyColor.warning) }
                     }
                     Text(ShopTexts.description(item, env.strings)).font(SignifyFont.bodyMedium())
                         .foregroundStyle(SignifyColor.onSurfaceVariant).fixedSize(horizontal: false, vertical: true)
                     if item.id == Shop.freezeId {
                         Text(wallet.freezes == 0 ? env.strings("shop_freeze_none") : env.strings("shop_freeze_stock", wallet.freezes, Shop.freezeMax))
-                            .font(SignifyFont.labelMedium())
+                            .font(SignifyFont.labelMedium()).paragraph()
                             .foregroundStyle(wallet.freezes == 0 ? SignifyColor.error : SignifyColor.freeze)
                     }
                 }
@@ -161,9 +180,9 @@ private struct ItemRow: View {
             }
             Group {
                 if item.comingSoon {
-                    HStack(spacing: Spacing.sm) {
+                    AdaptiveStack(spacing: Spacing.sm) {
                         StatusBadge(text: env.strings("soon"), color: SignifyColor.onSurfaceVariant)
-                        Text(env.strings("shop_drawing")).font(SignifyFont.bodySmall()).foregroundStyle(SignifyColor.onSurfaceVariant)
+                        Text(env.strings("shop_drawing")).font(SignifyFont.bodySmall()).foregroundStyle(SignifyColor.onSurfaceVariant).paragraph()
                     }
                 } else if equipped {
                     SecondaryButton(env.strings("shop_unequip"), action: onUnequip)
@@ -186,9 +205,10 @@ private struct ItemRow: View {
 private struct InfoLine: View {
     let text: String
     var body: some View {
-        HStack(spacing: 6) {
+        // Звезда на уровне первой строки, даже если текст перенёсся.
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
             Image(systemName: "star.fill").font(.system(size: 15)).foregroundStyle(SignifyColor.reward).accessibilityHidden(true)
-            Text(text).font(SignifyFont.labelLarge()).foregroundStyle(SignifyColor.onSurfaceVariant)
+            Text(text).font(SignifyFont.labelLarge()).foregroundStyle(SignifyColor.onSurfaceVariant).paragraph()
         }
         .padding(.vertical, 4)
     }

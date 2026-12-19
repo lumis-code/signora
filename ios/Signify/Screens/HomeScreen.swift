@@ -72,7 +72,9 @@ private struct Greeting: View {
                 .font(SignifyFont.headlineMedium())
                 .accessibilityAddTraits(.isHeader)
             HStack(spacing: Spacing.sm) {
+                // Название языка — короткая метка: не больше двух строк, рядом остаётся место плашке «ДЕМО».
                 Text(signLanguageTitle(data.profile.languageCode, env)).font(SignifyFont.bodyLarge()).foregroundStyle(SignifyColor.onSurfaceVariant)
+                    .lineLimit(2).minimumScaleFactor(0.7)
                 if data.course.mock { MockBadge() }
             }
         }
@@ -83,17 +85,28 @@ private struct Greeting: View {
 private struct HeroCard: View {
     let data: LearningOverview
     @EnvironmentObject private var env: AppEnvironment
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let chapter = data.currentChapter
         let next = data.nextLesson
         let levelIndex = next.flatMap { data.locate($0.id)?.1 } ?? 0
         let shape = RoundedRectangle(cornerRadius: Radius.xl, style: .continuous)
+        // С крупным шрифтом барс меньше: тексту остаётся больше места, кнопка «Продолжить» помещается на экран SE.
+        let big = typeSize.isAccessibilitySize
+        let mascotSize = big ? MascotSize.heroCompact : MascotSize.hero
+        // Место справа под барса: текст под картинку не заходит.
+        let mascotSpace = mascotSize * MascotSize.heroTextInset
+        let inset = big ? Spacing.md : Spacing.lg
         ZStack(alignment: .topTrailing) {
             VStack(alignment: .leading, spacing: 0) {
                 if let chapter {
+                    // Короткая метка: одна строка, с крупным шрифтом уменьшается, а не обрезается.
                     Text(env.strings("chapter_n_title", chapter.number, chapter.title))
                         .font(SignifyFont.labelLarge()).foregroundStyle(SignifyColor.onHero.opacity(0.85))
+                        .lineLimit(1).minimumScaleFactor(0.5)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.trailing, mascotSpace)
                 }
                 Text(next != nil ? env.strings("home_level_n_title", levelIndex + 1, next!.title) : env.strings("home_new_levels_soon"))
                     .font(SignifyFont.headlineMedium())
@@ -101,28 +114,28 @@ private struct HeroCard: View {
                     .lineLimit(2).minimumScaleFactor(0.6)
                     .padding(.top, 6)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.trailing, 120)
+                    .padding(.trailing, mascotSpace)
                 if let chapter {
                     SignifyProgressBar(progress: chapter.progress, height: 10, color: SignifyColor.onHero, track: SignifyColor.onHero.opacity(0.2))
-                        .padding(.top, Spacing.md).padding(.trailing, 120)
+                        .padding(.top, Spacing.md).padding(.trailing, mascotSpace)
                     Text(env.strings.plural("levels_done_of", count: chapter.lessons.count, chapter.doneCount, chapter.lessons.count))
                         .font(SignifyFont.bodySmall()).padding(.top, 4)
                 }
                 if let next {
                     NavigationLink(value: Route.level(next.id)) { Text(env.strings("action_continue")) }
                         .buttonStyle(ChunkyStyle(face: SignifyColor.heroButton, content: SignifyColor.onHero, edge: SignifyColor.primaryEdge))
-                        .padding(.top, Spacing.lg)
+                        .padding(.top, inset)
                 } else if let chapter {
                     NavigationLink(value: Route.chapter(chapter.id)) { Text(env.strings("home_open_chapter")) }
                         .buttonStyle(ChunkyStyle(face: SignifyColor.heroButton, content: SignifyColor.onHero, edge: SignifyColor.primaryEdge))
-                        .padding(.top, Spacing.lg)
+                        .padding(.top, inset)
                 }
             }
             .foregroundStyle(SignifyColor.onHero)
-            .padding(Spacing.lg)
+            .padding(inset)
             .background(shape.fill(SignifyColor.hero))
             .cardEdge(shape, edge: SignifyColor.primaryEdge, depth: 6)
-            Mascot(next != nil ? .reading : .sleeping, size: 150)
+            Mascot(next != nil ? .reading : .sleeping, size: mascotSize)
                 .offset(x: 8, y: -6)
                 .accessibilityHidden(true)
         }
@@ -140,21 +153,25 @@ private struct StatsRow: View {
                 Text(env.strings("home_daily_goal")).font(SignifyFont.labelLarge()).foregroundStyle(SignifyColor.onSurfaceVariant)
                     .multilineTextAlignment(.center)
                 ProgressRing(progress: data.dailyProgress, size: 72, color: SignifyColor.success) {
-                    Text("\(data.summary.todayMinutes)").font(SignifyFont.titleLarge())
+                    Text("\(data.summary.todayMinutes)").font(SignifyFont.titleLarge()).lineLimit(1).minimumScaleFactor(0.5)
+                        .padding(.horizontal, Spacing.sm)
                 }
                 .padding(.vertical, Spacing.sm)
                 Text(data.dailyGoalReached ? env.strings("home_goal_done") : env.strings("home_of_minutes", data.profile.dailyGoal.minutes))
-                    .font(SignifyFont.bodyMedium())
+                    .font(SignifyFont.bodyMedium()).multilineTextAlignment(.center)
             }
             .frame(maxHeight: .infinity)
             // Серия и заморозки: карточка ведёт в магазин.
             NavigationLink(value: Route.shop) {
                 VStack(spacing: 0) {
                     Text(env.strings("streak")).font(SignifyFont.labelLarge()).foregroundStyle(SignifyColor.onSurfaceVariant)
+                        .multilineTextAlignment(.center)
                     HStack(spacing: 2) {
                         Image(systemName: "flame.fill").foregroundStyle(SignifyColor.reward)
                         Text("\(data.summary.streakDays)").font(SignifyFont.titleLarge()).foregroundStyle(SignifyColor.onSurface)
+                            .lineLimit(1).minimumScaleFactor(0.5)
                     }
+                    .padding(.horizontal, Spacing.sm)
                     .frame(width: 72, height: 72)
                     .background(Circle().fill(SignifyColor.reward.opacity(0.15)))
                     .padding(.vertical, Spacing.sm)

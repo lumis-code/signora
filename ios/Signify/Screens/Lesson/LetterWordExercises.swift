@@ -23,12 +23,23 @@ struct LetterIntroView: View {
             }
             .padding(.vertical, 2)
             IntroCardView(card: cards[page]).id(page).transition(.opacity)
-            HStack(spacing: Spacing.sm) {
-                if page > 0 { SecondaryButton(env.strings("intro_prev")) { withAnimation { page -= 1 } } }
-                PrimaryButton(env.strings(last ? "intro_start" : "intro_next")) { if last { onDone() } else { withAnimation { page += 1 } } }
+            // «Назад» и «Дальше» в ряд; не помещаются (крупный шрифт) — друг под другом, главная сверху.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Spacing.sm) {
+                    if page > 0 { SecondaryButton(env.strings("intro_prev")) { withAnimation { page -= 1 } } }
+                    nextButton(last: last)
+                }
+                VStack(spacing: Spacing.sm) {
+                    nextButton(last: last)
+                    if page > 0 { SecondaryButton(env.strings("intro_prev")) { withAnimation { page -= 1 } } }
+                }
             }
         }
         .animation(.easeInOut(duration: 0.18), value: page)
+    }
+
+    private func nextButton(last: Bool) -> some View {
+        PrimaryButton(env.strings(last ? "intro_start" : "intro_next")) { if last { onDone() } else { withAnimation { page += 1 } } }
     }
 }
 
@@ -41,14 +52,14 @@ private struct IntroCardView: View {
             if card.available {
                 // Видео — только из настоящего урока; пока его нет, честно пишем «скоро появится».
                 SignVideo(video: card.video ?? "placeholder", label: card.char)
-                if let x = card.explanation { SignifyCard { Text(x) } }
+                if let x = card.explanation { SignifyCard { Text(x).paragraph() } }
             } else {
                 SignifyCard {
                     HStack(spacing: Spacing.sm) {
                         Image(systemName: "hourglass").foregroundStyle(SignifyColor.onSurfaceVariant)
                         Text(env.strings("intro_no_material_title")).font(SignifyFont.titleMedium())
                     }
-                    Text(env.strings("intro_no_material_text")).foregroundStyle(SignifyColor.onSurfaceVariant).padding(.top, Spacing.xs)
+                    Text(env.strings("intro_no_material_text")).foregroundStyle(SignifyColor.onSurfaceVariant).paragraph().padding(.top, Spacing.xs)
                 }
             }
         }
@@ -65,23 +76,23 @@ struct MaterialPendingView: View {
         VStack(spacing: Spacing.md) {
             Text(env.strings("pending_title", e.char)).font(SignifyFont.titleLarge()).accessibilityAddTraits(.isHeader)
             BigLetter(char: e.char, available: false)
-            Text(env.strings("pending_text")).multilineTextAlignment(.center).foregroundStyle(SignifyColor.onSurfaceVariant)
+            Text(env.strings("pending_text")).multilineTextAlignment(.center).foregroundStyle(SignifyColor.onSurfaceVariant).paragraph()
             PrimaryButton(env.strings("pending_next"), action: onNext)
         }
         .frame(maxWidth: .infinity)
     }
 }
 
-/// «Новый жест»: слово крупно, под ним место для видео жеста.
+/// «Новый жест»: слово крупно, под ним видео жеста. Видео ещё нет — заглушка с подписью «Обучающее видео скоро появится».
 struct WordIntroView: View {
     let e: Exercise.WordIntro
     let onDone: () -> Void
     @EnvironmentObject private var env: AppEnvironment
     var body: some View {
         VStack(spacing: Spacing.md) {
-            Text(e.card.word).font(SignifyFont.displayMedium()).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader)
+            Text(e.card.word).font(SignifyFont.displayMedium()).multilineTextAlignment(.center).paragraph().accessibilityAddTraits(.isHeader)
             GestureVideoArea(video: e.card.video, label: e.card.word)
-            if let x = e.card.gestureExplanation { Text(x).font(SignifyFont.bodyLarge()).multilineTextAlignment(.center) }
+            if let x = e.card.gestureExplanation { Text(x).font(SignifyFont.bodyLarge()).multilineTextAlignment(.center).paragraph() }
             PrimaryButton(env.strings("intro_next_word"), action: onDone)
         }
     }
@@ -100,7 +111,7 @@ struct MatchPairsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.sm) {
             Text(env.strings("ex_match_title")).font(SignifyFont.titleLarge()).accessibilityAddTraits(.isHeader)
-            Text(env.strings("ex_match_hint")).foregroundStyle(SignifyColor.onSurfaceVariant).padding(.bottom, Spacing.xs)
+            Text(env.strings("ex_match_hint")).foregroundStyle(SignifyColor.onSurfaceVariant).paragraph().padding(.bottom, Spacing.xs)
             ForEach(Array(e.pairs.enumerated()), id: \.offset) { i, p in
                 HStack(spacing: Spacing.sm) {
                     let videoDone = revealed || matched.contains(p.itemId)
@@ -113,7 +124,8 @@ struct MatchPairsView: View {
                             Image(systemName: "play.fill").foregroundStyle(SignifyColor.primary)
                                 .frame(width: 40, height: 40).background(Circle().fill(SignifyColor.surfaceContainer))
                             if p.video == LetterMaterials.placeholder {
-                                Text(env.strings("ex_match_video_hint", p.word)).font(SignifyFont.labelLarge()).foregroundStyle(tint).lineLimit(1)
+                                Text(env.strings("ex_match_video_hint", p.word)).font(SignifyFont.labelLarge()).foregroundStyle(tint)
+                                    .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.6)
                             }
                             if mock { MockBadge() }
                         }
@@ -125,12 +137,13 @@ struct MatchPairsView: View {
                             guard !wordDone else { return }
                             flash = nil; word = w; tryPair()
                         } content: { tint in
-                            Text(w).font(SignifyFont.titleLarge()).foregroundStyle(tint).multilineTextAlignment(.center).lineLimit(2)
-                                .padding(.horizontal, Spacing.sm)
+                            Text(w).font(SignifyFont.titleLarge()).foregroundStyle(tint).multilineTextAlignment(.center)
+                                .lineLimit(2).minimumScaleFactor(0.6)
                         }
                     }
                 }
-                .frame(height: 104)
+                // Обе плитки ряда одной высоты: не ниже 104 pt, а с крупным шрифтом — по самой высокой.
+                .fixedSize(horizontal: false, vertical: true)
             }
         }
         .task(id: flash.map { $0.0 + "|" + $0.1 }) {
@@ -154,6 +167,9 @@ struct MatchPairsView: View {
         }
     }
 }
+
+/// Высота плитки «Соедини пары» (как на Android); с крупным шрифтом плитка растёт.
+private let matchTileMinHeight: CGFloat = 104
 
 private struct MatchTile<Content: View>: View {
     let state: OptionState
@@ -183,7 +199,8 @@ private struct MatchTile<Content: View>: View {
         let shape = RoundedRectangle(cornerRadius: Radius.lg, style: .continuous)
         Button(action: action) {
             content(tint)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding(Spacing.sm)
+                .frame(maxWidth: .infinity, minHeight: matchTileMinHeight, maxHeight: .infinity)
                 .background(shape.fill(container))
                 .overlay(shape.strokeBorder(border, lineWidth: state == .idle ? 2 : 3))
                 .overlay(alignment: .topTrailing) {

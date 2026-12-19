@@ -28,7 +28,7 @@ struct SettingsScreen: View {
                     }
                 }
                 Text(env.strings("settings_learning_language_note")).font(SignifyFont.bodySmall())
-                    .foregroundStyle(SignifyColor.onSurfaceVariant)
+                    .foregroundStyle(SignifyColor.onSurfaceVariant).paragraph()
 
                 SettingsSection(title: env.strings("settings_theme"))
                 ForEach(ThemeMode.allCases, id: \.self) { m in
@@ -46,7 +46,7 @@ struct SettingsScreen: View {
                 SettingsSection(title: env.strings("settings_account"))
                 SignifyCard {
                     Text(env.strings("guest")).font(SignifyFont.titleMedium())
-                    Text(env.strings("settings_guest_note")).font(SignifyFont.bodyLarge()).foregroundStyle(SignifyColor.onSurfaceVariant)
+                    Text(env.strings("settings_guest_note")).font(SignifyFont.bodyLarge()).foregroundStyle(SignifyColor.onSurfaceVariant).paragraph()
                 }
 
                 SettingsSection(title: env.strings("settings_demo_section"))
@@ -55,7 +55,7 @@ struct SettingsScreen: View {
                         Image(systemName: "flask.fill").foregroundStyle(SignifyColor.primary)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(env.strings("settings_demo")).font(SignifyFont.titleMedium())
-                            Text(env.strings("settings_demo_sub")).font(SignifyFont.bodyMedium()).foregroundStyle(SignifyColor.onSurfaceVariant)
+                            Text(env.strings("settings_demo_sub")).font(SignifyFont.bodyMedium()).foregroundStyle(SignifyColor.onSurfaceVariant).paragraph()
                         }
                         Spacer(minLength: 0)
                         MockBadge()
@@ -70,7 +70,7 @@ struct SettingsScreen: View {
                 SignifyCard {
                     BrandLogo(height: 30)
                     Text(env.strings("settings_version", appVersion)).font(SignifyFont.bodyMedium()).padding(.top, Spacing.sm)
-                    Text(env.strings("settings_about_text")).font(SignifyFont.bodySmall()).foregroundStyle(SignifyColor.onSurfaceVariant)
+                    Text(env.strings("settings_about_text")).font(SignifyFont.bodySmall()).foregroundStyle(SignifyColor.onSurfaceVariant).paragraph()
                 }
             }
             .padding(Spacing.md)
@@ -143,13 +143,13 @@ struct DemoLessonsScreen: View {
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: Spacing.md) {
-                        Text(env.strings("demo_note")).font(SignifyFont.bodyLarge()).foregroundStyle(SignifyColor.onSurfaceVariant)
+                        Text(env.strings("demo_note")).font(SignifyFont.bodyLarge()).foregroundStyle(SignifyColor.onSurfaceVariant).paragraph()
                         ForEach(lessons, id: \.id) { l in
                             SignifyCard(action: { env.openLesson = LessonLaunch(id: l.id) }) {
                                 HStack {
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(l.title).font(SignifyFont.titleMedium())
-                                        Text(typeNames(l)).font(SignifyFont.bodySmall()).foregroundStyle(SignifyColor.onSurfaceVariant)
+                                        Text(typeNames(l)).font(SignifyFont.bodySmall()).foregroundStyle(SignifyColor.onSurfaceVariant).paragraph()
                                     }
                                     Spacer(minLength: 0)
                                     MockBadge()

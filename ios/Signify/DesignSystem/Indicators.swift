@@ -95,11 +95,16 @@ struct StatChip: View {
 struct StatusBadge: View {
     let text: String
     let color: Color
+    /// Строк у метки: 1 для коротких («Скоро», «ДЕМО»), 2 — для длинных («+100 XP за достижения»).
+    var lines = 1
     var body: some View {
-        Text(text).font(SignifyFont.labelMedium()).lineLimit(1).fixedSize()
+        // Короткая метка: в одну строку; с крупным шрифтом на узком месте уменьшается, а не вылезает за край.
+        // Приоритет выше соседнего текста: переносится сосед, а не плашка.
+        Text(text).font(SignifyFont.labelMedium()).lineLimit(lines).minimumScaleFactor(0.7).multilineTextAlignment(.center)
             .foregroundStyle(color)
             .padding(.horizontal, 10).padding(.vertical, 3)
             .background(Capsule().fill(color.opacity(0.16)))
+            .layoutPriority(1)
     }
 }
 
@@ -113,55 +118,68 @@ struct MockBadge: View {
 }
 
 /// Видео жеста. Пока записей носителей нет ("placeholder"), рисуем мягкую плашку
-/// и честно пишем «Видео скоро появится». Позже здесь будет AVPlayer, экраны не изменятся.
+/// и честно пишем «Обучающее видео скоро появится». Позже здесь будет AVPlayer, экраны не изменятся.
 struct SignVideo: View {
     let video: String
     let label: String
     var mock = false
-    /// Фиксированная высота; иначе пропорции 4:3.
+    /// Наименьшая высота; без неё — не ниже пропорции 4:3. С крупным шрифтом блок растёт по тексту, а не обрезает его.
     var height: CGFloat? = nil
     /// Подсказка, пока видео нет: без видео ответ можно только угадать.
     var noVideoHint: String? = nil
+    /// Описание для VoiceOver вместо «Видео жеста …» (область слова без видео).
+    var accessibilityText: String? = nil
     @EnvironmentObject private var env: AppEnvironment
+
+    /// Заглушка вместо записи носителя.
+    static let placeholder = "placeholder"
+
+    /// Подпись под кнопкой: у заглушки — строка Android `video_soon`, у настоящего видео подписи нет.
+    static func captionKey(_ video: String) -> String? { video == placeholder ? "video_soon" : nil }
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Radius.lg, style: .continuous)
-        let box = ZStack(alignment: .topTrailing) {
-            VStack(spacing: Spacing.sm) {
-                Image(systemName: "play.fill").font(.system(size: 22, weight: .bold)).foregroundStyle(SignifyColor.primary)
-                    .frame(width: 56, height: 56).background(Circle().fill(SignifyColor.surfaceContainer))
-                Text(video == "placeholder" ? env.strings("video_soon") : video)
-                    .font(SignifyFont.bodyMedium()).foregroundStyle(SignifyColor.onSurfaceVariant).multilineTextAlignment(.center)
-                if video == "placeholder", let noVideoHint {
-                    Text(noVideoHint).font(SignifyFont.titleMedium()).foregroundStyle(SignifyColor.onSurface)
-                        .multilineTextAlignment(.center).padding(.horizontal, Spacing.md)
-                }
+        let caption = Self.captionKey(video).map { env.strings($0) } ?? video
+        let content = VStack(spacing: Spacing.sm) {
+            Image(systemName: "play.fill").font(.system(size: 22, weight: .bold)).foregroundStyle(SignifyColor.primary)
+                .frame(width: 56, height: 56).background(Circle().fill(SignifyColor.surfaceContainer))
+            Text(caption)
+                .font(SignifyFont.bodyMedium()).foregroundStyle(SignifyColor.onSurfaceVariant).multilineTextAlignment(.center)
+                .paragraph()
+            if video == Self.placeholder, let noVideoHint {
+                Text(noVideoHint).font(SignifyFont.titleMedium()).foregroundStyle(SignifyColor.onSurface)
+                    .multilineTextAlignment(.center)
+                    .paragraph()
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .padding(Spacing.md)
+        .frame(maxWidth: .infinity)
+        Group {
+            if let height { content.frame(maxWidth: .infinity, minHeight: height) } else { content.minAspectRatio(4 / 3) }
+        }
+        .overlay(alignment: .topTrailing) {
             if mock { MockBadge().padding(Spacing.sm + 4) }
         }
         .background(shape.fill(SignifyColor.illustrationBackdrop))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(env.strings("video_cd", label))
-        if let height { box.frame(height: height) } else { box.aspectRatio(4 / 3, contentMode: .fit) }
+        .accessibilityLabel(accessibilityText ?? env.strings("video_cd", label))
     }
 }
 
-/// Область видео жеста слова. Видео нет — пустая аккуратная область того же размера.
+/// Область видео жеста слова. Видео ещё нет — та же заглушка, что у букв, с подписью
+/// «Обучающее видео скоро появится»: сам жест не рисуем и ничего за него не выдаём.
 struct GestureVideoArea: View {
     let video: String?
     let label: String
     var height: CGFloat? = nil
     @EnvironmentObject private var env: AppEnvironment
 
+    /// Что показать: запись носителя или заглушку.
+    static func shownVideo(_ video: String?) -> String { video ?? SignVideo.placeholder }
+
     var body: some View {
-        if let video {
-            SignVideo(video: video, label: label, height: height)
-        } else {
-            let box = RoundedRectangle(cornerRadius: Radius.lg, style: .continuous).fill(SignifyColor.illustrationBackdrop)
-                .accessibilityLabel(env.strings("word_video_cd", label))
-            if let height { box.frame(height: height) } else { box.aspectRatio(4 / 3, contentMode: .fit) }
-        }
+        SignVideo(video: Self.shownVideo(video), label: label, height: height,
+                  accessibilityText: video == nil ? env.strings("word_video_cd", label) : nil)
     }
 }
 
@@ -174,6 +192,8 @@ struct BigLetter: View {
     var body: some View {
         Text(char)
             .font(size >= 100 ? SignifyFont.displayLarge() : SignifyFont.displaySmall())
+            // Плитка постоянного размера: с крупным шрифтом буква уменьшается, а не обрезается.
+            .lineLimit(1).minimumScaleFactor(0.5)
             .foregroundStyle(available ? SignifyColor.onPrimaryContainer : SignifyColor.onSurfaceVariant)
             .frame(width: size, height: size)
             .background(RoundedRectangle(cornerRadius: Radius.xl, style: .continuous)
@@ -197,5 +217,35 @@ extension View {
     /// Ширина контента не больше 600 pt (как ContentWidth на Android), фон темы.
     func contentWidth() -> some View {
         frame(maxWidth: Spacing.contentMaxWidth).frame(maxWidth: .infinity)
+    }
+
+    /// Абзац: переносится на сколько угодно строк и не обрезается многоточием, даже если соседям тесно.
+    func paragraph() -> some View {
+        fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// Не ниже пропорции `ratio` (ширина / высота), но выше, если содержимому нужно больше места
+    /// (крупный шрифт). Фон вешать после этого модификатора: тогда он закрывает весь блок.
+    func minAspectRatio(_ ratio: CGFloat) -> some View {
+        ZStack {
+            Color.clear.aspectRatio(ratio, contentMode: .fit)
+            self
+        }
+    }
+}
+
+/// Ряд, который сам становится столбцом, если в ширину не помещается (крупный шрифт, узкий экран, длинный перевод).
+/// Для рядов кнопок и пар «текст + плашка». Spacer внутри не ставить: в столбце он станет пустой строкой.
+struct AdaptiveStack<Content: View>: View {
+    var spacing: CGFloat = Spacing.sm
+    var rowAlignment: VerticalAlignment = .center
+    var columnAlignment: HorizontalAlignment = .leading
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: rowAlignment, spacing: spacing) { content() }
+            VStack(alignment: columnAlignment, spacing: spacing) { content() }
+        }
     }
 }
