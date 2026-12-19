@@ -26,6 +26,8 @@ final class AppEnvironment: ObservableObject {
     @Published private(set) var revision = 0
     /// Экран, который открыть при запуске (для скриншотов в CI: -route shop).
     var initialRoute: String?
+    /// Режим просмотра: где остановить урок, который откроется первым (-route exercise:…, feedback:…, result).
+    var previewLessonStop: LessonPreviewStop?
     /// Урок, открытый поверх вкладок.
     @Published var openLesson: LessonLaunch?
 
@@ -96,7 +98,9 @@ final class AppEnvironment: ObservableObject {
 
 extension AppEnvironment {
     /// `-uiPreview` — журнал и настройки только в памяти (данные на телефоне не трогаются).
-    /// `-theme light|dark`, `-locale ru|en`, `-route home|course|progress|settings|shop|achievements|level|lesson|result`,
+    /// `-theme light|dark`, `-locale ru|en`, `-route home|course|progress|settings|shop|achievements|level|chapter|demo|result`,
+    /// `-route lesson:<id>` — начало урока, `-route exercise:<тип>` — первое задание этого типа (`Exercise.type`),
+    /// `-route feedback:<тип>` — то же задание с неверным ответом (панель ошибки), `-route result` — итог урока.
     /// `-seedLevels N` — пройти первые N уровней алфавита настоящим движком урока (как ученик), чтобы на экранах был прогресс.
     static func fromLaunchArguments() -> AppEnvironment {
         let defaults = UserDefaults.standard
@@ -121,5 +125,49 @@ extension AppEnvironment {
         env.initialRoute = defaults.string(forKey: "route")
         env.changed()
         return env
+    }
+}
+
+extension AppEnvironment {
+    /// Первый урок курса (глава букв, глава слов, демо), где есть задание этого типа. Только для режима просмотра.
+    func previewLessonId(exerciseType: String) -> String? {
+        guard let course = content.course(language: "rsl") else { return nil }
+        let ids = course.modules.flatMap { $0.lessons.map(\.id) } + course.demoLessonIds
+        return ids.first { id in content.lesson(id: id)?.exercises.contains { $0.type == exerciseType } == true }
+    }
+}
+
+/// Где остановить урок в режиме просмотра (скриншоты в CI): на задании нужного типа или на итоге.
+/// Задания до него проходятся настоящим движком урока верными ответами, как в `-seedLevels`.
+struct LessonPreviewStop: Equatable {
+    /// Тип задания (`Exercise.type`); nil — пройти урок до итога.
+    var exerciseType: String?
+    /// Ответить на это задание неверно, чтобы была видна панель ошибки.
+    var wrongAnswer = false
+
+    static let result = LessonPreviewStop(exerciseType: nil)
+
+    func apply(to flow: LessonFlow) {
+        var steps = 0
+        while case .playing(let p) = flow.state, steps < 1000 {
+            steps += 1
+            if p.grade == nil, let type = exerciseType, p.exercise.type == type {
+                if wrongAnswer { flow.answer(Self.incorrectAnswer(p.exercise)) }
+                return
+            }
+            if p.grade == nil { flow.answer(LessonFlow.correctAnswer(p.exercise)) }
+            if case .playing(let q) = flow.state, q.grade != nil { flow.next() }
+        }
+    }
+
+    /// Неверный ответ там, где он возможен; иначе верный (панель «Верно»).
+    static func incorrectAnswer(_ e: Exercise) -> Answer {
+        switch e {
+        case .recognize(let x): return .option(x.options.first { $0 != x.answer } ?? x.answer)
+        case .chooseSign(let x): return .sign(x.options.first { $0.signId != x.answerSignId }?.signId ?? x.answerSignId)
+        case .trueFalse(let x): return .yesNo(!x.isMatch)
+        case .recall: return .selfReport(false)
+        default: return LessonFlow.correctAnswer(e)
+        }
     }
 }

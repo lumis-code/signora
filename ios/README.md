@@ -69,9 +69,20 @@ iPhone через Sideloadly с бесплатным Apple ID (работает 
 
 ## Скриншоты
 
-Сборка `[mac]` в Actions делает 23 скриншота (iPhone SE, 16 Pro, 16 Pro Max; светлая и тёмная
-тема; русский и английский) скриптом `tools/ci-screens.sh` и печатает их в лог. Запуск
-вручную: приложение с аргументами `-uiPreview YES -route shop -theme dark -locale en -seedLevels 3`
+Сборка `[mac]` в Actions снимает экраны скриптом `tools/ci-screens.sh` и печатает их в лог; перед каждой
+картинкой строка «устройство · экран · тема · язык». По умолчанию режим full (105 снимков, ≈ 15 мин при замеренных
+~7,5 с на снимок): все экраны и каждый тип задания урока на iPhone SE 3 (375 pt), SE с крупным шрифтом
+(Dynamic Type AX2), iPhone 16 (393 pt), 16 Pro (402 pt) и 16 Pro Max (440 pt), плюс тёмная тема и английский на 16 Pro.
+Режим basic (`ci-screens.sh <app> basic`, 52 снимка, 7,5 мин на прогоне 50519712280): все экраны на 16 Pro,
+главные на остальных размерах. Патч `tools/pending/ios-yml-A1.patch` добавляет шагу лимит 25 минут
+(нужен токен GitHub с правом `workflow`).
+
+Запуск вручную: приложение с аргументами `-uiPreview YES -route shop -theme dark -locale en -seedLevels 3`.
+Маршруты: `home`, `course`, `chapter`, `level`, `shop`, `achievements`, `progress`, `settings`, `demo`,
+`lesson:<id>`, `exercise:<тип>` (первое задание этого типа: `letter_intro`, `recognize`, `choose_sign`,
+`practice`, `match_pairs`, `true_false`, `quick_round`, `word_intro`), `feedback:<тип>` (то же задание
+с неверным ответом), `result` (итог урока). Крупный шрифт:
+`-UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL`
 (данные только в памяти, настоящие данные ученика не трогаются).
 
 ## Что нужно от Mac / iPhone / Алихана

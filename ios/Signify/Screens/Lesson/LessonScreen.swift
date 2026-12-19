@@ -38,7 +38,13 @@ struct LessonScreen: View {
         .onAppear {
             if model == nil {
                 let env = env
-                model = LessonModel(flow: env.lessonFlow(lessonId), onRecorded: { env.changed() })
+                let flow = env.lessonFlow(lessonId)
+                model = LessonModel(flow: flow, onRecorded: { env.changed() })
+                // Режим просмотра (скриншоты в CI): сразу к нужному заданию или к итогу.
+                if let stop = env.previewLessonStop {
+                    env.previewLessonStop = nil
+                    stop.apply(to: flow)
+                }
             }
         }
         .signifyDialog(isPresented: confirmExit, onDismiss: { confirmExit = false }) {

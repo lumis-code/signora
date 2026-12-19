@@ -56,11 +56,26 @@ struct RootView: View {
         case "shop": homePath = [.shop]
         case "achievements": tab = .progress; progressPath = [.achievements]
         case "level": homePath = [.level(env.overview()?.nextLesson?.id ?? "alphabet-01")]
-        case "chapter": coursePath = [.chapter(ChapterGate.wordsModule)]
+        case "chapter": tab = .course; coursePath = [.chapter(ChapterGate.wordsModule)]
         case "demo": tab = .settings; settingsPath = [.demo]
         case let r where r.hasPrefix("lesson:"): env.openLesson = LessonLaunch(id: String(r.dropFirst("lesson:".count)))
+        case "result": openPreview(env.overview()?.nextLesson?.id ?? ChapterGate.gateLevel, stop: .result)
+        case let r where r.hasPrefix("exercise:"): openPreview(exerciseType: String(r.dropFirst("exercise:".count)), wrong: false)
+        case let r where r.hasPrefix("feedback:"): openPreview(exerciseType: String(r.dropFirst("feedback:".count)), wrong: true)
         default: tab = .home
         }
+    }
+
+    /// Урок с остановкой на нужном задании или на итоге (только режим просмотра).
+    private func openPreview(_ lessonId: String, stop: LessonPreviewStop) {
+        env.previewLessonStop = stop
+        env.openLesson = LessonLaunch(id: lessonId)
+    }
+
+    /// Нет урока с заданием этого типа — остаётся главная.
+    private func openPreview(exerciseType: String, wrong: Bool) {
+        guard let id = env.previewLessonId(exerciseType: exerciseType) else { return }
+        openPreview(id, stop: LessonPreviewStop(exerciseType: exerciseType, wrongAnswer: wrong))
     }
 }
 
