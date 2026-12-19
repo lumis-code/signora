@@ -11,7 +11,7 @@ Gradle-модуль `:recognition`, пакет `com.signora.recognition.mediapip
   -> HandAssigner          какая кисть левая, какая правая (метка MediaPipe + поза)
   -> FeatureNormalizer     признаки v1: 204 числа на кадр (как в ml/)
   -> RecognitionSession    окно 1.6 с -> 32 кадра -> модель (кадр и зеркало) -> решение
-  -> TfliteClassifier      models/alphabet_v2.tflite
+  -> TfliteClassifier      models/alphabet_v2.tflite (буквы) или models/words_v1.tflite (слова)
   -> SignResult(score, passed, hint)
 ```
 
@@ -33,9 +33,12 @@ Gradle-модуль `:recognition`, пакет `com.signora.recognition.mediapip
   «Руку почти не видно…» или «Похоже на «Т». Сравните форму кисти…».
 - Настройки в `SessionConfig`.
 
-`signId` из урока связывается с буквой модели через `content/signs.csv` (`gloss_ru`, язык `rsl`).
+`signId` из урока связывается с классом модели через `content/signs.csv` (`gloss_ru`, язык `rsl`).
 Файл только читается: при сборке он копируется в assets модуля.
-Если модель жест не знает (например, слово) или модели не загрузились, распознаватель ведёт
+Моделей две (`MediaPipeSignRecognizer.DEFAULT_MODELS`): буквы, потом слова. Жест проверяет первая
+модель, у которой есть класс с таким `gloss_ru`. Буква «Я» и слово «я» различаются регистром,
+поэтому `gloss_ru` у слов пишем строчными, как классы в `words_v1.labels.json`.
+Если ни одна модель жест не знает или модели не загрузились, распознаватель ведёт
 себя как `FakeSignRecognizer`: засчитывает после 30 кадров, и урок не ломается.
 
 ## Модели
@@ -43,7 +46,11 @@ Gradle-модуль `:recognition`, пакет `com.signora.recognition.mediapip
 | Файл | Откуда | В git |
 |---|---|---|
 | `models/alphabet_v2.tflite`, `alphabet_v2.labels.json` | `ml/runs/bukva-v2` (`--arch v2 --pose-dropout 0.3`) | да, 1.7 МБ |
+| `models/words_v1.tflite`, `words_v1.labels.json` | `ml/runs/words-full-s0` (15 слов главы 2 + `no_event`, Slovo; порог 0.3) | да, 1.7 МБ |
 | `models/hand_landmarker.task`, `pose_landmarker_full.task` | серверы Google MediaPipe | нет, скачиваются при сборке (~17 МБ) |
+
+**Модель слов — прототип на Slovo**: 20 видео на слово, средняя точность по словам на тесте 75%,
+«нет» и «спасибо» обучены на заменах («еще нет», «благодарность»), см. `ml/README.md`.
 
 **Модель алфавита — прототип на датасете Bukva (вариант CC BY-SA 4.0). Не для релиза**,
 пока не проверена лицензия и нет модели на своих записях носителей.

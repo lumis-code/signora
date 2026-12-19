@@ -10,31 +10,44 @@ import com.signora.recognition.SignResult
  * Настоящий распознаватель: кадр -> MediaPipe -> признаки v1 -> модель TFLite -> SignResult.
  *
  * Подключение в app/ (RecognizerProvider): `MediaPipeSignRecognizer(context)`.
+ * Моделей несколько (буквы, слова). Жест проверяет первая модель, у которой есть его класс
+ * (gloss_ru из signs.csv = имя класса; буква «Я» и слово «я» различаются регистром).
  * Тяжёлые модели загружаются при первом кадре в потоке камеры, не в главном потоке.
- * Если модель не знает жест (например, слово) или что-то не загрузилось,
+ * Если ни одна модель не знает жест или что-то не загрузилось,
  * ведём себя как FakeSignRecognizer, чтобы урок не ломался.
  *
  * start/stop вызываются из главного потока, submit/result из потока камеры.
  */
 class MediaPipeSignRecognizer(
     context: Context,
-    private val modelAsset: String = "models/alphabet_v2.tflite",
-    private val labelsAsset: String = "models/alphabet_v2.labels.json",
+    modelAsset: String = ALPHABET.model,
+    labelsAsset: String = ALPHABET.labels,
+    /** Модели после основной; по умолчанию слова главы 2. */
+    extraModels: List<ModelFiles> = listOf(WORDS),
     private val config: SessionConfig = SessionConfig(),
 ) : SignRecognizer {
     private val appContext = context.applicationContext
 
-    private var detector: LandmarkDetector? = null
-    private var classifier: TfliteClassifier? = null
-    private val labels: ModelLabels? by lazy {
-        runCatching { ModelLabels.parse(appContext.assets.open(labelsAsset).bufferedReader().use { it.readText() }) }
-            .onFailure { Log.e(TAG, "не прочитать $labelsAsset", it) }.getOrNull()
+    /** Пара файлов модели в assets. */
+    data class ModelFiles(val model: String, val labels: String)
+
+    /** Модель и её состояние: labels читаются один раз, классификатор при первом жесте этой модели. */
+    private inner class Slot(val files: ModelFiles) {
+        val labels: ModelLabels? by lazy {
+            runCatching { ModelLabels.parse(appContext.assets.open(files.labels).bufferedReader().use { it.readText() }) }
+                .onFailure { Log.e(TAG, "не прочитать ${files.labels}", it) }.getOrNull()
+        }
+        var classifier: TfliteClassifier? = null
+        var loadFailed = false
     }
+
+    private val slots = (listOf(ModelFiles(modelAsset, labelsAsset)) + extraModels).map { Slot(it) }
+    private var detector: LandmarkDetector? = null
+    private var detectorFailed = false
     private val catalog: SignCatalog by lazy {
         runCatching { SignCatalog.parseCsv(appContext.assets.open("signs.csv").bufferedReader().use { it.readText() }) }
             .onFailure { Log.e(TAG, "не прочитать signs.csv", it) }.getOrDefault(SignCatalog(emptyMap()))
     }
-    private var loadFailed = false
     private var lastDetectMs = 0L
     private var lastFrameInfo = ""
 
@@ -83,27 +96,28 @@ class MediaPipeSignRecognizer(
     fun close() {
         stop()
         detector?.close()
-        classifier?.close()
         detector = null
-        classifier = null
+        slots.forEach { it.classifier?.close(); it.classifier = null }
     }
 
     private fun begin(target: String) {
-        val labels = labels
-        val index = labels?.let { catalog.classIndex(target, it) }
-        if (labels == null || index == null || !ensureModels(labels)) {
-            if (labels != null && index == null) Log.i(TAG, "модель не знает жест $target, засчитываем как заглушка")
+        val found = slots.firstNotNullOfOrNull { slot ->
+            slot.labels?.let { labels -> catalog.classIndex(target, labels)?.let { Triple(slot, labels, it) } }
+        }
+        if (found == null || !ensureModels(found.first, found.second)) {
+            if (found == null) Log.i(TAG, "ни одна модель не знает жест $target, засчитываем как заглушка")
             fallback = FallbackSession()
             return
         }
-        session = RecognitionSession(index, labels.classes, labels.threshold, classifier!!,
+        val (slot, labels, index) = found
+        session = RecognitionSession(index, labels.classes, labels.threshold, slot.classifier!!,
             config.copy(modelFrames = labels.frames, poseOptional = labels.pose_optional)) { e ->
             // Отладка: adb logcat -s SignRecognizer
             Log.d(TAG, "цель=${labels.classes[index]} score=%.2f top=%s(%.2f)%s рука %d/%d кадров, подряд %d, MediaPipe %d мс | %s"
                 .format(e.score, e.top, e.topProb, if (e.mirrored) " зеркало" else "", e.handFrames, e.windowFrames,
                     e.streak, lastDetectMs, lastFrameInfo))
         }
-        Log.i(TAG, "проверяем $target -> «${labels.classes[index]}», порог ${labels.threshold}")
+        Log.i(TAG, "проверяем $target -> «${labels.classes[index]}» (${slot.files.model}), порог ${labels.threshold}")
     }
 
     private var statFrom = 0L
@@ -128,19 +142,30 @@ class MediaPipeSignRecognizer(
         }
     }
 
-    private fun ensureModels(labels: ModelLabels): Boolean {
-        if (detector != null && classifier != null) return true
-        if (loadFailed) return false
-        return runCatching {
-            detector = detector ?: LandmarkDetector(appContext)
-            classifier = classifier ?: TfliteClassifier(appContext, modelAsset, labels.classes.size)
-        }.onFailure {
-            loadFailed = true
-            Log.e(TAG, "не загрузились модели, работаем как заглушка", it)
-        }.isSuccess
+    private fun ensureModels(slot: Slot, labels: ModelLabels): Boolean {
+        if (detector != null && slot.classifier != null) return true
+        if (detectorFailed || slot.loadFailed) return false
+        if (detector == null) {
+            detector = runCatching { LandmarkDetector(appContext) }
+                .onFailure { detectorFailed = true; Log.e(TAG, "не загрузился MediaPipe, работаем как заглушка", it) }
+                .getOrNull() ?: return false
+        }
+        slot.classifier = runCatching { TfliteClassifier(appContext, slot.files.model, labels.classes.size) }
+            .onFailure { slot.loadFailed = true; Log.e(TAG, "не загрузилась ${slot.files.model}, работаем как заглушка", it) }
+            .getOrNull()
+        return slot.classifier != null
     }
 
-    private companion object {
-        const val TAG = "SignRecognizer"
+    companion object {
+        private const val TAG = "SignRecognizer"
+
+        /** Буквы дактиля (Bukva + Slovo). */
+        val ALPHABET = ModelFiles("models/alphabet_v2.tflite", "models/alphabet_v2.labels.json")
+
+        /** 15 слов главы 2 (Slovo; «нет» и «спасибо» временно заменены, см. ml/datasets/words_ch2.csv). */
+        val WORDS = ModelFiles("models/words_v1.tflite", "models/words_v1.labels.json")
+
+        /** Все модели по умолчанию, в порядке проверки (для покрытия в app/). */
+        val DEFAULT_MODELS = listOf(ALPHABET, WORDS)
     }
 }

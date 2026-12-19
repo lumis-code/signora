@@ -1,0 +1,28 @@
+{
+  "format_version": 1,
+  "feature_dim": 204,
+  "frames": 32,
+  "resample": "nearest",
+  "classes": [
+    "да",
+    "друг",
+    "знать",
+    "имя",
+    "кто",
+    "нет",
+    "пока",
+    "почему",
+    "привет",
+    "рад",
+    "спасибо",
+    "ты",
+    "хорошо",
+    "что",
+    "я",
+    "no_event"
+  ],
+  "no_event": "no_event",
+  "threshold": 0.3,
+  "arch": "v2",
+  "pose_optional": true
+}
