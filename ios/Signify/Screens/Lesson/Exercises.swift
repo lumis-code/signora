@@ -159,7 +159,7 @@ private struct PracticeView: View {
             if let hint = e.hint { Text(hint).foregroundStyle(SignifyColor.onSurfaceVariant).frame(maxWidth: .infinity, alignment: .leading) }
             if e.word { GestureVideoArea(video: e.video == "placeholder" ? nil : e.video, label: e.target ?? "", height: 120) }
             else { SignVideo(video: e.video, label: e.signId, mock: mock, height: 120) }
-            // Камера на своём месте. Кадры → camera.onFrame → (будущий) SignRecognizer Алихана.
+            // Камера на своём месте. Кадры → camera.onFrame → SignCheck → распознаватель Алихана.
             SignCameraView(camera: camera, onSkip: revealed ? nil : flow.skipCheck)
             if !revealed && !aiCheck && !e.selfPractice {
                 // Проверки нет, а засчитать «сам» нечего: честно говорим и идём дальше без XP.
@@ -190,6 +190,17 @@ private struct PracticeView: View {
                 }
             }
         }
+        .onChange(of: checking) { now in now ? env.signCheck.start(e.signId) : env.signCheck.stop() }
+        .onAppear {
+            // Кадры камеры всегда идут в SignCheck, но он их берёт только во время проверки («Я готов»).
+            let check = env.signCheck
+            camera.onFrame = { [weak flow] pixels, ts in
+                guard let result = check.onFrame(pixels, timestampMs: ts) else { return }
+                DispatchQueue.main.async { flow?.cameraResult(result) }
+            }
+            if checking { check.start(e.signId) }
+        }
+        .onDisappear(perform: env.signCheck.stop)
     }
 }
 

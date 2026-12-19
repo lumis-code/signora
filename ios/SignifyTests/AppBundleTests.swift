@@ -1,4 +1,6 @@
 import XCTest
+import CoreVideo
+import RecognitionAPI
 import SignifyCore
 @testable import Signify
 
@@ -30,9 +32,32 @@ final class AppBundleTests: XCTestCase {
         XCTAssertNotNil(UIFont(name: "Nunito", size: 17) ?? UIFont.fontNames(forFamilyName: "Nunito").first.flatMap { UIFont(name: $0, size: 17) }, "шрифт Nunito")
     }
 
-    /// Решение 2026-12-03: уроки по модели алфавита (как Android), а проверка ИИ выключена до распознавателя Алихана.
-    func testModelCoverageButNoAiCheckYet() {
+    /// Уроки по модели алфавита (как Android); проверка ИИ включена флагом RecognizerProvider.useRealRecognizer.
+    func testModelCoverageAndAiCheckFlag() {
         XCTAssertFalse(RecognizerProvider.coverage(resources: resources).isEmpty)
-        XCTAssertFalse(RecognizerProvider.aiCheckEnabled(RecognizerProvider.create()))
+        XCTAssertEqual(RecognizerProvider.aiCheckEnabled(RecognizerProvider.create()), RecognizerProvider.useRealRecognizer)
+    }
+
+    /// Модели распознавания лежат в бандле приложения (пакет Recognition, папка Models).
+    func testRecognitionModelsAreBundled() throws {
+        let bundles = try FileManager.default.contentsOfDirectory(at: Bundle.main.bundleURL, includingPropertiesForKeys: nil)
+        let rec = try XCTUnwrap(bundles.first { $0.lastPathComponent.hasPrefix("Recognition_Recognition") }, "нет бандла Recognition")
+        for name in ["alphabet_v2.tflite", "alphabet_v2.labels.json", "hand_landmarker.task", "pose_landmarker_full.task"] {
+            XCTAssertTrue(FileManager.default.fileExists(atPath: rec.appendingPathComponent("Models/\(name)").path), name)
+        }
+    }
+
+    /// SignCheck (камера → распознаватель) с заглушкой: засчитывает после 30 кадров и только во время проверки.
+    func testSignCheckWithFakeRecognizer() throws {
+        var pb: CVPixelBuffer?
+        XCTAssertEqual(CVPixelBufferCreate(nil, 4, 4, kCVPixelFormatType_32BGRA, nil, &pb), kCVReturnSuccess)
+        let pixels = try XCTUnwrap(pb)
+        let check = SignCheck(FakeSignRecognizer())
+        XCTAssertNil(check.onFrame(pixels, timestampMs: 0), "до «Я готов» кадры не считаются")
+        check.start("letter_a")
+        for i in 0..<29 { XCTAssertNil(check.onFrame(pixels, timestampMs: Int64(i * 33))) }
+        let r = try XCTUnwrap(check.onFrame(pixels, timestampMs: 1000))
+        XCTAssertTrue(r.recognized)
+        XCTAssertNil(check.onFrame(pixels, timestampMs: 1033), "после решения проверка остановлена")
     }
 }
