@@ -110,14 +110,14 @@ class MediaPipeSignRecognizer(
             return
         }
         val (slot, labels, index) = found
-        session = RecognitionSession(index, labels.classes, labels.threshold, slot.classifier!!,
+        session = RecognitionSession(index, labels.classes, labels.thresholdFor(index), slot.classifier!!,
             config.copy(modelFrames = labels.frames, poseOptional = labels.pose_optional)) { e ->
             // Отладка: adb logcat -s SignRecognizer
             Log.d(TAG, "цель=${labels.classes[index]} score=%.2f top=%s(%.2f)%s рука %d/%d кадров, подряд %d, MediaPipe %d мс | %s"
                 .format(e.score, e.top, e.topProb, if (e.mirrored) " зеркало" else "", e.handFrames, e.windowFrames,
                     e.streak, lastDetectMs, lastFrameInfo))
         }
-        Log.i(TAG, "проверяем $target -> «${labels.classes[index]}» (${slot.files.model}), порог ${labels.threshold}")
+        Log.i(TAG, "проверяем $target -> «${labels.classes[index]}» (${slot.files.model}), порог ${labels.thresholdFor(index)}")
     }
 
     private var statFrom = 0L

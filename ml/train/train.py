@@ -137,6 +137,8 @@ def main(argv: Optional[list[str]] = None) -> int:
                         help="для выбора порога: чужой жест в среднем проходит не чаще этого")
     parser.add_argument("--max-pair-false-accept", type=float, default=0.6,
                         help="для выбора порога: самая похожая чужая буква проходит не чаще этого")
+    parser.add_argument("--class-threshold", action="append", default=[], metavar="КЛАСС=ПОРОГ",
+                        help="свой порог для класса в labels.json, например Щ=0.3 (можно несколько раз)")
     parser.add_argument("--limit", type=int, default=None, help="взять только первые N видео (для проверки)")
     parser.add_argument("--seed", type=int, default=0)
     args = parser.parse_args(argv)
@@ -150,6 +152,13 @@ def main(argv: Optional[list[str]] = None) -> int:
     if len(data) == 0:
         print("Нет данных: проверьте --landmarks и --annotations", file=sys.stderr)
         return 1
+    class_thresholds = {}
+    for item in args.class_threshold:
+        name, _, value = item.partition("=")
+        if name not in data.classes:
+            print(f"--class-threshold: класса {name} нет в данных", file=sys.stderr)
+            return 1
+        class_thresholds[name] = float(value)
 
     train_all, test = data.subset(data.is_train), data.subset(~data.is_train)
     val_mask = split_by_user(train_all.users, args.val_fraction, args.seed)
@@ -216,6 +225,8 @@ def main(argv: Optional[list[str]] = None) -> int:
         # тогда может спрашивать модель и без позы, иначе просит отодвинуться.
         "pose_optional": args.pose_dropout > 0,
     }
+    if class_thresholds:
+        labels["class_thresholds"] = class_thresholds
     (args.out / "labels.json").write_text(json.dumps(labels, ensure_ascii=False, indent=2), encoding="utf-8")
     metrics = {
         "eval_set": eval_name,
