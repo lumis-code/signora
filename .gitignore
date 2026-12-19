@@ -30,3 +30,6 @@ ml/runs/
 google-services.json
 
 .DS_Store
+
+# Логи ночного запуска агентов
+tools/logs/
