@@ -25,6 +25,8 @@ final class SystemReminderNotifier: ReminderNotifier {
         let ours = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix(Reminders.idPrefix) }
         center.removePendingNotificationRequests(withIdentifiers: ours)
         for request in requests {
+            // Новый вызов отменил этот: он сам снимет и поставит всё заново, дальше добавлять незачем.
+            if Task.isCancelled { return }
             let content = UNMutableNotificationContent()
             content.title = request.title
             content.body = request.body

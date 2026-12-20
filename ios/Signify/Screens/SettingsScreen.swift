@@ -55,6 +55,9 @@ struct SettingsScreen: View {
                            state: env.profile.reminder == nil ? .selected : .idle) { env.setReminder(nil) }
                 if env.profile.reminder != nil, env.reminderPermission == .denied {
                     ReminderBlockedNote()
+                } else if let time = env.profile.reminder, env.reminderPermission == .notAsked {
+                    // Время есть, а разрешение ни разу не спрашивали: кнопка «Включить» покажет системный вопрос.
+                    ReminderEnableNote { env.setReminder(time) }
                 }
 
                 SettingsSection(title: env.strings("settings_account"))
@@ -142,6 +145,24 @@ struct ReminderBlockedNote: View {
                 if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
             }
             .padding(.top, Spacing.sm)
+        }
+    }
+}
+
+/// Время напоминания выбрано, но уведомления ещё не разрешены: кнопка «Включить» спрашивает разрешение
+/// и ставит напоминания на это время.
+struct ReminderEnableNote: View {
+    let onEnable: () -> Void
+    @EnvironmentObject private var env: AppEnvironment
+
+    var body: some View {
+        SignifyCard {
+            HStack(alignment: .top, spacing: Spacing.sm) {
+                Mascot(.sleepy, size: 64, animated: false)
+                Text(env.strings("reminder_not_asked")).font(SignifyFont.bodyLarge()).paragraph()
+            }
+            PrimaryButton(env.strings("reminder_enable"), action: onEnable)
+                .padding(.top, Spacing.sm)
         }
     }
 }

@@ -58,7 +58,8 @@ private struct MainTabs: View {
         }
         .tint(SignifyColor.accentText)
         .fullScreenCover(item: $env.openLesson) { launch in
-            LessonScreen(lessonId: launch.id).environmentObject(env).signifyTheme(env.themeMode)
+            LessonScreen(lessonId: launch.id, camera: env.previewCameraAdvice.map(CameraModel.preview) ?? CameraModel())
+                .environmentObject(env).signifyTheme(env.themeMode)
         }
         .onAppear(perform: applyInitialRoute)
     }
@@ -80,6 +81,8 @@ private struct MainTabs: View {
         case "result": openPreview(env.overview()?.nextLesson?.id ?? ChapterGate.gateLevel, stop: .result)
         case let r where r.hasPrefix("exercise:"): openPreview(exerciseType: String(r.dropFirst("exercise:".count)), wrong: false)
         case let r where r.hasPrefix("feedback:"): openPreview(exerciseType: String(r.dropFirst("feedback:".count)), wrong: true)
+        // Подсказка поверх камеры (Н6): задание с камерой, камера и подсказка — подделка (env.previewCameraAdvice).
+        case let r where r.hasPrefix(CameraHintPreview.prefix): openPreview(exerciseType: "practice", wrong: false)
         default: tab = .home
         }
     }

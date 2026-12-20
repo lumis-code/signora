@@ -64,6 +64,8 @@ public final class Reminders {
     @discardableResult
     public func schedule(time: ReminderTime?, title: String, text: (ReminderMessage) -> String) async -> ReminderPermission {
         let permission = await notifier.permission()
+        // Задачу отменил новый вызов (ученик уже выбрал другое): он и поставит уведомления.
+        if Task.isCancelled { return permission }
         guard time != nil, permission == .allowed else {
             await notifier.replace(with: [])
             return permission
@@ -93,15 +95,35 @@ public final class MemoryReminderNotifier: ReminderNotifier {
     public private(set) var requestCount = 0
     public private(set) var scheduled: [ReminderRequest] = []
 
-    public init(permission: ReminderPermission = .notAsked, grants: Bool = true) { current = permission; self.grants = grants }
+    /// Сколько медлит каждый вызов (как настоящая система): для тестов гонки быстрых переключений. 0 — сразу.
+    public var delayNanoseconds: UInt64
 
-    public func permission() async -> ReminderPermission { current }
+    public init(permission: ReminderPermission = .notAsked, grants: Bool = true, delayNanoseconds: UInt64 = 0) {
+        current = permission; self.grants = grants; self.delayNanoseconds = delayNanoseconds
+    }
+
+    public func permission() async -> ReminderPermission {
+        await pause()
+        return current
+    }
 
     public func requestPermission() async -> Bool {
+        await pause()
         requestCount += 1
         current = grants ? .allowed : .denied
         return grants
     }
 
-    public func replace(with requests: [ReminderRequest]) async { scheduled = requests }
+    public func replace(with requests: [ReminderRequest]) async {
+        await pause()
+        scheduled = requests
+    }
+
+    /// Пауза не прерывается отменой задачи: система тоже доводит начатый вызов до конца.
+    private func pause() async {
+        guard delayNanoseconds > 0 else { return }
+        await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+            DispatchQueue.global().asyncAfter(deadline: .now() + .nanoseconds(Int(delayNanoseconds))) { done.resume() }
+        }
+    }
 }

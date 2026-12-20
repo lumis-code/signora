@@ -79,6 +79,8 @@ enum SignifyColor {
     static let onDisabled = Color(light: Palette.midBrown, dark: 0xA08A84)
     static let tooltip = Color(light: Palette.darkBrown, dark: Palette.nightText)
     static let onTooltip = Color(light: Palette.warmCream, dark: Palette.night)
+    /// Подложка подсказки поверх камеры: цвет подсказки, сквозь который чуть видно кадр.
+    static let cameraHint = tooltip.opacity(0.92)
     static let heroButton = Color(light: Palette.white, dark: 0xFFF1EB)
     /// Коралловый текст на фоне: темнее коралла, 4.5:1.
     static let accentText = Color(light: 0xC6362F, dark: Palette.coralGlow)
@@ -108,6 +110,17 @@ enum MascotSize {
     /// Барс у заголовка плана и на экране «Тест уровня появится позже».
     static let plan: CGFloat = 110
     static let placementLater: CGFloat = 180
+    /// Барс в подсказке поверх камеры и он же при крупном шрифте (чтобы подсказка не вылезала за квадрат камеры).
+    static let cameraHint: CGFloat = 48
+    static let cameraHintCompact: CGFloat = 32
+}
+
+/// Подсказка поверх камеры при крупном шрифте (Dynamic Type accessibility): квадрат камеры на SE ~343 pt,
+/// поэтому строки ограничены и при нехватке места чуть уменьшаются. Полный текст читает VoiceOver.
+enum CameraHintFit {
+    static let titleLines = 2
+    static let noteLines = 2
+    static let minScale: CGFloat = 0.7
 }
 
 /// Скругления (Shapes на Android).

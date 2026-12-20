@@ -65,6 +65,17 @@ final class RemindersTests: XCTestCase {
         XCTAssertTrue(notifier.scheduled.isEmpty, "выключили — ничего не стоит")
     }
 
+    /// Задачу отменил новый вызов (задача Н5): после ответа системы уведомления не ставятся и не снимаются.
+    func testCancelledScheduleDoesNotTouchNotifications() async {
+        let notifier = MemoryReminderNotifier(permission: .allowed, delayNanoseconds: 20_000_000)
+        let r = reminders(notifier)
+        let task = Task { await r.schedule(time: evening, title: "t", text: text) }
+        task.cancel()
+        let result = await task.value
+        XCTAssertEqual(result, .allowed)
+        XCTAssertTrue(notifier.scheduled.isEmpty, "отменённая задача ничего не поставила")
+    }
+
     func testLessonTodayMovesFirstReminderToTomorrow() async {
         let store = InMemoryJournalStore()
         let ms = now, tz = zone

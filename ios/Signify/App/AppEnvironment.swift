@@ -37,13 +37,16 @@ final class AppEnvironment: ObservableObject {
     var initialRoute: String?
     /// Режим просмотра: где остановить урок, который откроется первым (-route exercise:…, feedback:…, result).
     var previewLessonStop: LessonPreviewStop?
+    /// Режим просмотра: камера урока — подделка с этой подсказкой (-route camerahint:…, Н6).
+    var previewCameraAdvice: SignCheck.Advice?
     /// Урок, открытый поверх вкладок.
     @Published var openLesson: LessonLaunch? {
         // Урок закрыт: если он пройден сегодня, сегодняшнее напоминание снимается.
         didSet { if openLesson == nil, oldValue != nil { rescheduleReminders() } }
     }
-    /// Разрешение на уведомления: при отказе экраны показывают подсказку, как включить в настройках iPhone.
-    @Published private(set) var reminderPermission: ReminderPermission = .notAsked
+    /// Разрешение на уведомления: при отказе экраны показывают подсказку, как включить в настройках iPhone;
+    /// время выбрано, а разрешение не спрашивали — кнопку «Включить». nil — система ещё не ответила (сразу после запуска).
+    @Published private(set) var reminderPermission: ReminderPermission?
     /// Первый запуск: вместо вкладок онбординг. После «Начать учиться» — false навсегда (флаг в профиле).
     @Published private(set) var showsOnboarding: Bool
     /// Онбординг живёт здесь, а не в экране: смена языка интерфейса пересоздаёт экраны (`.id(locale)`),
@@ -62,6 +65,9 @@ final class AppEnvironment: ObservableObject {
     private let digestMemo = Memo<DataKey, AchievementsDigest>()
     private let unnoticedAchievementsMemo = Memo<DataKey, [AchievementDef]>()
     private let unnoticedFreezesMemo = Memo<DataKey, [LocalDate]>()
+    /// Последняя задача напоминаний. Новая отменяет её и ждёт конца: шаги разных вызовов не перемешиваются
+    /// (включили и сразу выключили — старая задача не допишет уведомления после очистки).
+    private var reminderTask: Task<Void, Never>?
     /// Собранные уроки для экрана уровня (контент в бандле не меняется, поэтому кеш без ключа версии).
     private var lessonInfoCache = [String: Lesson?]()
 
@@ -159,31 +165,54 @@ final class AppEnvironment: ObservableObject {
     /// здесь, а не при первом запуске. Время сохраняется и при отказе: включит в настройках iPhone — заработает.
     func setReminder(_ time: ReminderTime?) {
         profile.reminder = time
-        Task { @MainActor in
-            if time != nil { reminderPermission = await reminders.enable() }
-            await applyReminders()
+        enqueueReminders { env in
+            if time != nil { env.reminderPermission = await env.reminders.enable() }
+            await env.applyReminders()
         }
     }
 
     /// Шаг онбординга «Напоминание»: выбрали время — спросить разрешение. Поставится в конце онбординга.
     func askReminderPermission() {
-        Task { @MainActor in reminderPermission = await reminders.enable() }
+        enqueueReminders { env in env.reminderPermission = await env.reminders.enable() }
     }
 
     /// Перепланировать: после урока, при открытии приложения и уходе из него, при смене языка.
     /// Онбординг ещё идёт — ничего не ставим (время в профиле появится в конце).
     func rescheduleReminders() {
-        Task { @MainActor in await applyReminders() }
+        enqueueReminders { env in await env.applyReminders() }
+    }
+
+    /// Дождаться, пока поставленные задачи напоминаний закончат (для тестов).
+    @MainActor func remindersSettled() async {
+        while let task = reminderTask {
+            await task.value
+            if task == reminderTask { return }
+        }
+    }
+
+    /// Очередь напоминаний: предыдущая задача отменяется (её шаги после отмены пропускаются), новая начинается
+    /// только после её конца. Разрешение, которое уже ответила система, записывается и в отменённой задаче.
+    private func enqueueReminders(_ work: @escaping @MainActor (AppEnvironment) async -> Void) {
+        let previous = reminderTask
+        previous?.cancel()
+        reminderTask = Task { @MainActor [weak self] in
+            if let previous { await previous.value }
+            guard let self, !Task.isCancelled else { return }
+            await work(self)
+        }
     }
 
     @MainActor private func applyReminders() async {
+        guard !Task.isCancelled else { return }
         let time = showsOnboarding ? nil : profile.reminder
         let l10n = strings
         reminderPermission = await reminders.schedule(time: time, title: l10n("reminder_title")) { l10n($0.rawValue) }
     }
 
     func lessonFlow(_ lessonId: String) -> LessonFlow {
-        LessonFlow(lessonId: lessonId, content: content, log: attemptLog, achievements: achievements, aiConnected: aiCheckEnabled)
+        // Часы приложения: время урока в журнале и «урок сегодня» у напоминаний считаются по одним часам.
+        LessonFlow(lessonId: lessonId, content: content, log: attemptLog, achievements: achievements, aiConnected: aiCheckEnabled,
+                   clock: clock.now)
     }
 }
 
@@ -195,6 +224,7 @@ extension AppEnvironment {
     /// `-route lesson:<id>` — начало урока, `-route exercise:<тип>` — первое задание этого типа (`Exercise.type`),
     /// `-route feedback:<тип>` — то же задание с неверным ответом (панель ошибки), `-route result` — итог урока.
     /// `-reduceMotion YES` — «Уменьшить движение» без смены настройки симулятора (Motion.forcedByPreview).
+    /// `-route camerahint:<hands|light|distance|not_counted>` — задание с камерой и подсказка поверх неё (без настоящей камеры).
     /// `-route onboarding` — первый запуск с начала онбординга; `-route onboarding:<шаг>` — сразу этот шаг
     /// (`OnboardingStep.rawValue`, `placement_question` — первый вопрос теста уровня, `plan` — план после теста).
     /// `-seedLevels N` — пройти первые N уровней алфавита настоящим движком урока (как ученик), чтобы на экранах был прогресс.
@@ -228,6 +258,7 @@ extension AppEnvironment {
             for id in ids { LessonFlow.playThrough(env.lessonFlow(id)) }
             env.achievements.markNoticed(env.achievements.unnoticed().map(\.id))
         }
+        env.previewCameraAdvice = route.flatMap(CameraHintPreview.init(route:))?.advice
         env.initialRoute = route
         env.changed()
         return env

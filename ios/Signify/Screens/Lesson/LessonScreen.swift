@@ -24,10 +24,16 @@ struct LessonScreen: View {
     @EnvironmentObject private var env: AppEnvironment
     @State private var model: LessonModel?
     /// Одна камера на весь урок: задания с камерой подряд не создают новую сессию и не перезапускают её (Н4).
-    @StateObject private var camera = CameraModel()
+    @StateObject private var camera: CameraModel
     @State private var confirmExit = false
     @State private var showUnlocked = false
     @Environment(\.signifyReduceMotion) private var reduceMotion
+
+    /// `camera` создаётся один раз на урок; в режиме просмотра — CameraModel.preview (подсказка без камеры).
+    init(lessonId: String, camera: @autoclosure @escaping () -> CameraModel = CameraModel()) {
+        self.lessonId = lessonId
+        _camera = StateObject(wrappedValue: camera())
+    }
 
     var body: some View {
         ZStack {

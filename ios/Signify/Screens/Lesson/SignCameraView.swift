@@ -161,6 +161,11 @@ final class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSam
         runner.halt()
     }
 
+    /// Режим просмотра: подсказка сразу, без кадров (CameraModel.preview).
+    func showPreview(_ advice: SignCheck.Advice) {
+        self.advice = advice
+    }
+
     /// Подсказка по кадру из потока камеры: в главный поток уходит, только если поменялась.
     func publish(_ advice: SignCheck.Advice) {
         guard advice != sentAdvice else { return }
@@ -253,26 +258,70 @@ struct SignCameraView: View {
 }
 
 /// Подсказка поверх камеры с барсом: что поправить в кадре (Б7). Ключ строки — CameraHint.stringKey.
+/// При крупном шрифте барс меньше, а строки ограничены (CameraHintFit): подсказка не вылезает за квадрат камеры (Н6).
 struct CameraHintBanner: View {
     let hint: CameraHint
     var notCounted = false
     @EnvironmentObject private var env: AppEnvironment
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
+        let compact = typeSize.isAccessibilitySize
         HStack(spacing: Spacing.sm) {
-            Mascot(hint.mascot, size: 48, animated: false)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(env.strings(hint.stringKey)).font(SignifyFont.titleSmall()).foregroundStyle(SignifyColor.onTooltip).paragraph()
+            Mascot(hint.mascot, size: compact ? MascotSize.cameraHintCompact : MascotSize.cameraHint, animated: false)
+            VStack(alignment: .leading, spacing: Spacing.xs) {
+                Text(env.strings(hint.stringKey)).font(SignifyFont.titleSmall()).foregroundStyle(SignifyColor.onTooltip)
+                    .lineLimit(compact ? CameraHintFit.titleLines : nil)
+                    .minimumScaleFactor(compact ? CameraHintFit.minScale : 1)
+                    .paragraph()
                 if notCounted {
-                    Text(env.strings("camera_hint_not_counted")).font(SignifyFont.bodySmall()).foregroundStyle(SignifyColor.onTooltip).paragraph()
+                    Text(env.strings("camera_hint_not_counted")).font(SignifyFont.bodySmall()).foregroundStyle(SignifyColor.onTooltip)
+                        .lineLimit(compact ? CameraHintFit.noteLines : nil)
+                        .minimumScaleFactor(compact ? CameraHintFit.minScale : 1)
+                        .paragraph()
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(Spacing.sm)
-        .background(RoundedRectangle(cornerRadius: Radius.md, style: .continuous).fill(SignifyColor.tooltip.opacity(0.92)))
+        .background(RoundedRectangle(cornerRadius: Radius.md, style: .continuous).fill(SignifyColor.cameraHint))
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.updatesFrequently)
+    }
+}
+
+/// Режим просмотра (скриншоты в CI): подсказка поверх камеры без настоящей камеры (Н6).
+/// `-route camerahint:<hands|light|distance|not_counted>` — задание с камерой и эта подсказка.
+struct CameraHintPreview: Equatable {
+    static let prefix = "camerahint:"
+    let advice: SignCheck.Advice
+
+    init?(route: String) {
+        guard route.hasPrefix(Self.prefix) else { return nil }
+        switch route.dropFirst(Self.prefix.count) {
+        case "hands": advice = SignCheck.Advice(hint: .showHands)
+        case "light": advice = SignCheck.Advice(hint: .moreLight)
+        case "distance": advice = SignCheck.Advice(hint: .stepBack)
+        // Попытка начата заново из-за плохого кадра: две строки — самая высокая подсказка.
+        case "not_counted": advice = SignCheck.Advice(hint: .moreLight, restartedForBadFrame: true)
+        default: return nil
+        }
+    }
+}
+
+/// Камера режима просмотра: сразу «идёт», кадров не даёт, настоящую камеру не включает.
+private final class PreviewCameraRunner: CameraRunner {
+    let session = AVCaptureSession()
+    func run(delegate: AVCaptureVideoDataOutputSampleBufferDelegate, done: @escaping (Bool) -> Void) { done(true) }
+    func halt() {}
+}
+
+extension CameraModel {
+    /// Камера для режима просмотра с готовой подсказкой (-route camerahint:…).
+    static func preview(_ advice: SignCheck.Advice) -> CameraModel {
+        let camera = CameraModel(runner: PreviewCameraRunner(), authorization: { .authorized })
+        camera.showPreview(advice)
+        return camera
     }
 }
 

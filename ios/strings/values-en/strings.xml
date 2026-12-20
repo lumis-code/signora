@@ -6,4 +6,6 @@
     <string name="camera_hint_back">Step back a little: your hands don\'t fit in the frame.</string>
     <string name="camera_hint_not_counted">The picture was poor, so this try doesn\'t count. Show the sign again.</string>
     <string name="reminder_blocked">Notifications are off, so reminders won\'t arrive. Turn them on: iPhone Settings → Signify → Notifications.</string>
+    <string name="reminder_not_asked">The reminder time is set, but notifications aren\'t allowed yet. Tap “Turn on”.</string>
+    <string name="reminder_enable">Turn on</string>
 </resources>
