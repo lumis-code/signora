@@ -84,6 +84,8 @@ enum SignifyColor {
     static let heroButton = Color(light: Palette.white, dark: 0xFFF1EB)
     /// Коралловый текст на фоне: темнее коралла, 4.5:1.
     static let accentText = Color(light: 0xC6362F, dark: Palette.coralGlow)
+    /// Затемнение под диалогом и всплывающей карточкой.
+    static let scrim = Color.black.opacity(0.45)
 }
 
 /// Отступы: шаг 4 pt (как Spacing на Android).
@@ -285,6 +287,8 @@ enum Motion {
     static let pulsePeriod = 1.8
     /// Конфетти летит один раз.
     static let confettiDuration = 2.6
+    /// Повторяющимся украшениям (плавание, блик, пульс) хватает 30 кадров в секунду: меньше расход батареи.
+    static let loopFrameInterval = 1.0 / 30
 
     /// Пружина Compose (масса 1) → response SwiftUI.
     static func response(stiffness: Double) -> Double { 2 * .pi / stiffness.squareRoot() }

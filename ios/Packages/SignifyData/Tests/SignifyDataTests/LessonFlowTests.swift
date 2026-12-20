@@ -160,7 +160,8 @@ final class LessonFlowTests: XCTestCase {
 
     /// Б6: с моделью слов (как на Android) камера главы 2 проверяет слова ИИ. Распознаватель — как
     /// FakeSignRecognizer (засчитывает жест): «Я готов» → результат камеры → урок проходится до конца.
-    func testChapter2CameraWithWordsModelPassesWithFakeRecognizer() throws {
+    /// Контент с покрытием моделей букв и слов (как в приложении с MediaPipe).
+    private func wordsLibrary() throws -> ContentLibrary {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let csv = try String(contentsOf: root.appendingPathComponent("content/signs.csv"), encoding: .utf8)
@@ -168,10 +169,14 @@ final class LessonFlowTests: XCTestCase {
             try String(contentsOf: root.appendingPathComponent("recognition/src/main/assets/models/\($0).labels.json"), encoding: .utf8)
         }
         let coverage = Set(RecognitionCoverage.computeAll(signsCsv: csv, labelsJsons: labels).keys)
-        let words = ContentLibrary(source: DirectoryContentSource(roots: ["lessons": root.appendingPathComponent("content/lessons"),
-                                                                         "vocabulary": root.appendingPathComponent("content/vocabulary"),
-                                                                         "mock": root.appendingPathComponent("app/src/main/assets/mock")]),
-                                   recognizable: { coverage })
+        return ContentLibrary(source: DirectoryContentSource(roots: ["lessons": root.appendingPathComponent("content/lessons"),
+                                                                    "vocabulary": root.appendingPathComponent("content/vocabulary"),
+                                                                    "mock": root.appendingPathComponent("app/src/main/assets/mock")]),
+                              recognizable: { coverage })
+    }
+
+    func testChapter2CameraWithWordsModelPassesWithFakeRecognizer() throws {
+        let words = try wordsLibrary()
         let store = InMemoryJournalStore()
         let flow = LessonFlow(lessonId: ChapterGate.wordsFirstLevel, content: words, log: AttemptLog(store: store, clock: clock(t0)),
                               achievements: nil, aiConnected: true, seed: 1, clock: { self.t0 })
@@ -197,6 +202,43 @@ final class LessonFlowTests: XCTestCase {
         XCTAssertGreaterThan(aiChecked, 0, "в уроке главы 2 есть камера с проверкой")
         guard case .finished(let f) = flow.state else { return XCTFail("урок не закончился") }
         XCTAssertGreaterThan(f.result.xp, 0)
+    }
+
+    /// Модель не загрузилась: задание с камерой становится тренировкой, жест не считается проверенным ИИ.
+    func testModelNotLoadedTurnsCameraIntoTrainingWithoutAi() throws {
+        let words = try wordsLibrary()
+        let store = InMemoryJournalStore()
+        let flow = LessonFlow(lessonId: ChapterGate.wordsFirstLevel, content: words, log: AttemptLog(store: store, clock: clock(t0)),
+                              achievements: nil, aiConnected: true, seed: 1, clock: { self.t0 })
+        var switched = false
+        var steps = 0
+        while case .playing(let p) = flow.state, steps < 500 {
+            steps += 1
+            if case .practice = p.exercise, p.grade == nil {
+                if !switched {
+                    XCTAssertTrue(p.aiCheck)
+                    flow.startCheck()
+                    flow.aiUnavailable()
+                    guard case .playing(let q) = flow.state else { return XCTFail() }
+                    XCTAssertFalse(q.checking, "камера больше не ждёт жест")
+                    XCTAssertFalse(q.aiCheck, "задание стало тренировкой")
+                    XCTAssertNil(q.grade, "попытка не записана")
+                    // Поздний результат камеры после переключения ничего не засчитывает.
+                    flow.cameraResult(CheckResult(recognized: true, confidence: 1))
+                    guard case .playing(let r) = flow.state else { return XCTFail() }
+                    XCTAssertNil(r.grade)
+                    switched = true
+                } else {
+                    XCTAssertFalse(p.aiCheck, "до конца урока без проверки ИИ")
+                }
+            }
+            flow.answer(correct(p.exercise))
+            if case .playing(let q) = flow.state, q.grade != nil { flow.next() }
+        }
+        XCTAssertTrue(switched, "в уроке главы 2 есть камера")
+        guard case .finished(let f) = flow.state else { return XCTFail("урок не закончился") }
+        XCTAssertTrue(f.result.aiVerifiedSignIds.isEmpty, "ничего не проверено ИИ")
+        XCTAssertTrue(AttemptLog.aiVerified(store.attempts()).isEmpty)
     }
 
     func testUnknownLessonIsNotFound() {

@@ -54,7 +54,7 @@ public final class PlacementTest {
         let lessonId: String?
         if let f = firstFailed { moduleId = f.moduleId; lessonId = f.lessonId }
         else if let last = items.last { moduleId = last.moduleId; lessonId = last.lessonId }
-        else { moduleId = course.modules[0].id; lessonId = nil }
+        else { moduleId = course.modules.first?.id ?? ""; lessonId = nil }
         return PlacementResult(startModuleId: moduleId, startLessonId: lessonId, correct: correct, total: index, takenAtMs: nowMs)
     }
 }

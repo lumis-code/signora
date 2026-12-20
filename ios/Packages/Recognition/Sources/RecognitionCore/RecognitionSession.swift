@@ -133,6 +133,8 @@ public final class RecognitionSession {
         let input = Sequences.resample(features, frames: config.modelFrames)
         let probs = classifier.predict(input)
         let mirrored = classifier.predict(input.map(Sequences.mirror))
+        // Модель вернула меньше классов, чем ждали (сбой TFLite): проверку пропускаем, без падения.
+        guard probs.count > targetIndex, mirrored.count > targetIndex else { return }
         let useMirror = mirrored[targetIndex] > probs[targetIndex]
         let use = useMirror ? mirrored : probs
         lastProbs = use
@@ -168,8 +170,9 @@ public final class RecognitionSession {
     }
 }
 
-/// Для жестов, которых модель не знает (например, слова): ведём себя как FakeSignRecognizer,
-/// чтобы уроки не ломались, пока для них нет модели.
+/// Для жестов, которых модель не знает: ведём себя как FakeSignRecognizer, чтобы уроки не ломались.
+/// Это не проверка ИИ: приложение такие жесты (их нет в покрытии моделей) показывает тренировкой.
+/// Если модель жеста есть, но не загрузилась, FallbackSession не используется (см. ModelAvailabilityReporting).
 public final class FallbackSession {
     private let framesToPass: Int
     private var frames = 0

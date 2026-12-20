@@ -66,6 +66,32 @@ final class SignifyDataTests: XCTestCase {
         XCTAssertTrue(names.contains { $0.hasPrefix("journal.json.broken-") }, "битый файл не удалён, а отложен")
     }
 
+    /// Файл старой версии без achievements и freezeUses читается, записи не теряются и файл не откладывается как битый.
+    func testOldJournalWithoutNewFieldsIsRead() throws {
+        let url = tmp.appendingPathComponent("journal.json")
+        try FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: true)
+        let json = """
+        {"formatVersion":1,
+         "attempts":[{"id":"a1","timestampMs":\(t0),"language":"rsl","lessonId":"alphabet-01","exerciseType":"recognize","signId":"letter_a","correct":true,"attemptNumber":1}],
+         "runs":[{"id":"r1","lessonId":"alphabet-01","language":"rsl","startedAtMs":\(t0 - 120_000),"finishedAtMs":\(t0),"xp":160,"correctFirstTry":4,"graded":4}],
+         "spends":[],"inventory":[],"equipped":[]}
+        """
+        try Data(json.utf8).write(to: url)
+        let store = FileJournalStore(url: url)
+        XCTAssertEqual(store.attempts().map(\.id), ["a1"])
+        XCTAssertEqual(store.runs().map(\.id), ["r1"])
+        XCTAssertTrue(store.achievements().isEmpty)
+        XCTAssertTrue(store.freezeUses().isEmpty)
+        let names = try FileManager.default.contentsOfDirectory(atPath: tmp.path)
+        XCTAssertFalse(names.contains { $0.hasPrefix("journal.json.broken-") })
+    }
+
+    /// Совсем пустой объект — пустой журнал версии 1.
+    func testEmptyJournalObjectIsRead() throws {
+        let j = try JSONDecoder().decode(Journal.self, from: Data("{}".utf8))
+        XCTAssertEqual(j, Journal())
+    }
+
     func testReplayGivesNoXpAndDoubleSubmitIsIgnored() {
         let store = InMemoryJournalStore()
         let log = AttemptLog(store: store, clock: clock(t0))
@@ -123,6 +149,19 @@ final class SignifyDataTests: XCTestCase {
         XCTAssertEqual(state.unlockedCount, opened.count)
         XCTAssertEqual(state.items.count, AchievementCatalog.all.count)
         XCTAssertEqual(state.rewardXp, opened.compactMap { AchievementCatalog.byId($0)?.reward }.reduce(0, +))
+    }
+
+    /// state() и evaluate() из разных потоков: без гонки на кэше курса, каждое достижение открыто один раз.
+    func testAchievementsStateAndEvaluateFromManyThreads() {
+        let store = InMemoryJournalStore()
+        AttemptLog(store: store, clock: clock(t0)).finishLesson(run("alphabet-01", at: t0, xp: 120))
+        let repo = AchievementRepository(store: store, content: content, clock: clock(t0))
+        DispatchQueue.concurrentPerform(iterations: 16) { i in
+            if i % 2 == 0 { _ = repo.state() } else { repo.evaluate() }
+        }
+        let ids = store.achievements().map(\.id)
+        XCTAssertEqual(ids.count, Set(ids).count)
+        XCTAssertEqual(repo.state().unlockedCount, ids.count)
     }
 
     func testProfileAndSettings() {

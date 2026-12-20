@@ -10,10 +10,11 @@ final class LessonModel: ObservableObject {
     init(flow: LessonFlow, onRecorded: @escaping () -> Void) {
         self.flow = flow
         state = flow.state
+        // flow хранит onChange: берём flow через self, иначе замыкание держит flow сильно (цикл ссылок).
         flow.onChange = { [weak self] in
             guard let self else { return }
-            self.state = flow.state
-            if case .finished = flow.state { onRecorded() }
+            self.state = self.flow.state
+            if case .finished = self.flow.state { onRecorded() }
         }
     }
 }
@@ -76,10 +77,13 @@ struct LessonScreen: View {
         let check = env.signCheck
         let camera = camera
         camera.onFrame = { [weak flow, weak camera] pixels, ts in
-            let result = check.onFrame(pixels, timestampMs: ts)
+            let outcome = check.onFrame(pixels, timestampMs: ts)
             camera?.publish(check.advice)
-            guard let result else { return }
-            DispatchQueue.main.async { flow?.cameraResult(result) }
+            switch outcome {
+            case .result(let result)?: DispatchQueue.main.async { flow?.cameraResult(result) }
+            case .aiUnavailable?: DispatchQueue.main.async { flow?.aiUnavailable() }
+            case nil: break
+            }
         }
     }
 

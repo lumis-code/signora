@@ -140,7 +140,7 @@ private struct BalanceCard: View {
 
     private var balance: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text("\(wallet.balance) XP").font(SignifyFont.headlineSmall()).lineLimit(1).minimumScaleFactor(0.6)
+            Text(env.strings("xp_amount", wallet.balance)).font(SignifyFont.headlineSmall()).lineLimit(1).minimumScaleFactor(0.6)
             Text(env.strings("shop_can_spend")).font(SignifyFont.bodyMedium()).foregroundStyle(SignifyColor.onSurfaceVariant).paragraph()
         }
         .accessibilityElement(children: .ignore)

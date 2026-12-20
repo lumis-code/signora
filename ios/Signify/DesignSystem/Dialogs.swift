@@ -19,7 +19,7 @@ private struct SignifyDialog<DialogContent: View>: ViewModifier {
         content.overlay {
             ZStack {
                 if isPresented {
-                    Color.black.opacity(0.45).ignoresSafeArea()
+                    SignifyColor.scrim.ignoresSafeArea()
                         .onTapGesture(perform: onDismiss)
                         .transition(.opacity)
                     // Крупный шрифт на маленьком экране: диалог прокручивается, кнопки не уходят за край.

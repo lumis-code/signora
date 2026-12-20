@@ -122,6 +122,23 @@ final class RecognitionSessionTests: XCTestCase {
         XCTAssertNil(s.result())
     }
 
+    /// Сбой модели (пустой выход): без падения, жест не засчитан, по таймауту обычная неудача.
+    func testEmptyModelOutputDoesNotCrashAndDoesNotPass() throws {
+        let s = session(0.3, SessionConfig(timeoutMs: 2_000)) { [] }
+        run(s, frameWithHand(), 3)
+        let r = try XCTUnwrap(s.result())
+        XCTAssertFalse(r.passed)
+        XCTAssertEqual(r.score, 0)
+    }
+
+    /// Выход короче, чем индекс цели (модель на меньше классов): проверка пропускается, а не падает.
+    func testShortModelOutputForLastClassIsSkipped() throws {
+        let s = RecognitionSession(targetIndex: 3, classes: classes, threshold: 0.3,
+                                   classifier: FakeClassifier { [0.9, 0.1] }, config: SessionConfig(timeoutMs: 2_000))
+        run(s, frameWithHand(), 3)
+        XCTAssertFalse(try XCTUnwrap(s.result()).passed)
+    }
+
     func testFallbackPassesAfter30Frames() throws {
         let f = FallbackSession()
         for _ in 0..<29 { f.onFrame() }

@@ -72,7 +72,8 @@ public enum AttemptOrder {
             var before = -1
             if case .chooseSign(let p) = previous { before = p.options.firstIndex { $0.signId == c.answerSignId } ?? -1 }
             let shuffled = c.options.distinct { $0.signId }.kotlinShuffled(&rng)
-            let answer = shuffled.first { $0.signId == c.answerSignId }!
+            // Верного варианта нет среди вариантов (битый урок): оставляем задание как есть.
+            guard let answer = shuffled.first(where: { $0.signId == c.answerSignId }) else { return e }
             c.options = moveAnswer(shuffled, answer, before)
             return .chooseSign(c)
         case .matchPairs(var m):

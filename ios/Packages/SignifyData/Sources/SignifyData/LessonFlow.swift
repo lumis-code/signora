@@ -59,6 +59,8 @@ public final class LessonFlow {
     private var legacyIds: Set<String> = []
     private var step = 0
     private var checking = false
+    /// Распознаватель сообщил, что модель не загрузилась: до конца урока камера — тренировка без ИИ.
+    private var aiLost = false
     private var finishedSession: LessonSession?
 
     public init(lessonId: String, content: ContentLibrary, log: AttemptLog, achievements: AchievementRepository?,
@@ -116,6 +118,16 @@ public final class LessonFlow {
         answer(.camera(result))
     }
 
+    /// Модель жеста не загрузилась (распознаватель сообщил через SignCheck): проверить жест нечем.
+    /// Попытка не записывается, задание и дальше камера в уроке становятся тренировкой без ИИ —
+    /// жест не попадёт в «проверено ИИ».
+    public func aiUnavailable() {
+        guard !aiLost || checking else { return }
+        aiLost = true
+        checking = false
+        publish()
+    }
+
     /// Камера не засчитала жест: попробовать сразу ещё раз.
     public func retryPractice() {
         guard let s = session, s.retryNow() else { return }
@@ -169,7 +181,7 @@ public final class LessonFlow {
         state = .playing(Playing(
             lesson: s.lesson, exercise: ex, step: step, done: s.done, total: s.total, retryRound: s.isRetryRound,
             grade: s.lastGrade, checking: checking,
-            aiCheck: aiConnected && ex.signIds.first.map(recognizable.contains) == true,
+            aiCheck: aiConnected && !aiLost && ex.signIds.first.map(recognizable.contains) == true,
             xp: s.earnedXp, stage: s.currentStage, canRetry: s.canRetryNow, level: s.lesson.level))
         onChange()
     }

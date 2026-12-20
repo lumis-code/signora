@@ -10,6 +10,9 @@ public struct LearningPlan: Equatable, Sendable {
 }
 
 public enum PlanGenerator {
+    /// Курс без модулей (битый или ещё не загружен): план без уроков вместо падения.
+    static let emptyModule = CourseModule(id: "", title: "", description: "", outcomes: [], goals: [], lessons: [], stub: true)
+
     public static func lessonsPerDay(_ goal: DailyGoal) -> Int {
         switch goal { case .light: 1; case .regular: 2; case .intense: 3 }
     }
@@ -28,7 +31,7 @@ public enum PlanGenerator {
         // Закрытые уровни главы 2 в план не попадают.
         let available = allAvailable.subtracting(ChapterGate.locked(course: course, completed: completed))
         let modules = course.modules
-        let start = profile.placement.flatMap { p in modules.first { $0.id == p.startModuleId } } ?? modules[0]
+        let start = profile.placement.flatMap { p in modules.first { $0.id == p.startModuleId } } ?? modules.first ?? emptyModule
         let goal = profile.goal
         let focus = modules.enumerated().sorted { a, b in
             let ka = (a.element.stub ? 1 : 0, goal != nil && a.element.goals.contains(goal!) ? 0 : 1, a.offset)

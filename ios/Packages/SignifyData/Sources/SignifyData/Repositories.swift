@@ -224,14 +224,17 @@ public final class AchievementRepository {
     }
 
     /// Состояние для экрана.
+    /// Под тем же замком, что evaluate(): кэш курса (scope) не заполняется из двух потоков сразу.
     public func state() -> AchievementsState {
+        lock.lock(); defer { lock.unlock() }
         let st = stats()
-        let byId = Dictionary(store.achievements().map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let records = store.achievements()
+        let byId = Dictionary(records.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         return AchievementsState(items: AchievementCatalog.all.map { def in
             let target = AchievementRules.target(def, st)
             let got = byId[def.id]
             return AchievementView(def: def, progress: got != nil ? target : AchievementRules.progress(def, st), target: target, unlockedAtMs: got?.unlockedAtMs)
-        }, rewardXp: store.achievements().reduce(0) { $0 + $1.xpReward })
+        }, rewardXp: records.reduce(0) { $0 + $1.xpReward })
     }
 
     /// Полученные, но ещё не показанные (по порядку получения).

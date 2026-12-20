@@ -83,4 +83,23 @@ final class CoreUnitTests: XCTestCase {
         XCTAssertEqual(r.correctFirstTry, 3)
         XCTAssertEqual(r.xp, 30 + XpRules.lessonBonus) // без бонуса за «без ошибок»
     }
+    /// Курс без модулей: план и тест уровня не падают, уроков в плане нет.
+    func testEmptyCourseDoesNotCrashPlanAndPlacement() {
+        let course = Course(id: "empty", language: "rsl", title: "", modules: [], mock: true)
+        let plan = PlanGenerator.build(profile: UserProfile(), course: course, availableLessonIds: [], completedLessonIds: [])
+        XCTAssertNil(plan.nextLessonId)
+        XCTAssertTrue(plan.focusModules.isEmpty)
+        XCTAssertTrue(plan.startModule.lessons.isEmpty)
+        let test = PlacementTest(course: course, lessons: [])
+        XCTAssertTrue(test.isFinished)
+        XCTAssertEqual(test.result(nowMs: 0).startModuleId, "")
+    }
+
+    /// Повтор «Выбери жест», где верного варианта нет среди вариантов (битый урок): задание остаётся как было.
+    func testRetryChooseSignWithoutAnswerKeepsExercise() {
+        let e = Exercise.chooseSign(.init(prompt: "А", options: [SignOption(signId: "letter_b", video: "b"), SignOption(signId: "letter_v", video: "v")],
+                                          answerSignId: "letter_a", explanation: nil))
+        var rng = KotlinRandom(seed: 1)
+        XCTAssertEqual(AttemptOrder.retryVariant(e, previous: e, rng: &rng, wrongItemIds: nil), e)
+    }
 }

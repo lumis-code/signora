@@ -10,12 +10,14 @@ import RecognitionCore
 // (gloss_ru из signs.csv = имя класса; буква «Я» и слово «я» различаются регистром). Классы, порог каждого класса
 // (class_thresholds) и сглаживание — из labels.json модели.
 // Тяжёлые модели загружаются при первом кадре в потоке камеры, не в главном потоке.
-// Если ни одна модель не знает жест или что-то не загрузилось, ведём себя как FakeSignRecognizer, чтобы урок не ломался.
+// Если ни одна модель не знает жест, ведём себя как FakeSignRecognizer, чтобы урок не ломался (в приложении такой
+// жест и так идёт тренировкой). Если модель жеста есть, но не загрузилась, жест сам не засчитываем: result() = nil,
+// а modelUnavailable() = true (ModelAvailabilityReporting) — приложение переводит задание в тренировку без ИИ.
 //
-// start/stop вызываются из главного потока, submit/result — из потока камеры.
+// Все методы под одним замком; submit/result вызываются из потока камеры.
 //
 // Модели alphabet_v2 (Bukva) и words_v1 (Slovo) только для тестов, в релиз не идут (см. README.md).
-public final class MediaPipeSignRecognizer: SignRecognizer, FrameQualityReporting {
+public final class MediaPipeSignRecognizer: SignRecognizer, FrameQualityReporting, ModelAvailabilityReporting {
     /// Модель и её состояние: labels читаются один раз, классификатор — при первом жесте этой модели.
     private final class Slot {
         let name: String
@@ -48,6 +50,8 @@ public final class MediaPipeSignRecognizer: SignRecognizer, FrameQualityReportin
     private var targetSignId: String?
     private var poseRequired = false
     private var lastQuality: FrameQuality?
+    /// Модель текущего жеста есть, но не загрузилась: проверять нечем.
+    private var unavailable = false
 
     /// signsCsv: content/signs.csv из бандла приложения (связь signId -> класс модели).
     /// modelNames: модели по порядку проверки (по умолчанию буквы, потом слова — как на Android).
@@ -64,12 +68,13 @@ public final class MediaPipeSignRecognizer: SignRecognizer, FrameQualityReportin
         session = nil
         fallback = nil
         lastQuality = nil
+        unavailable = false
     }
 
     public func submit(_ frame: FrameInput) {
         lock.lock(); defer { lock.unlock() }
         lastQuality = nil
-        guard let target = targetSignId else { return }
+        guard let target = targetSignId, !unavailable else { return }
         if session == nil && fallback == nil { begin(target) }
         if let fallback { fallback.onFrame(); return }
         guard let detector, let session else { return }
@@ -93,6 +98,12 @@ public final class MediaPipeSignRecognizer: SignRecognizer, FrameQualityReportin
         session = nil
         fallback = nil
         lastQuality = nil
+        unavailable = false
+    }
+
+    public func modelUnavailable() -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        return unavailable
     }
 
     /// Что MediaPipe нашёл в последнем кадре (для подсказок в камере); nil — кадр не разбирали.
@@ -122,11 +133,15 @@ public final class MediaPipeSignRecognizer: SignRecognizer, FrameQualityReportin
     }
 
     private func begin(_ target: String) {
-        let found = catalog.pick(target, slots.map(\.labels))
-        guard let found, let labels = slots[found.model].labels, ensureModels(slots[found.model], labels),
-              let classifier = slots[found.model].classifier else {
-            if found == nil { log.info("ни одна модель не знает жест \(target), засчитываем как заглушка") }
+        guard let found = catalog.pick(target, slots.map(\.labels)) else {
+            log.info("ни одна модель не знает жест \(target), засчитываем как заглушка")
             fallback = FallbackSession()
+            return
+        }
+        let slot = slots[found.model]
+        guard let labels = slot.labels, ensureModels(slot, labels), let classifier = slot.classifier else {
+            log.error("модель \(slot.name) не загрузилась: жест \(target) без проверки ИИ")
+            unavailable = true
             return
         }
         let index = found.index
@@ -150,7 +165,7 @@ public final class MediaPipeSignRecognizer: SignRecognizer, FrameQualityReportin
                                                 poseModel: try modelFile("pose_landmarker_full.task"))
             } catch {
                 detectorFailed = true
-                log.error("не загрузился MediaPipe, работаем как заглушка: \(String(describing: error))")
+                log.error("не загрузился MediaPipe, проверка ИИ недоступна: \(String(describing: error))")
                 return false
             }
         }
@@ -160,7 +175,7 @@ public final class MediaPipeSignRecognizer: SignRecognizer, FrameQualityReportin
             return true
         } catch {
             slot.loadFailed = true
-            log.error("не загрузилась \(SignModels.modelFile(slot.name)), работаем как заглушка: \(String(describing: error))")
+            log.error("не загрузилась \(SignModels.modelFile(slot.name)), проверка ИИ недоступна: \(String(describing: error))")
             return false
         }
     }

@@ -17,7 +17,7 @@ struct Looping<Content: View>: View {
 
     var body: some View {
         let running = enabled && visible && Motion.decorations(reduceMotion: reduceMotion)
-        TimelineView(.animation(minimumInterval: nil, paused: !running)) { timeline in
+        TimelineView(.animation(minimumInterval: Motion.loopFrameInterval, paused: !running)) { timeline in
             content(running ? Self.phase(timeline.date.timeIntervalSince(start), period: period) : 0)
         }
         .onAppear { visible = true }

@@ -50,7 +50,7 @@ public final class TfliteClassifier: Classifier {
         precondition(window.count == frames, "окно должно быть \(frames) кадров")
         var flat = [Float](); flat.reserveCapacity(frames * FeatureFormat.dim)
         for f in window { flat += f }
-        guard let input = TfLiteInterpreterGetInputTensor(interpreter, 0) else { return [] }
+        guard let input = TfLiteInterpreterGetInputTensor(interpreter, 0) else { return [Float](repeating: 0, count: numClasses) }
         let copied = flat.withUnsafeBytes { TfLiteTensorCopyFromBuffer(input, $0.baseAddress, $0.count) }
         guard copied == kTfLiteOk, TfLiteInterpreterInvoke(interpreter) == kTfLiteOk,
               let output = TfLiteInterpreterGetOutputTensor(interpreter, 0) else { return [Float](repeating: 0, count: numClasses) }

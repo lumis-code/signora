@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- iOS-only strings (camera hints, notifications-off hint). See ios/strings/values/strings.xml. -->
+<!-- iOS-only strings (camera hints, notifications-off hint, XP amount, option state for VoiceOver). See ios/strings/values/strings.xml. -->
 <resources>
     <string name="camera_hint_light">Turn on the light: the camera can\'t see your hands in the dark.</string>
     <string name="camera_hint_hands">Show your hands in the frame.</string>
@@ -8,4 +8,8 @@
     <string name="reminder_blocked">Notifications are off, so reminders won\'t arrive. Turn them on: iPhone Settings → Signify → Notifications.</string>
     <string name="reminder_not_asked">The reminder time is set, but notifications aren\'t allowed yet. Tap “Turn on”.</string>
     <string name="reminder_enable">Turn on</string>
+    <string name="xp_amount">%1$d XP</string>
+    <string name="option_state_selected">Selected</string>
+    <string name="option_state_correct">Correct</string>
+    <string name="option_state_wrong">Wrong</string>
 </resources>

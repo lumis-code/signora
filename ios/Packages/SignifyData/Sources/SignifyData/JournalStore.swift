@@ -47,6 +47,23 @@ public struct Journal: Codable, Equatable, Sendable {
     public var freezeUses: [FreezeUseRecord] = []
     public var achievements: [AchievementRecord] = []
     public init() {}
+
+    private enum CodingKeys: String, CodingKey {
+        case formatVersion, attempts, runs, spends, inventory, equipped, freezeUses, achievements
+    }
+
+    /// Поля, которых нет в старом файле (добавлены позже), читаются пустыми: файл не считается битым.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        formatVersion = try c.decodeIfPresent(Int.self, forKey: .formatVersion) ?? 1
+        attempts = try c.decodeIfPresent([AttemptRecord].self, forKey: .attempts) ?? []
+        runs = try c.decodeIfPresent([LessonRunRecord].self, forKey: .runs) ?? []
+        spends = try c.decodeIfPresent([XpSpendRecord].self, forKey: .spends) ?? []
+        inventory = try c.decodeIfPresent([InventoryRecord].self, forKey: .inventory) ?? []
+        equipped = try c.decodeIfPresent([EquippedRecord].self, forKey: .equipped) ?? []
+        freezeUses = try c.decodeIfPresent([FreezeUseRecord].self, forKey: .freezeUses) ?? []
+        achievements = try c.decodeIfPresent([AchievementRecord].self, forKey: .achievements) ?? []
+    }
 }
 
 /// Журналы в памяти. Основа для FileJournalStore; в тестах — сама по себе.

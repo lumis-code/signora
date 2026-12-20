@@ -113,7 +113,7 @@ struct AchievementUnlockedOverlay: View {
 
     var body: some View {
         ZStack {
-            Color.black.opacity(0.45).ignoresSafeArea().onTapGesture(perform: onDismiss)
+            SignifyColor.scrim.ignoresSafeArea().onTapGesture(perform: onDismiss)
             ZStack {
                 // Крупный шрифт на маленьком экране: карточка прокручивается, кнопка не уходит за край.
                 ViewThatFits(in: .vertical) {

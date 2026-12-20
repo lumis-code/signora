@@ -119,8 +119,11 @@ struct MatchPairsView: View {
             ForEach(Array(e.pairs.enumerated()), id: \.offset) { i, p in
                 HStack(spacing: Spacing.sm) {
                     let videoDone = revealed || matched.contains(p.itemId)
+                    let videoLabel = env.strings("video_cd", env.strings("ex_option_n", i + 1))
+                    // Видео ещё нет: на плитке подсказка-слово, VoiceOver читает её же.
                     MatchTile(state: videoDone ? .correct : flash?.0 == p.itemId ? .wrong : video == p.itemId ? .selected : .idle,
-                              description: env.strings("video_cd", env.strings("ex_option_n", i + 1))) {
+                              description: p.video == LetterMaterials.placeholder
+                                  ? videoLabel + ". " + env.strings("ex_match_video_hint", p.word) : videoLabel) {
                         guard !videoDone else { return }
                         flash = nil; video = p.itemId; tryPair()
                     } content: { tint in
@@ -152,7 +155,8 @@ struct MatchPairsView: View {
         }
         .task(id: flash.map { $0.0 + "|" + $0.1 }) {
             guard flash != nil else { return }
-            try? await Task.sleep(nanoseconds: 700_000_000)
+            // Отменили (экран ушёл или новая пара): ничего не меняем.
+            do { try await Task.sleep(nanoseconds: 700_000_000) } catch { return }
             flash = nil
         }
     }
@@ -180,6 +184,7 @@ private struct MatchTile<Content: View>: View {
     let description: String
     let action: () -> Void
     @ViewBuilder let content: (Color) -> Content
+    @EnvironmentObject private var env: AppEnvironment
 
     private var border: Color {
         switch state {
@@ -217,7 +222,8 @@ private struct MatchTile<Content: View>: View {
         .buttonStyle(.plain)
         .motion(.select, value: state)
         .accessibilityLabel(description)
-        .accessibilityAddTraits(state == .selected || state == .correct ? .isSelected : [])
+        .accessibilityValue(state.accessibilityKey.map { env.strings($0) } ?? "")
+        .accessibilityAddTraits(state == .selected ? .isSelected : [])
     }
 }
 
@@ -274,7 +280,8 @@ struct QuickRoundView: View {
         .task(id: "\(index)-\(picked ?? "")") {
             // После выбора — полсекунды показываем верно/неверно и идём к следующему видео.
             guard picked != nil, !revealed else { return }
-            try? await Task.sleep(nanoseconds: 600_000_000)
+            // Отменили (экран ушёл или ответ сменился): не листаем и не отвечаем повторно.
+            do { try await Task.sleep(nanoseconds: 600_000_000) } catch { return }
             if index < e.items.count - 1 { index += 1; picked = nil } else { onAnswer(.items(wrongItemIds: wrong)) }
         }
     }

@@ -90,6 +90,28 @@ private final class FailingRecognizer: SignRecognizer, FrameQualityReporting {
     func lastFrameQuality() -> FrameQuality? { FrameQuality(hands: hands, pose: true, handCut: false, poseRequired: false) }
 }
 
+/// Распознаватель, у которого модель жеста не загрузилась: сам не засчитывает, сообщает о сбое.
+private final class UnavailableRecognizer: SignRecognizer, ModelAvailabilityReporting {
+    var active = false
+    var stops = 0
+    func start(targetSignId: String) { active = true }
+    func submit(_ frame: FrameInput) {}
+    func result() -> SignResult? { nil }
+    func stop() { active = false; stops += 1 }
+    func modelUnavailable() -> Bool { active }
+}
+
+/// Распознаватель, который «грузит модели» в submit, пока тест не отпустит.
+private final class SlowRecognizer: SignRecognizer {
+    let entered = DispatchSemaphore(value: 0)
+    let release = DispatchSemaphore(value: 0)
+    var stops = 0
+    func start(targetSignId: String) {}
+    func submit(_ frame: FrameInput) { entered.signal(); release.wait() }
+    func result() -> SignResult? { SignResult(score: 1, passed: true) }
+    func stop() { stops += 1 }
+}
+
 /// Б7: подсказка по кадру и «плохой кадр не тратит попытку».
 final class SignCheckAdviceTests: XCTestCase {
     private func pixels(_ value: UInt8) throws -> CVPixelBuffer {
@@ -120,10 +142,43 @@ final class SignCheckAdviceTests: XCTestCase {
         let frame = try pixels(200)
         check.start("letter_a")
         var result: CheckResult?
-        for i in 0..<10 { result = check.onFrame(frame, timestampMs: Int64(i * 33)) ?? result }
+        for i in 0..<10 { result = check.onFrame(frame, timestampMs: Int64(i * 33))?.checkResult ?? result }
         let r = try XCTUnwrap(result, "кадр хороший — неудача засчитана")
         XCTAssertFalse(r.recognized)
         XCTAssertNil(check.advice.hint)
+    }
+
+    /// Модель не загрузилась: итог — «проверить нечем», а не «засчитано»; распознаватель остановлен.
+    func testModelNotLoadedGivesAiUnavailableNotPass() throws {
+        let rec = UnavailableRecognizer()
+        let check = SignCheck(rec)
+        let frame = try pixels(200)
+        check.start("letter_a")
+        XCTAssertEqual(check.onFrame(frame, timestampMs: 0), .aiUnavailable)
+        XCTAssertEqual(rec.stops, 1, "распознаватель остановлен")
+        for i in 1..<40 { XCTAssertNil(check.onFrame(frame, timestampMs: Int64(i * 33)), "после итога кадры не проверяются") }
+    }
+
+    /// stop() из главного потока не ждёт, пока поток камеры грузит модели внутри submit.
+    func testStopDoesNotWaitForSlowSubmit() throws {
+        let rec = SlowRecognizer()
+        let check = SignCheck(rec)
+        let frame = try pixels(200)
+        check.start("letter_a")
+        let done = expectation(description: "кадр обработан")
+        var outcome: SignCheck.Outcome?
+        DispatchQueue.global().async {
+            outcome = check.onFrame(frame, timestampMs: 0)
+            done.fulfill()
+        }
+        XCTAssertEqual(rec.entered.wait(timeout: .now() + 5), .success, "поток камеры вошёл в submit")
+        let t = Date()
+        check.stop()
+        XCTAssertLessThan(Date().timeIntervalSince(t), 0.5, "stop не ждёт submit")
+        rec.release.signal()
+        wait(for: [done], timeout: 5)
+        XCTAssertNil(outcome, "итог остановленной проверки не засчитывается")
+        XCTAssertEqual(rec.stops, 1, "распознаватель остановлен после выхода из submit")
     }
 
     func testDarkFrameAsksForLightEvenBeforeCheck() throws {

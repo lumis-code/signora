@@ -63,6 +63,19 @@ final class AppBundleTests: XCTestCase {
         }
     }
 
+    /// labels.json, по которым приложение решает, какие жесты проверяет ИИ (покрытие), те же, что у распознавателя:
+    /// иначе урок обещал бы проверку жеста, которого модель не знает, или наоборот.
+    func testAppLabelsMatchRecognizerModels() throws {
+        let bundles = try FileManager.default.contentsOfDirectory(at: Bundle.main.bundleURL, includingPropertiesForKeys: nil)
+        let rec = try XCTUnwrap(bundles.first { $0.lastPathComponent.hasPrefix("Recognition_Recognition") }, "нет бандла Recognition")
+        XCTAssertFalse(RecognizerProvider.labelsFiles.isEmpty)
+        for name in RecognizerProvider.labelsFiles {
+            let app = try Data(contentsOf: resources.appendingPathComponent(name))
+            let model = try Data(contentsOf: rec.appendingPathComponent("Models/\(name)"))
+            XCTAssertEqual(app, model, "\(name) в приложении и в пакете Recognition различаются")
+        }
+    }
+
     /// SignCheck (камера → распознаватель) с заглушкой: засчитывает после 30 кадров и только во время проверки.
     func testSignCheckWithFakeRecognizer() throws {
         var pb: CVPixelBuffer?
@@ -72,7 +85,7 @@ final class AppBundleTests: XCTestCase {
         XCTAssertNil(check.onFrame(pixels, timestampMs: 0), "до «Я готов» кадры не считаются")
         check.start("letter_a")
         for i in 0..<29 { XCTAssertNil(check.onFrame(pixels, timestampMs: Int64(i * 33))) }
-        let r = try XCTUnwrap(check.onFrame(pixels, timestampMs: 1000))
+        let r = try XCTUnwrap(check.onFrame(pixels, timestampMs: 1000)?.checkResult)
         XCTAssertTrue(r.recognized)
         XCTAssertNil(check.onFrame(pixels, timestampMs: 1033), "после решения проверка остановлена")
     }

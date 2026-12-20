@@ -18,67 +18,146 @@ final class SignCheck {
         var restartedForBadFrame = false
     }
 
+    /// Чем закончилась проверка.
+    enum Outcome: Equatable {
+        /// Распознаватель решил: засчитан жест или нет.
+        case result(CheckResult)
+        /// Модель жеста не загрузилась: проверить нечем, задание идёт тренировкой без ИИ.
+        case aiUnavailable
+
+        var checkResult: CheckResult? {
+            if case .result(let r) = self { return r }
+            return nil
+        }
+    }
+
     /// Как часто мерить яркость кадра (мс): чаще не нужно, свет меняется медленно.
     static let brightnessEveryMs: Int64 = 250
 
+    /// Для какой проверки запущен распознаватель (номер проверки = generation).
+    private struct Started { let generation: Int }
+
     private let recognizer: SignRecognizer
-    private let lock = NSLock()
-    private var active = false
-    private var signId: String?
+    /// Долгий замок: работа с распознавателем (submit при первом кадре грузит модели — это секунды).
+    /// Берёт только поток камеры; главный поток его не ждёт (stop пробует взять без ожидания).
+    private let frameLock = NSLock()
+    /// Короткий замок: что хочет экран (wanted, generation) и подсказки. Под ним распознаватель не вызывается.
+    private let stateLock = NSLock()
+    /// Фоновая остановка распознавателя, когда поток камеры занят им (stop не блокирует главный поток).
+    private let cleanup = DispatchQueue(label: "com.signora.signcheck.cleanup")
+
+    // Под stateLock.
+    /// Какой жест проверять; nil — проверки нет.
+    private var wanted: String?
+    /// Растёт при каждом start/stop/перезапуске: результат старой проверки не засчитывается в новой.
+    private var generation = 0
     private var advisor = FrameAdvisor()
-    private var lastBrightnessMs: Int64?
     private var restarted = false
+
+    // Под frameLock.
+    private var started: Started?
+    private var lastBrightnessMs: Int64?
 
     init(_ recognizer: SignRecognizer) { self.recognizer = recognizer }
 
+    /// «Я готов» (главный поток). Распознаватель запускается с первым кадром проверки в потоке камеры.
     func start(_ signId: String) {
-        lock.lock(); defer { lock.unlock() }
-        recognizer.start(targetSignId: signId)
-        self.signId = signId
+        stateLock.lock(); defer { stateLock.unlock() }
+        wanted = signId
+        generation += 1
         advisor.resetAttempt()
         restarted = false
-        active = true
     }
 
-    /// Кадр с камеры (поток камеры): прямой (portrait), без зеркала. Возвращает результат, когда распознаватель решил.
-    func onFrame(_ pixels: CVPixelBuffer, timestampMs: Int64) -> CheckResult? {
-        lock.lock(); defer { lock.unlock() }
+    /// Кадр с камеры (поток камеры): прямой (portrait), без зеркала. Возвращает итог, когда распознаватель решил
+    /// или когда проверить нечем (модель не загрузилась).
+    func onFrame(_ pixels: CVPixelBuffer, timestampMs: Int64) -> Outcome? {
+        frameLock.lock(); defer { frameLock.unlock() }
         let brightness = measureBrightness(pixels, timestampMs)
-        guard active else {
-            advisor.onFrame(timestampMs: timestampMs, brightness: brightness, quality: nil)
+        guard let current = syncRecognizerLocked() else {
+            stateLock.lock(); advisor.onFrame(timestampMs: timestampMs, brightness: brightness, quality: nil); stateLock.unlock()
             return nil
         }
         recognizer.submit(FrameInput(timestampMs: timestampMs, pixels: pixels, rotationDegrees: 0, mirrored: false))
-        advisor.onFrame(timestampMs: timestampMs, brightness: brightness,
-                        quality: (recognizer as? FrameQualityReporting)?.lastFrameQuality())
-        guard let r = recognizer.result() else { return nil }
-        if !r.passed && advisor.attemptWasBadFrame, let signId {
-            // Плохой кадр — не ошибка ученика: попытку не тратим, проверяем заново.
-            recognizer.start(targetSignId: signId)
-            advisor.resetAttempt()
-            restarted = true
-            return nil
+        let quality = (recognizer as? FrameQualityReporting)?.lastFrameQuality()
+        let unavailable = (recognizer as? ModelAvailabilityReporting)?.modelUnavailable() == true
+        let r = unavailable ? nil : recognizer.result()
+
+        stateLock.lock()
+        // Пока шёл submit, экран мог остановить или начать проверку заново: тогда этот итог уже не нужен.
+        let stale = current.generation != generation
+        advisor.onFrame(timestampMs: timestampMs, brightness: brightness, quality: stale ? nil : quality)
+        var outcome: Outcome?
+        if stale {
+            // Итог старой проверки отбрасываем.
+        } else if unavailable {
+            outcome = .aiUnavailable
+            finishLocked()
+        } else if let r {
+            if !r.passed && advisor.attemptWasBadFrame {
+                // Плохой кадр — не ошибка ученика: попытку не тратим, проверяем заново (распознаватель перезапустится ниже).
+                generation += 1
+                advisor.resetAttempt()
+                restarted = true
+            } else {
+                outcome = .result(Self.toCheckResult(r))
+                finishLocked()
+            }
         }
-        stopLocked()
-        return Self.toCheckResult(r)
+        stateLock.unlock()
+        // Остановить распознаватель (решено, остановлено экраном) или перезапустить (плохой кадр).
+        syncRecognizerLocked()
+        return outcome
     }
 
     /// Подсказка по последним кадрам (поток камеры или главный).
     var advice: Advice {
-        lock.lock(); defer { lock.unlock() }
+        stateLock.lock(); defer { stateLock.unlock() }
         return Advice(hint: advisor.hint, restartedForBadFrame: restarted)
     }
 
+    /// Остановить проверку (главный поток). Не ждёт поток камеры: если тот сейчас в распознавателе
+    /// (например, грузит модели), распознаватель остановится в фоне, как только замок освободится.
     func stop() {
-        lock.lock(); defer { lock.unlock() }
-        stopLocked()
+        stateLock.lock()
+        finishLocked()
+        stateLock.unlock()
+        if frameLock.try() {
+            syncRecognizerLocked()
+            frameLock.unlock()
+        } else {
+            cleanup.async { [weak self] in
+                guard let self else { return }
+                self.frameLock.lock(); defer { self.frameLock.unlock() }
+                self.syncRecognizerLocked()
+            }
+        }
     }
 
-    private func stopLocked() {
-        if active { recognizer.stop() }
-        active = false
-        signId = nil
+    /// Под stateLock: проверки больше нет.
+    private func finishLocked() {
+        if wanted != nil { generation += 1 }
+        wanted = nil
         restarted = false
+    }
+
+    /// Под frameLock: привести распознаватель к тому, что хочет экран. Возвращает текущую проверку или nil.
+    @discardableResult
+    private func syncRecognizerLocked() -> Started? {
+        stateLock.lock()
+        let want = wanted
+        let gen = generation
+        stateLock.unlock()
+        if let s = started, s.generation == gen { return s }
+        if started != nil {
+            recognizer.stop()
+            started = nil
+        }
+        guard let want else { return nil }
+        recognizer.start(targetSignId: want)
+        let s = Started(generation: gen)
+        started = s
+        return s
     }
 
     /// Средняя яркость кадра раз в brightnessEveryMs, иначе nil.

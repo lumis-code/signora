@@ -5,6 +5,18 @@ import SwiftUI
 /// Состояние варианта ответа или выбора.
 enum OptionState { case idle, selected, correct, wrong, disabled }
 
+extension OptionState {
+    /// Ключ строки для VoiceOver: что с вариантом сейчас (nil — ничего не добавляем).
+    var accessibilityKey: String? {
+        switch self {
+        case .selected: "option_state_selected"
+        case .correct: "option_state_correct"
+        case .wrong: "option_state_wrong"
+        case .idle, .disabled: nil
+        }
+    }
+}
+
 /// Карточка-вариант: выбор ответа, темы, языка (дизайн A+C).
 /// Рамка 3:1 к фону и объёмная грань снизу. Выбор, «верно» и «неверно» видны не только цветом:
 /// справа значок ✓ или ✕. Неактивный вариант — пунктирная рамка без прозрачности.
@@ -15,6 +27,7 @@ struct OptionCard: View {
     var state: OptionState = .idle
     let action: () -> Void
     @Environment(\.colorScheme) private var scheme
+    @EnvironmentObject private var env: AppEnvironment
 
     private var dark: Bool { scheme == .dark }
     private var border: Color {
@@ -81,7 +94,9 @@ struct OptionCard: View {
         .buttonStyle(OptionStyle(container: container, border: border, edge: edge, state: state))
         .disabled(!interactive)
         .motion(.select, value: state)
-        .accessibilityAddTraits(state == .selected || state == .correct ? .isSelected : [])
+        // VoiceOver слышит состояние словами («Верно», «Неверно», «Выбрано»); «выбран» — только выбранный.
+        .accessibilityValue(state.accessibilityKey.map { env.strings($0) } ?? "")
+        .accessibilityAddTraits(state == .selected ? .isSelected : [])
     }
 }
 
