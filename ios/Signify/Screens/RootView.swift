@@ -59,7 +59,7 @@ private struct MainTabs: View {
         .tint(SignifyColor.accentText)
         .fullScreenCover(item: $env.openLesson) { launch in
             LessonScreen(lessonId: launch.id, camera: env.previewCameraAdvice.map(CameraModel.preview) ?? CameraModel())
-                .environmentObject(env).signifyTheme(env.themeMode)
+                .environmentObject(env).environment(\.signifyStrings, env.strings).signifyTheme(env.themeMode)
         }
         .onAppear(perform: applyInitialRoute)
     }

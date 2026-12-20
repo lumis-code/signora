@@ -12,18 +12,24 @@ protocol CameraRunner: AnyObject {
     /// Настроить сессию (один раз) и запустить; `done(true)` в главном потоке, если камера пошла.
     func run(delegate: AVCaptureVideoDataOutputSampleBufferDelegate, done: @escaping (Bool) -> Void)
     func halt()
+    /// Отцепить получателя кадров (урок закрыт): вывод камеры больше не держит CameraModel.
+    func detachDelegate()
 }
 
 /// Настоящая фронтальная камера. Кадры для распознавания прямые (portrait) и без зеркала, как на Android.
+/// Две очереди: на sessionQueue настройка, startRunning и stopRunning, на frameQueue — кадры. Распознаватель
+/// грузит модели в первом кадре проверки (секунды), и остановка камеры (halt) не ждёт этого.
 final class AVCameraRunner: CameraRunner {
     let session = AVCaptureSession()
-    private let queue = DispatchQueue(label: "signify.camera")
-    private var configured = false
+    private let sessionQueue = DispatchQueue(label: "signify.camera.session")
+    private let frameQueue = DispatchQueue(label: "signify.camera.frames")
+    // Только на sessionQueue.
+    private var output: AVCaptureVideoDataOutput?
 
     func run(delegate: AVCaptureVideoDataOutputSampleBufferDelegate, done: @escaping (Bool) -> Void) {
-        queue.async { [weak self] in
+        sessionQueue.async { [weak self] in
             guard let self else { return }
-            if !self.configured {
+            if self.output == nil {
                 guard let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .front)
                         ?? AVCaptureDevice.default(for: .video),
                       let input = try? AVCaptureDeviceInput(device: device), self.session.canAddInput(input) else {
@@ -37,7 +43,6 @@ final class AVCameraRunner: CameraRunner {
                 output.alwaysDiscardsLateVideoFrames = true
                 // MediaPipe на iOS принимает BGRA.
                 output.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
-                output.setSampleBufferDelegate(delegate, queue: self.queue)
                 if self.session.canAddOutput(output) { self.session.addOutput(output) }
                 // Кадр прямой и не зеркальный: rotationDegrees = 0, mirrored = false (как вход модели на Android).
                 if let c = output.connection(with: .video) {
@@ -45,8 +50,10 @@ final class AVCameraRunner: CameraRunner {
                     if c.isVideoMirroringSupported { c.automaticallyAdjustsVideoMirroring = false; c.isVideoMirrored = false }
                 }
                 self.session.commitConfiguration()
-                self.configured = true
+                self.output = output
             }
+            // Получатель кадров ставится при каждом запуске: после detachDelegate камеру можно запустить снова.
+            self.output?.setSampleBufferDelegate(delegate, queue: self.frameQueue)
             if !self.session.isRunning { self.session.startRunning() }
             let running = self.session.isRunning
             DispatchQueue.main.async { done(running) }
@@ -54,7 +61,11 @@ final class AVCameraRunner: CameraRunner {
     }
 
     func halt() {
-        queue.async { [session] in if session.isRunning { session.stopRunning() } }
+        sessionQueue.async { [session] in if session.isRunning { session.stopRunning() } }
+    }
+
+    func detachDelegate() {
+        sessionQueue.async { [weak self] in self?.output?.setSampleBufferDelegate(nil, queue: nil) }
     }
 }
 
@@ -78,6 +89,8 @@ final class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSam
     private let runner: CameraRunner
     private let authorization: () -> AVAuthorizationStatus
     private let schedule: (TimeInterval, DispatchWorkItem) -> Void
+    /// Системный вопрос о камере (в тестах — подделка).
+    private let requestPermission: (@escaping @Sendable (Bool) -> Void) -> Void
     /// Сколько окон камеры сейчас на экране.
     private(set) var users = 0
     /// Камера запущена или запускается.
@@ -88,10 +101,12 @@ final class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSam
 
     init(runner: CameraRunner = AVCameraRunner(),
          authorization: @escaping () -> AVAuthorizationStatus = { AVCaptureDevice.authorizationStatus(for: .video) },
-         schedule: @escaping (TimeInterval, DispatchWorkItem) -> Void = { DispatchQueue.main.asyncAfter(deadline: .now() + $0, execute: $1) }) {
+         schedule: @escaping (TimeInterval, DispatchWorkItem) -> Void = { DispatchQueue.main.asyncAfter(deadline: .now() + $0, execute: $1) },
+         requestPermission: @escaping (@escaping @Sendable (Bool) -> Void) -> Void = { AVCaptureDevice.requestAccess(for: .video, completionHandler: $0) }) {
         self.runner = runner
         self.authorization = authorization
         self.schedule = schedule
+        self.requestPermission = requestPermission
     }
 
     /// Окно камеры появилось на экране (главный поток).
@@ -121,6 +136,8 @@ final class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSam
         pendingStop = nil
         users = 0
         stopNow()
+        // Вывод камеры держит получателя кадров: отцепляем, чтобы CameraModel ушёл вместе с уроком.
+        runner.detachDelegate()
     }
 
     func start() {
@@ -132,9 +149,19 @@ final class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSam
     }
 
     func requestAccess() {
-        AVCaptureDevice.requestAccess(for: .video) { granted in
-            DispatchQueue.main.async { granted ? self.run() : (self.status = .noPermission(blocked: true)) }
+        requestPermission { [weak self] granted in
+            DispatchQueue.main.async { self?.accessAnswered(granted) }
         }
+    }
+
+    /// Ответ на вопрос о камере (главный поток). Пока ученик отвечал, окно камеры могло уйти (урок закрыт,
+    /// задание пропущено): тогда камеру не включаем — её включит следующее окно.
+    func accessAnswered(_ granted: Bool) {
+        guard granted else {
+            status = .noPermission(blocked: true)
+            return
+        }
+        if users > 0 { run() }
     }
 
     func retry() {
@@ -268,7 +295,9 @@ struct CameraHintBanner: View {
     var body: some View {
         let compact = typeSize.isAccessibilitySize
         HStack(spacing: Spacing.sm) {
+            // Барс — украшение: VoiceOver читает только подсказку.
             Mascot(hint.mascot, size: compact ? MascotSize.cameraHintCompact : MascotSize.cameraHint, animated: false)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: Spacing.xs) {
                 Text(env.strings(hint.stringKey)).font(SignifyFont.titleSmall()).foregroundStyle(SignifyColor.onTooltip)
                     .lineLimit(compact ? CameraHintFit.titleLines : nil)
@@ -318,6 +347,7 @@ private final class PreviewCameraRunner: CameraRunner {
     let session = AVCaptureSession()
     func run(delegate: AVCaptureVideoDataOutputSampleBufferDelegate, done: @escaping (Bool) -> Void) { done(true) }
     func halt() {}
+    func detachDelegate() {}
 }
 
 extension CameraModel {

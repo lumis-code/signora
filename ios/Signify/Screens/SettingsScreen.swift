@@ -138,7 +138,7 @@ struct ReminderBlockedNote: View {
     var body: some View {
         SignifyCard {
             HStack(alignment: .top, spacing: Spacing.sm) {
-                Mascot(.sleepy, size: 64, animated: false)
+                Mascot(.sleepy, size: MascotSize.note, animated: false)
                 Text(env.strings("reminder_blocked")).font(SignifyFont.bodyLarge()).paragraph()
             }
             SecondaryButton(env.strings("camera_open_settings")) {

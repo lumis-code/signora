@@ -1,3 +1,4 @@
+import SignifyCore
 import SignifyData
 import SwiftUI
 import UIKit
@@ -115,6 +116,8 @@ enum MascotSize {
     /// Барс в подсказке поверх камеры и он же при крупном шрифте (чтобы подсказка не вылезала за квадрат камеры).
     static let cameraHint: CGFloat = 48
     static let cameraHintCompact: CGFloat = 32
+    /// Барс в карточке-заметке настроек («Уведомления запрещены»).
+    static let note: CGFloat = 64
 }
 
 /// Подсказка поверх камеры при крупном шрифте (Dynamic Type accessibility): квадрат камеры на SE ~343 pt,
@@ -163,6 +166,8 @@ enum SignifyFont {
     static func labelLarge() -> Font { make(17, 800, .headline) }
     static func labelMedium() -> Font { make(13, 800, .footnote) }
     static func labelSmall() -> Font { make(13, 700, .footnote) }
+    /// Значок рядом с текстом заметки (ⓘ в онбординге): 20 pt и растёт с Dynamic Type вместе с текстом.
+    static func noteIcon() -> Font { .system(.title3).weight(.semibold) }
     /// Высота строки labelMedium при обычном размере шрифта (по ней считаем место под подписи на карте курса).
     static let labelMediumLineHeight: CGFloat = 18
 
@@ -425,6 +430,16 @@ extension EnvironmentValues {
     var themeMode: ThemeMode {
         get { self[ThemeModeKey.self] }
         set { self[ThemeModeKey.self] = newValue }
+    }
+}
+
+private struct StringsKey: EnvironmentKey { static let defaultValue = L10n(locale: .ru) }
+extension EnvironmentValues {
+    /// Тексты интерфейса для компонентов дизайн-системы: им не нужен весь AppEnvironment.
+    /// Кладёт SignifyApp (`env.strings`); без него — русские строки.
+    var signifyStrings: L10n {
+        get { self[StringsKey.self] }
+        set { self[StringsKey.self] = newValue }
     }
 }
 

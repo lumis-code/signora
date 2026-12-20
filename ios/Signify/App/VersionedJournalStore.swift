@@ -41,4 +41,7 @@ final class VersionedJournalStore: JournalStore {
     func achievements() -> [AchievementRecord] { base.achievements() }
     @discardableResult func insertAchievement(_ a: AchievementRecord) -> Bool { wrote(base.insertAchievement(a)) }
     func markAchievementsNoticed(_ ids: [String]) { wrote(base.markAchievementsNoticed(ids)) }
+
+    /// Запись на диск идёт в фоне у FileJournalStore: ждать её нужно у него, а не у обёртки.
+    func flush() { base.flush() }
 }

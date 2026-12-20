@@ -86,13 +86,20 @@ final class ReminderTests: XCTestCase {
 
     /// Задача Н5: включили 21:00 и сразу выключили — система отвечает медленно, но в итоге ничего не стоит.
     func testQuickOnThenOffLeavesNothing() async {
-        let notifier = MemoryReminderNotifier(delayNanoseconds: 30_000_000)
+        // Система медленная (0,1 с на вызов): выключение успевает попасть внутрь замены.
+        let notifier = MemoryReminderNotifier(permission: .allowed, delayNanoseconds: 100_000_000)
         let env = makeEnv(kv: MemoryKeyValueStore(), notifier: notifier)
+        // Выключили, когда система уже ставит уведомления 21:00 (первая задача внутри replace).
         env.setReminder(ReminderTime(hour: 21, minute: 0))
+        await waitUntil(notifier.replaceCount == 1)
         env.setReminder(nil)
         await env.remindersSettled()
-        XCTAssertTrue(notifier.scheduled.isEmpty, "старая задача не дописала уведомления после выключения")
+        XCTAssertEqual(notifier.replaceCount, 2, "после начатой замены выключение сняло всё ещё раз")
+        XCTAssertTrue(notifier.scheduled.isEmpty, "старая задача не оставила уведомлений после выключения")
         XCTAssertNil(env.profile.reminder)
+
+        notifier.current = .notAsked
+        notifier.delayNanoseconds = 30_000_000
 
         // Выключили, пока система ещё спрашивает разрешение (первая задача уже идёт).
         env.setReminder(ReminderTime(hour: 21, minute: 0))

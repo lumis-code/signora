@@ -38,6 +38,8 @@ final class SignifyDataTests: XCTestCase {
             XCTAssertEqual(eco.purchase(itemId: "frame_coral", purchaseId: "p1"), .done(Shop.item("frame_coral")!))
             eco.equip(Shop.item("frame_coral")!)
             AchievementRepository(store: store, content: content, clock: clock(t0)).evaluate()
+            // Файл пишется в фоне: перед «перезапуском» дожидаемся записи.
+            store.flush()
         }
         // «Перезапуск»: новый объект читает тот же файл.
         let store = FileJournalStore(url: url)
@@ -84,6 +86,29 @@ final class SignifyDataTests: XCTestCase {
         XCTAssertTrue(store.freezeUses().isEmpty)
         let names = try FileManager.default.contentsOfDirectory(atPath: tmp.path)
         XCTAssertFalse(names.contains { $0.hasPrefix("journal.json.broken-") })
+    }
+
+    /// Запись в фоне не теряет изменений: 100 вставок подряд после flush видит новое хранилище из того же файла.
+    func testManyQuickInsertsAreAllOnDiskAfterFlush() throws {
+        let url = tmp.appendingPathComponent("journal.json")
+        let store = FileJournalStore(url: url)
+        for i in 0..<100 {
+            store.insertAttempt(AttemptRecord(id: "a\(i)", timestampMs: t0 + Int64(i), language: "rsl", lessonId: "alphabet-01",
+                                              exerciseType: "recognize", signId: "letter_a", correct: true, score: nil, attemptNumber: 1))
+        }
+        store.flush()
+        XCTAssertEqual(FileJournalStore(url: url).attempts().map(\.id), (0..<100).map { "a\($0)" })
+    }
+
+    /// Повторная отметка «увидел» ничего не меняет: файл не переписывается.
+    func testNoticingTwiceDoesNotRewriteFile() throws {
+        let url = tmp.appendingPathComponent("journal.json")
+        let store = FileJournalStore(url: url)
+        store.markAchievementsNoticed(["first_steps"])
+        store.markFreezesNoticed()
+        store.unequip(slot: "avatar_frame")
+        store.flush()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: url.path), "изменений не было — файл не создан")
     }
 
     /// Совсем пустой объект — пустой журнал версии 1.

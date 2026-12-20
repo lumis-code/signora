@@ -251,7 +251,7 @@ private struct SignLanguageStep: View {
         OnboardingStepScaffold(title: env.strings("fl_sign_language_title"), canContinue: SignLanguages.byId(selectedId)?.available == true,
                                onContinue: onContinue) {
             HStack(alignment: .top, spacing: Spacing.sm) {
-                Image(systemName: "info.circle.fill").font(.system(size: 20, weight: .semibold))
+                Image(systemName: "info.circle.fill").font(SignifyFont.noteIcon())
                 Text(env.strings("fl_sign_language_note")).font(SignifyFont.bodyMedium()).paragraph()
                     .frame(maxWidth: .infinity, alignment: .leading)
             }

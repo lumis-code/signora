@@ -41,6 +41,8 @@ final class PersistenceTests: XCTestCase {
             env.themeMode = .dark
             env.profile.dailyGoal = .intense
             balanceBefore = env.wallet().balance
+            // Журнал пишется в фоне: перед «перезапуском» дожидаемся записи (как при уходе приложения в фон).
+            env.store.flush()
         }
         let env = try makeEnv(kv)
         let w = env.wallet()

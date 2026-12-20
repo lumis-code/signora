@@ -38,6 +38,8 @@ final class SignCheck {
     private struct Started { let generation: Int }
 
     private let recognizer: SignRecognizer
+    /// Выгрузить модели распознавателя (RecognizerProvider.release). Зовётся под frameLock, когда проверки нет.
+    private let release: (SignRecognizer) -> Void
     /// Долгий замок: работа с распознавателем (submit при первом кадре грузит модели — это секунды).
     /// Берёт только поток камеры; главный поток его не ждёт (stop пробует взять без ожидания).
     private let frameLock = NSLock()
@@ -58,7 +60,10 @@ final class SignCheck {
     private var started: Started?
     private var lastBrightnessMs: Int64?
 
-    init(_ recognizer: SignRecognizer) { self.recognizer = recognizer }
+    init(_ recognizer: SignRecognizer, release: @escaping (SignRecognizer) -> Void = { _ in }) {
+        self.recognizer = recognizer
+        self.release = release
+    }
 
     /// «Я готов» (главный поток). Распознаватель запускается с первым кадром проверки в потоке камеры.
     func start(_ signId: String) {
@@ -132,6 +137,24 @@ final class SignCheck {
                 self.syncRecognizerLocked()
             }
         }
+    }
+
+    /// Освободить память моделей (урок закрыт, приложение в фоне, система просит память). Не ждёт поток камеры:
+    /// выгрузка идёт в фоне, когда он выйдет из распознавателя. Если идёт проверка, модели не трогаем.
+    /// Следующая проверка загрузит модели заново (распознаватель запустится с первым кадром).
+    func releaseModels() {
+        cleanup.async { [weak self] in
+            guard let self else { return }
+            self.frameLock.lock(); defer { self.frameLock.unlock() }
+            // Сначала остановить распознаватель, если экран уже не проверяет; идёт проверка — выходим.
+            guard self.syncRecognizerLocked() == nil else { return }
+            self.release(self.recognizer)
+        }
+    }
+
+    /// Дождаться фоновых остановок и выгрузок (для тестов).
+    func waitForCleanup() {
+        cleanup.sync {}
     }
 
     /// Под stateLock: проверки больше нет.

@@ -88,18 +88,37 @@ public final class Reminders {
 }
 
 /// Уведомления в памяти: для тестов и режима просмотра (скриншоты в CI без системных окон).
+/// Вызовы приходят с разных потоков (после await задача продолжается не на главном), поэтому поля — под замком.
 public final class MemoryReminderNotifier: ReminderNotifier {
-    public var current: ReminderPermission
-    /// Ответ на системный вопрос.
-    public var grants: Bool
-    public private(set) var requestCount = 0
-    public private(set) var scheduled: [ReminderRequest] = []
+    private let lock = NSLock()
+    private var _current: ReminderPermission
+    private var _grants: Bool
+    private var _delayNanoseconds: UInt64
+    private var _requestCount = 0
+    private var _replaceCount = 0
+    private var _scheduled: [ReminderRequest] = []
 
+    public var current: ReminderPermission {
+        get { locked { _current } }
+        set { locked { _current = newValue } }
+    }
+    /// Ответ на системный вопрос.
+    public var grants: Bool {
+        get { locked { _grants } }
+        set { locked { _grants = newValue } }
+    }
     /// Сколько медлит каждый вызов (как настоящая система): для тестов гонки быстрых переключений. 0 — сразу.
-    public var delayNanoseconds: UInt64
+    public var delayNanoseconds: UInt64 {
+        get { locked { _delayNanoseconds } }
+        set { locked { _delayNanoseconds = newValue } }
+    }
+    public var requestCount: Int { locked { _requestCount } }
+    /// Сколько раз начиналась замена уведомлений (считается до паузы: тест видит, что замена уже идёт).
+    public var replaceCount: Int { locked { _replaceCount } }
+    public var scheduled: [ReminderRequest] { locked { _scheduled } }
 
     public init(permission: ReminderPermission = .notAsked, grants: Bool = true, delayNanoseconds: UInt64 = 0) {
-        current = permission; self.grants = grants; self.delayNanoseconds = delayNanoseconds
+        _current = permission; _grants = grants; _delayNanoseconds = delayNanoseconds
     }
 
     public func permission() async -> ReminderPermission {
@@ -109,21 +128,30 @@ public final class MemoryReminderNotifier: ReminderNotifier {
 
     public func requestPermission() async -> Bool {
         await pause()
-        requestCount += 1
-        current = grants ? .allowed : .denied
-        return grants
+        return locked {
+            _requestCount += 1
+            _current = _grants ? .allowed : .denied
+            return _grants
+        }
     }
 
     public func replace(with requests: [ReminderRequest]) async {
+        locked { _replaceCount += 1 }
         await pause()
-        scheduled = requests
+        locked { _scheduled = requests }
+    }
+
+    private func locked<T>(_ body: () -> T) -> T {
+        lock.lock(); defer { lock.unlock() }
+        return body()
     }
 
     /// Пауза не прерывается отменой задачи: система тоже доводит начатый вызов до конца.
     private func pause() async {
-        guard delayNanoseconds > 0 else { return }
+        let delay = delayNanoseconds
+        guard delay > 0 else { return }
         await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
-            DispatchQueue.global().asyncAfter(deadline: .now() + .nanoseconds(Int(delayNanoseconds))) { done.resume() }
+            DispatchQueue.global().asyncAfter(deadline: .now() + .nanoseconds(Int(delay))) { done.resume() }
         }
     }
 }

@@ -24,6 +24,12 @@ enum RecognizerProvider {
         return MediaPipeSignRecognizer(signsCsv: csv)
     }
 
+    /// Выгрузить модели из памяти (урок закрыт, приложение в фоне, мало памяти). Следующая проверка загрузит их заново.
+    /// У заглушки моделей нет — ничего не делает.
+    static func release(_ recognizer: SignRecognizer) {
+        (recognizer as? MediaPipeSignRecognizer)?.close()
+    }
+
     /// Включена ли проверка жестов ИИ. С заглушкой выключена.
     static func aiCheckEnabled(_ recognizer: SignRecognizer) -> Bool { !(recognizer is FakeSignRecognizer) }
 

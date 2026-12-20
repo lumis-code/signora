@@ -196,7 +196,9 @@ private struct PracticeView: View {
         }
         .onChange(of: checking) { now in now ? env.signCheck.start(e.signId) : env.signCheck.stop() }
         .onAppear { if checking { env.signCheck.start(e.signId) } }
-        .onDisappear(perform: env.signCheck.stop)
+        // Останавливаем только свою проверку: при смене задания старое окно уходит уже после того,
+        // как следующее задание могло начать свою (иначе оно бы её оборвало).
+        .onDisappear { if checking { env.signCheck.stop() } }
     }
 }
 

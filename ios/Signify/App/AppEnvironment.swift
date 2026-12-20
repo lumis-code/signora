@@ -41,8 +41,15 @@ final class AppEnvironment: ObservableObject {
     var previewCameraAdvice: SignCheck.Advice?
     /// Урок, открытый поверх вкладок.
     @Published var openLesson: LessonLaunch? {
-        // Урок закрыт: если он пройден сегодня, сегодняшнее напоминание снимается.
-        didSet { if openLesson == nil, oldValue != nil { rescheduleReminders() } }
+        // Урок закрыт: если он пройден сегодня, сегодняшнее напоминание снимается; модели распознавания
+        // больше не нужны — освобождаем память (проверку закрытого урока сначала останавливаем).
+        didSet {
+            if openLesson == nil, oldValue != nil {
+                rescheduleReminders()
+                signCheck.stop()
+                signCheck.releaseModels()
+            }
+        }
     }
     /// Разрешение на уведомления: при отказе экраны показывают подсказку, как включить в настройках iPhone;
     /// время выбрано, а разрешение не спрашивали — кнопку «Включить». nil — система ещё не ответила (сразу после запуска).
@@ -81,7 +88,7 @@ final class AppEnvironment: ObservableObject {
         self.profileStore = profileStore
         self.recognizer = recognizer
         self.clock = clock
-        signCheck = SignCheck(recognizer)
+        signCheck = SignCheck(recognizer, release: RecognizerProvider.release)
         aiCheckEnabled = RecognizerProvider.aiCheckEnabled(recognizer)
         attemptLog = AttemptLog(store: journal, clock: clock)
         economy = EconomyRepository(store: journal, clock: clock)
@@ -205,8 +212,10 @@ final class AppEnvironment: ObservableObject {
     @MainActor private func applyReminders() async {
         guard !Task.isCancelled else { return }
         let time = showsOnboarding ? nil : profile.reminder
-        let l10n = strings
-        reminderPermission = await reminders.schedule(time: time, title: l10n("reminder_title")) { l10n($0.rawValue) }
+        // Тексты берутся здесь, на главном потоке: L10n не потокобезопасен, а schedule зовёт text уже после await.
+        let title = strings("reminder_title")
+        let texts = Dictionary(uniqueKeysWithValues: ReminderMessage.allCases.map { ($0, strings($0.rawValue)) })
+        reminderPermission = await reminders.schedule(time: time, title: title) { texts[$0] ?? "" }
     }
 
     func lessonFlow(_ lessonId: String) -> LessonFlow {

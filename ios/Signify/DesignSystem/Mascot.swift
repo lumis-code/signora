@@ -36,7 +36,7 @@ struct Mascot: View {
     let pose: MascotPose
     var size: CGFloat = 160
     var animated = true
-    @EnvironmentObject private var env: AppEnvironment
+    @Environment(\.signifyStrings) private var strings
     @Environment(\.displayScale) private var displayScale
 
     init(_ pose: MascotPose, size: CGFloat = 160, animated: Bool = true) {
@@ -57,7 +57,7 @@ struct Mascot: View {
             .scaledToFit()
             .frame(width: w, height: h)
             .gentleFloat(animated)
-            .accessibilityLabel(env.strings(pose.descriptionKey))
+            .accessibilityLabel(strings(pose.descriptionKey))
     }
 }
 
@@ -117,7 +117,7 @@ struct BrandWordmark: View {
 
 /// Три состояния экрана с данными: загрузка, ошибка, пусто (States.kt).
 struct LoadingView: View {
-    @EnvironmentObject private var env: AppEnvironment
+    @Environment(\.signifyStrings) private var strings
     var body: some View {
         VStack(spacing: Spacing.md) {
             Mascot(.thinking, size: 140)
@@ -125,7 +125,7 @@ struct LoadingView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(env.strings("loading"))
+        .accessibilityLabel(strings("loading"))
     }
 }
 
@@ -143,13 +143,13 @@ struct EmptyStateView: View {
 
 struct ErrorStateView: View {
     let retry: (() -> Void)?
-    @EnvironmentObject private var env: AppEnvironment
+    @Environment(\.signifyStrings) private var strings
     var body: some View {
         VStack(spacing: Spacing.sm) {
             Mascot(.cry, size: 140, animated: false)
-            Text(env.strings("error_title")).font(SignifyFont.titleLarge()).multilineTextAlignment(.center).padding(.top, Spacing.sm)
-            Text(env.strings("error_load_failed")).foregroundStyle(SignifyColor.onSurfaceVariant).multilineTextAlignment(.center)
-            if let retry { PrimaryButton(env.strings("action_retry"), action: retry).padding(.top, Spacing.md) }
+            Text(strings("error_title")).font(SignifyFont.titleLarge()).multilineTextAlignment(.center).padding(.top, Spacing.sm)
+            Text(strings("error_load_failed")).foregroundStyle(SignifyColor.onSurfaceVariant).multilineTextAlignment(.center)
+            if let retry { PrimaryButton(strings("action_retry"), action: retry).padding(.top, Spacing.md) }
         }
         .padding(Spacing.lg)
         .frame(maxWidth: .infinity, maxHeight: .infinity)

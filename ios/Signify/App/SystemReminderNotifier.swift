@@ -31,23 +31,38 @@ final class SystemReminderNotifier: ReminderNotifier {
             content.title = request.title
             content.body = request.body
             content.sound = .default
-            if let mascot = Self.sleepyMascot() { content.attachments = [mascot] }
+            let mascot = Self.sleepyMascot()
+            if let mascot { content.attachments = [mascot.attachment] }
             let c = request.day.components
             let when = DateComponents(year: c.year, month: c.month, day: c.day, hour: request.time.hour, minute: request.time.minute)
             let trigger = UNCalendarNotificationTrigger(dateMatching: when, repeats: false)
-            try? await center.add(UNNotificationRequest(identifier: request.id, content: content, trigger: trigger))
+            do {
+                try await center.add(UNNotificationRequest(identifier: request.id, content: content, trigger: trigger))
+            } catch {
+                // Система не взяла уведомление — и файл картинки не забрала: убираем его сами.
+                if let mascot { try? FileManager.default.removeItem(at: mascot.url) }
+            }
         }
     }
 
     /// Сонный барс в уведомлении (журнал решений 2026-12-03: «сонный» — для напоминаний).
-    /// Система забирает файл себе, поэтому на каждое уведомление — своя уменьшенная копия.
-    private static func sleepyMascot() -> UNNotificationAttachment? {
+    /// PNG рисуется один раз за запуск; система забирает файл себе, поэтому на каждое уведомление — своя копия файла.
+    private static let sleepyPng: Data? = {
         let pose = MascotPose.sleepy
         let side: CGFloat = 160
         let size = CGSize(width: side * pose.aspect, height: side)
-        guard let png = MascotImages.image(pose.rawValue, size: size, scale: 2).pngData() else { return nil }
+        return MascotImages.image(pose.rawValue, size: size, scale: 2).pngData()
+    }()
+
+    /// Копия PNG во временном файле и вложение из неё. Не получилось — файл удаляется сразу.
+    private static func sleepyMascot() -> (attachment: UNNotificationAttachment, url: URL)? {
+        guard let png = sleepyPng else { return nil }
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("reminder-\(UUID().uuidString).png")
         guard (try? png.write(to: url)) != nil else { return nil }
-        return try? UNNotificationAttachment(identifier: pose.rawValue, url: url)
+        guard let attachment = try? UNNotificationAttachment(identifier: MascotPose.sleepy.rawValue, url: url) else {
+            try? FileManager.default.removeItem(at: url)
+            return nil
+        }
+        return (attachment, url)
     }
 }

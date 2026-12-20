@@ -87,6 +87,8 @@ final class LessonFlowTests: XCTestCase {
             XCTAssertTrue(f.newAchievements.contains { $0.id == "first_steps" })
             // В уроке уровня есть задания с камерой (тренировка).
             XCTAssertTrue(f.lesson.exercises.contains { $0.isPractice })
+            // Файл пишется в фоне: перед «перезапуском» дожидаемся записи.
+            store.flush()
         }
         // «Перезапуск»: новое хранилище из того же файла.
         let store = FileJournalStore(url: url)
