@@ -138,7 +138,7 @@ jobs:
           tail -15 /tmp/test.log
           exit $code
       - name: Скриншоты экранов (iPhone SE + крупный шрифт, 16, 16 Pro, 16 Pro Max; светлая/тёмная; RU/EN)
-        timeout-minutes: 25
+        timeout-minutes: 40
         run: bash ios/tools/ci-screens.sh ios/dd/Build/Products/Debug-iphonesimulator/Signify.app
       - name: Тесты на симуляторе iOS 16 (минимальная версия)
         continue-on-error: true
