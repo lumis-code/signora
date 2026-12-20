@@ -123,7 +123,12 @@ fun LessonScreen(
             initializer {
                 LessonViewModel(
                     lessonId, container.content, container.attemptLog,
-                    SignCheck(RecognizerProvider.create(appContext), RecognizerProvider::release), container.achievements,
+                    SignCheck(
+                        RecognizerProvider.create(appContext),
+                        modelUnavailable = RecognizerProvider::modelUnavailable,
+                        release = RecognizerProvider::release,
+                    ),
+                    container.achievements,
                     savedState = createSavedStateHandle(),
                 )
             }

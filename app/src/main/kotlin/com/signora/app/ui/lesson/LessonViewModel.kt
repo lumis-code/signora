@@ -104,6 +104,8 @@ class LessonViewModel(
     private var recognizable: Set<String> = emptySet()
     private var step = 0
     @Volatile private var checking = false
+    /** Модель распознавания не загрузилась: до конца урока камера — тренировка без ИИ. */
+    private var aiLost = false
 
     init {
         viewModelScope.launch {
@@ -160,9 +162,23 @@ class LessonViewModel(
     /** Кадр с камеры, фоновый поток. */
     fun onFrame(bitmap: Bitmap, timestampMs: Long, rotationDegrees: Int = 0) {
         if (!checking) return
-        val result = signCheck.onFrame(bitmap, timestampMs, rotationDegrees) ?: return
+        val outcome = signCheck.onFrame(bitmap, timestampMs, rotationDegrees) ?: return
         checking = false
-        viewModelScope.launch { answer(Answer.Camera(result)) }
+        viewModelScope.launch {
+            when (outcome) {
+                is SignCheck.Outcome.Result -> answer(Answer.Camera(outcome.check))
+                SignCheck.Outcome.AiUnavailable -> aiUnavailable()
+            }
+        }
+    }
+
+    /**
+     * Модель жеста не загрузилась: проверить жест нечем. Попытка не записывается, задание
+     * и дальше камера в уроке становятся тренировкой без ИИ — жест не попадёт в «проверено ИИ».
+     */
+    private fun aiUnavailable() {
+        aiLost = true
+        publish()
     }
 
     /** Камера не засчитала жест: попробовать сразу ещё раз (та же буква, следующая попытка). */
@@ -240,7 +256,7 @@ class LessonViewModel(
             retryRound = s.isRetryRound,
             grade = s.lastGrade,
             checking = checking,
-            aiCheck = signCheck.aiConnected && ex.signIds.firstOrNull() in recognizable,
+            aiCheck = signCheck.aiConnected && !aiLost && ex.signIds.firstOrNull() in recognizable,
             canRetry = s.canRetryNow,
             xp = s.earnedXp,
             stage = s.currentStage,

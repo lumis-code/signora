@@ -2,6 +2,7 @@ package com.signora.app.recognition
 
 import android.content.Context
 import com.signora.recognition.mediapipe.MediaPipeSignRecognizer
+import com.signora.recognition.mediapipe.ModelAvailabilityReporting
 import com.signora.recognition.SignRecognizer
 
 /**
@@ -26,6 +27,13 @@ object RecognizerProvider {
     fun release(recognizer: SignRecognizer) {
         (recognizer as? MediaPipeSignRecognizer)?.close()
     }
+
+    /**
+     * Модель текущего жеста есть, но не загрузилась (MediaPipe или TFLite): проверить жест нечем.
+     * Это не часть контракта SignRecognizer, поэтому спрашиваем здесь, а не в экранах.
+     */
+    fun modelUnavailable(recognizer: SignRecognizer): Boolean =
+        (recognizer as? ModelAvailabilityReporting)?.modelUnavailable() == true
 
     /**
      * Жесты, которые распознаватель реально проверяет (signId → класс модели: буква или слово).

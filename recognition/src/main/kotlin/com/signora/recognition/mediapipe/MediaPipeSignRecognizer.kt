@@ -13,20 +13,27 @@ import com.signora.recognition.SignResult
  * Моделей несколько (буквы, слова). Жест проверяет первая модель, у которой есть его класс
  * (gloss_ru из signs.csv = имя класса; буква «Я» и слово «я» различаются регистром).
  * Тяжёлые модели загружаются при первом кадре в потоке камеры, не в главном потоке.
- * Если ни одна модель не знает жест или что-то не загрузилось,
- * ведём себя как FakeSignRecognizer, чтобы урок не ломался.
+ * Если ни одна модель не знает жест, ведём себя как FakeSignRecognizer, чтобы урок не ломался
+ * (в приложении такой жест и так идёт тренировкой). Если модель жеста есть, но не загрузилась,
+ * жест сам не засчитываем: result() = null, а modelUnavailable() = true ([ModelAvailabilityReporting]) —
+ * приложение переводит задание в тренировку без ИИ. Так же на iOS.
  *
  * start/stop вызываются из главного потока, submit/result из потока камеры.
  */
-class MediaPipeSignRecognizer(
-    context: Context,
-    modelAsset: String = ALPHABET.model,
-    labelsAsset: String = ALPHABET.labels,
-    /** Модели после основной; по умолчанию слова главы 2. */
-    extraModels: List<ModelFiles> = listOf(WORDS),
-    private val config: SessionConfig = SessionConfig(),
-) : SignRecognizer {
-    private val appContext = context.applicationContext
+class MediaPipeSignRecognizer internal constructor(
+    private val loader: ModelLoader,
+    /** Модели по порядку проверки: первая — основная. */
+    models: List<ModelFiles>,
+    private val config: SessionConfig,
+) : SignRecognizer, ModelAvailabilityReporting {
+    constructor(
+        context: Context,
+        modelAsset: String = ALPHABET.model,
+        labelsAsset: String = ALPHABET.labels,
+        /** Модели после основной; по умолчанию слова главы 2. */
+        extraModels: List<ModelFiles> = listOf(WORDS),
+        config: SessionConfig = SessionConfig(),
+    ) : this(AssetModelLoader(context.applicationContext), listOf(ModelFiles(modelAsset, labelsAsset)) + extraModels, config)
 
     /** Пара файлов модели в assets. */
     data class ModelFiles(val model: String, val labels: String)
@@ -34,18 +41,18 @@ class MediaPipeSignRecognizer(
     /** Модель и её состояние: labels читаются один раз, классификатор при первом жесте этой модели. */
     private inner class Slot(val files: ModelFiles) {
         val labels: ModelLabels? by lazy {
-            runCatching { ModelLabels.parse(appContext.assets.open(files.labels).bufferedReader().use { it.readText() }) }
+            runCatching { ModelLabels.parse(loader.readText(files.labels)) }
                 .onFailure { Log.e(TAG, "не прочитать ${files.labels}", it) }.getOrNull()
         }
-        var classifier: TfliteClassifier? = null
+        var classifier: LoadedClassifier? = null
         var loadFailed = false
     }
 
-    private val slots = (listOf(ModelFiles(modelAsset, labelsAsset)) + extraModels).map { Slot(it) }
-    private var detector: LandmarkDetector? = null
+    private val slots = models.map { Slot(it) }
+    private var detector: FrameDetector? = null
     private var detectorFailed = false
     private val catalog: SignCatalog by lazy {
-        runCatching { SignCatalog.parseCsv(appContext.assets.open("signs.csv").bufferedReader().use { it.readText() }) }
+        runCatching { SignCatalog.parseCsv(loader.readText("signs.csv")) }
             .onFailure { Log.e(TAG, "не прочитать signs.csv", it) }.getOrDefault(SignCatalog(emptyMap()))
     }
     private var lastDetectMs = 0L
@@ -54,19 +61,24 @@ class MediaPipeSignRecognizer(
     private var session: RecognitionSession? = null
     private var fallback: FallbackSession? = null
     private var targetSignId: String? = null
+    /** Модель текущего жеста есть, но не загрузилась: проверять нечем. */
+    private var unavailable = false
 
     @Synchronized
     override fun start(targetSignId: String) {
         this.targetSignId = targetSignId
         session = null
         fallback = null
+        unavailable = false
     }
 
     @Synchronized
     override fun submit(frame: FrameInput) {
         val target = targetSignId ?: return
+        if (unavailable) return
         if (session == null && fallback == null) begin(target)
         fallback?.let { it.onFrame(); return }
+        if (session == null) return
 
         val started = System.nanoTime()
         val detection = runCatching { detector!!.detect(frame.bitmap, frame.rotationDegrees, frame.timestampMs) }
@@ -89,7 +101,11 @@ class MediaPipeSignRecognizer(
         targetSignId = null
         session = null
         fallback = null
+        unavailable = false
     }
+
+    @Synchronized
+    override fun modelUnavailable(): Boolean = unavailable
 
     /** Освободить модели (например, при закрытии экрана). После этого можно снова вызвать start. */
     @Synchronized
@@ -104,12 +120,17 @@ class MediaPipeSignRecognizer(
         val found = slots.firstNotNullOfOrNull { slot ->
             slot.labels?.let { labels -> catalog.classIndex(target, labels)?.let { Triple(slot, labels, it) } }
         }
-        if (found == null || !ensureModels(found.first, found.second)) {
-            if (found == null) Log.i(TAG, "ни одна модель не знает жест $target, засчитываем как заглушка")
+        if (found == null) {
+            Log.i(TAG, "ни одна модель не знает жест $target, засчитываем как заглушка")
             fallback = FallbackSession()
             return
         }
         val (slot, labels, index) = found
+        if (!ensureModels(slot, labels)) {
+            Log.e(TAG, "модель ${slot.files.model} не загрузилась: жест $target без проверки ИИ")
+            unavailable = true
+            return
+        }
         session = RecognitionSession(index, labels.classes, labels.thresholdFor(index), slot.classifier!!,
             config.copy(modelFrames = labels.frames, poseOptional = labels.pose_optional)) { e ->
             // Отладка: adb logcat -s SignRecognizer
@@ -146,12 +167,12 @@ class MediaPipeSignRecognizer(
         if (detector != null && slot.classifier != null) return true
         if (detectorFailed || slot.loadFailed) return false
         if (detector == null) {
-            detector = runCatching { LandmarkDetector(appContext) }
-                .onFailure { detectorFailed = true; Log.e(TAG, "не загрузился MediaPipe, работаем как заглушка", it) }
+            detector = runCatching { loader.detector() }
+                .onFailure { detectorFailed = true; Log.e(TAG, "не загрузился MediaPipe, проверка ИИ недоступна", it) }
                 .getOrNull() ?: return false
         }
-        slot.classifier = runCatching { TfliteClassifier(appContext, slot.files.model, labels.classes.size) }
-            .onFailure { slot.loadFailed = true; Log.e(TAG, "не загрузилась ${slot.files.model}, работаем как заглушка", it) }
+        slot.classifier = runCatching { loader.classifier(slot.files.model, labels.classes.size) }
+            .onFailure { slot.loadFailed = true; Log.e(TAG, "не загрузилась ${slot.files.model}, проверка ИИ недоступна", it) }
             .getOrNull()
         return slot.classifier != null
     }

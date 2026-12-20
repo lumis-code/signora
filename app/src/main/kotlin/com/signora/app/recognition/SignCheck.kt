@@ -16,9 +16,20 @@ import com.signora.recognition.SignResult
  */
 class SignCheck(
     private val recognizer: SignRecognizer,
+    /** Модель жеста не загрузилась (см. [RecognizerProvider.modelUnavailable]). */
+    private val modelUnavailable: (SignRecognizer) -> Boolean = { false },
     /** Освобождает модели распознавателя, когда экран урока закрыт (см. [RecognizerProvider.release]). */
     private val release: (SignRecognizer) -> Unit = {},
 ) {
+    /** Чем закончилась проверка. */
+    sealed interface Outcome {
+        /** Распознаватель решил: засчитан жест или нет. */
+        data class Result(val check: CheckResult) : Outcome
+
+        /** Модель жеста не загрузилась: проверить нечем, задание идёт тренировкой без ИИ. */
+        data object AiUnavailable : Outcome
+    }
+
     /**
      * Подключена ли настоящая проверка жеста. Пока стоит заглушка FakeSignRecognizer,
      * приложение НЕ показывает результат «верно/неверно», а честно пишет,
@@ -34,13 +45,20 @@ class SignCheck(
         active = true
     }
 
-    /** Кадр с камеры (фоновый поток). Возвращает результат, когда распознаватель решил. */
-    fun onFrame(bitmap: Bitmap, timestampMs: Long, rotationDegrees: Int = 0): CheckResult? {
+    /**
+     * Кадр с камеры (фоновый поток). Возвращает итог, когда распознаватель решил
+     * или когда проверить нечем (модель не загрузилась).
+     */
+    fun onFrame(bitmap: Bitmap, timestampMs: Long, rotationDegrees: Int = 0): Outcome? {
         if (!active) return null
         recognizer.submit(FrameInput(timestampMs, bitmap, rotationDegrees))
+        if (modelUnavailable(recognizer)) {
+            stop()
+            return Outcome.AiUnavailable
+        }
         val result = recognizer.result() ?: return null
         stop()
-        return toCheckResult(result)
+        return Outcome.Result(toCheckResult(result))
     }
 
     fun stop() {
