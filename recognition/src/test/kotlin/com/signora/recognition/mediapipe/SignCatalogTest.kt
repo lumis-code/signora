@@ -59,8 +59,8 @@ class SignCatalogTest {
         val root = generateSequence(File("").absoluteFile) { it.parentFile }.first { File(it, "content/signs.csv").exists() }
         fun labels(name: String) = ModelLabels.parse(File(root, "recognition/src/main/assets/models/$name.labels.json").readText())
         val alphabet = labels("alphabet_v2")
-        val words = labels("words_v2")
-        // 13 слов главы 2 + no_event: «нет» и «спасибо» в Slovo нет (Б8).
+        val words = labels("words_v3")
+        // 13 слов главы 2 + no_event: «нет» и «спасибо» в Slovo нет (Б8, Б10).
         assertEquals(14, words.classes.size)
         assertFalse("нет" in words.classes || "спасибо" in words.classes)
         assertEquals("no_event", words.no_event)

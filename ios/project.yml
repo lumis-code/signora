@@ -54,7 +54,7 @@ targets:
       - path: ../recognition/src/main/assets/models/alphabet_v2.labels.json
         group: Shared/Content
         buildPhase: resources
-      - path: ../recognition/src/main/assets/models/words_v2.labels.json
+      - path: ../recognition/src/main/assets/models/words_v3.labels.json
         group: Shared/Content
         buildPhase: resources
     dependencies:

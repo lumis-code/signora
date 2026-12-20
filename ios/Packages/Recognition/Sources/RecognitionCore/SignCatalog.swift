@@ -8,9 +8,9 @@ import Foundation
 public enum SignModels {
     /// Буквы дактиля (Bukva + Slovo). Только для тестов, в релиз не идёт.
     public static let alphabet = "alphabet_v2"
-    /// 13 слов главы 2 (Б8: Slovo, предобучение на буквах Bukva, ансамбль двух моделей; ml/datasets/slovo_words.csv).
+    /// 13 слов главы 2 (Б10: Slovo, предобучение на всех словах Slovo без тестовых людей, ансамбль двух моделей; ml/datasets/slovo_words.csv).
     /// «нет» и «спасибо» в Slovo нет — модель их не знает, в уроке это тренировка без проверки ИИ. Только для тестов.
-    public static let words = "words_v2"
+    public static let words = "words_v3"
     /// Все модели по умолчанию, в порядке проверки: если класс есть у двух, жест проверяет первая.
     public static let all = [alphabet, words]
 

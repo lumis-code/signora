@@ -48,7 +48,7 @@ class RecognitionCoverageTest {
 
     @Test
     fun `слова главы 2 проверяет модель слов, буквы остаются у модели букв`() {
-        val words = File("../recognition/src/main/assets/models/words_v2.labels.json").readText()
+        val words = File("../recognition/src/main/assets/models/words_v3.labels.json").readText()
         val coverage = RecognitionCoverage.computeAll(realCsv, listOf(labels, words))
         // signId слова, пока нет gesture.signId, = id слова в first-words.json.
         val vocabulary = kotlinx.serialization.json.Json.parseToJsonElement(
@@ -57,7 +57,7 @@ class RecognitionCoverageTest {
         val ids = (vocabulary["words"] as kotlinx.serialization.json.JsonArray)
             .map { (it as kotlinx.serialization.json.JsonObject)["id"].toString().trim('"') }
         assertEquals(15, ids.size)
-        // «нет» и «спасибо» в Slovo нет: модель words_v2 их не знает, в уроке это тренировка без проверки ИИ.
+        // «нет» и «спасибо» в Slovo нет: модель words_v3 их не знает, в уроке это тренировка без проверки ИИ.
         val withoutModel = setOf("resp_net", "polite_spasibo")
         assertTrue(ids.containsAll(withoutModel))
         ids.filter { it !in withoutModel }.forEach { assertNotNull("слово $it без распознавания", coverage[it]) }

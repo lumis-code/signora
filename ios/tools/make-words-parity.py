@@ -1,4 +1,4 @@
-"""Тест-вектор паритета для модели слов words_v2 (как parity_v1.json для букв).
+"""Тест-вектор паритета для модели слов words_v3 (как parity_v1.json для букв).
 
 Окна двух видов:
   - настоящие видео Slovo людей из теста Б8 (ml/runs/b8/words_v1_test_users.json, их не видела модель):
@@ -9,7 +9,7 @@
 
 Для каждого окна Python считает:
   expected        признаки v1 (ml/landmarks/normalize.py) — Swift сверяет на Linux (RecognitionCoreTests);
-  probs, mirrored вероятности words_v2 для окна, приведённого к 32 кадрам, и для его зеркала (левша) —
+  probs, mirrored вероятности words_v3 для окна, приведённого к 32 кадрам, и для его зеркала (левша) —
                   симулятор iOS сверяет с TFLite (RecognitionTests);
   target, passed  ответ распознавателя: класс-цель (самый вероятный, кроме no_event) и засчитан ли он
                   с порогом класса из labels.json (class_thresholds или общий threshold).
@@ -36,7 +36,7 @@ from ml.landmarks.extract import ensure_model, make_landmarkers  # noqa: E402
 from ml.landmarks.make_parity_fixture import _frame_from_mediapipe, expected_features  # noqa: E402
 from ml.train.data import mirror, resample_nearest  # noqa: E402
 
-MODEL = "words_v2"
+MODEL = "words_v3"
 # Настоящие видео: слова из разных частей тела и движения + пустой ролик. Самое короткое видео
 # каждого слова у тестовых людей, чтобы файл был небольшим.
 REAL_WORDS = ["привет", "да", "ты", "что", "no_event"]
@@ -174,7 +174,7 @@ for c in cases:
     c["target"] = classes[target]
     c["passed"] = bool(score >= threshold_for(classes[target]))
 
-dest = root / "recognition/src/test/resources/parity_words_v2.json"
+dest = root / "recognition/src/test/resources/parity_words_v3.json"
 dest.write_text(json.dumps({"format_version": parity["format_version"], "model": MODEL, "frames": frames,
                             "classes": classes, "cases": cases}, ensure_ascii=False) + "\n", encoding="utf-8")
 for c in cases:

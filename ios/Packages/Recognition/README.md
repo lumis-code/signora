@@ -4,7 +4,7 @@
 Кадр камеры → MediaPipe (кисти + поза) → признаки v1 (204 числа) → окно 32 кадра → модель TFLite → `SignResult`.
 Видео с камеры не уходит с телефона.
 
-> **Модели `alphabet_v2` и `words_v2` только для тестов.** Они обучены на открытых датасетах Bukva и Slovo и в релиз не идут
+> **Модели `alphabet_v2` и `words_v3` только для тестов.** Они обучены на открытых датасетах Bukva и Slovo и в релиз не идут
 > (лицензии обоих — вариант CC BY-SA 4.0 со своими условиями, до релиза проверить).
 > Для релиза нужна модель, обученная на данных с подходящей лицензией (решение в `docs/decisions.md`).
 
@@ -12,7 +12,7 @@
 
 | Цель | Что внутри | Где проверяется |
 |---|---|---|
-| `RecognitionCore` | признаки (`Features.swift`), окно и решение (`RecognitionSession.swift`), `labels.json`, `signs.csv` и список моделей `SignModels` (`SignCatalog.swift`), подсказки камеры по кадру (`FrameAdvice.swift`) | `swift test` на Linux: сверка с `parity_v1.json` и `parity_words_v2.json`, тесты из Android |
+| `RecognitionCore` | признаки (`Features.swift`), окно и решение (`RecognitionSession.swift`), `labels.json`, `signs.csv` и список моделей `SignModels` (`SignCatalog.swift`), подсказки камеры по кадру (`FrameAdvice.swift`) | `swift test` на Linux: сверка с `parity_v1.json` и `parity_words_v3.json`, тесты из Android |
 | `Recognition` | `MediaPipeSignRecognizer: SignRecognizer`, `LandmarkDetector` (MediaPipe), `TfliteClassifier` | симулятор iOS в Actions (`[rec]` в коммите или Run workflow → build_recognition) |
 
 Цель `Recognition` есть только при сборке на Mac (в `Package.swift` под `#if os(macOS)`), на Linux её нет.
@@ -36,7 +36,7 @@ TensorFlowLiteC 2.17.0. Модель требует рантайм не ниже
 bash ios/tools/fetch-recognition-deps.sh   # TFLite + модели в Vendor/ и Sources/Recognition/Models/ (в .gitignore)
 ```
 
-Модели жестов (`alphabet_v2`, `words_v2`) и их `labels.json` скрипт копирует из `recognition/src/main/assets/models/`: в git они лежат один раз.
+Модели жестов (`alphabet_v2`, `words_v3`) и их `labels.json` скрипт копирует из `recognition/src/main/assets/models/`: в git они лежат один раз.
 MediaPipe Tasks iOS работает только на arm64 (iPhone и симулятор на Mac с Apple Silicon).
 
 ## Подключение в приложении
@@ -57,7 +57,7 @@ MediaPipe Tasks iOS работает только на arm64 (iPhone и симу
 ## Тест-векторы
 
 - `recognition/src/test/resources/parity_v1.json` — признаки букв (делает `ml/landmarks/make_parity_fixture.py`).
-- `recognition/src/test/resources/parity_words_v2.json` — окна для модели слов `words_v2`: сырые точки MediaPipe,
+- `recognition/src/test/resources/parity_words_v3.json` — окна для модели слов `words_v3`: сырые точки MediaPipe,
   признаки, вероятности Python (кадр и зеркало) и ответ. Делает `ios/tools/make-words-parity.py`. Пять окон — настоящие
   видео Slovo людей, которых модель не видела («привет», «да», «ты», «что» засчитаны, пустой ролик — нет; признаки
   совпадают с точками обучения), четыре — трудные окна из кадра Bukva (две руки, рука пропадает, кисть за краем, нет позы).
