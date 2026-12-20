@@ -258,7 +258,8 @@ def main(argv: Optional[list[str]] = None) -> int:
             stream.reconfigure(encoding="utf-8", errors="replace")
 
     parser = argparse.ArgumentParser(description="Обучить классификатор жестов и сохранить TFLite")
-    parser.add_argument("--landmarks", type=Path, required=True, help="папка с .npy от ml.landmarks.extract")
+    parser.add_argument("--landmarks", type=Path, nargs="+", required=True,
+                        help="папка с .npy от ml.landmarks.extract (можно несколько, первая важнее)")
     parser.add_argument("--annotations", type=Path, required=True, help="annotations.tsv / .csv датасета")
     parser.add_argument("--out", type=Path, required=True, help="папка для модели и метрик")
     parser.add_argument("--frames", type=int, default=32, help="длина входа модели в кадрах")

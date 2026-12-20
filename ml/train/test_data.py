@@ -102,6 +102,22 @@ def test_load_dataset(tmp_path):
     assert d.skipped == {"нет .npy": 1, "пустое": 0, "нет рук ни в одном кадре": 1}
 
 
+def test_load_dataset_from_several_dirs_first_wins(tmp_path):
+    """Несколько папок точек (Bukva + буквы Slovo): то же видео берётся из первой папки."""
+    for d in ("bukva", "slovo/train"):
+        (tmp_path / d).mkdir(parents=True)
+    np.save(tmp_path / "bukva" / "v1.npy", seq(10))
+    np.save(tmp_path / "slovo" / "train" / "v1.npy", seq(4))
+    np.save(tmp_path / "slovo" / "train" / "v2.npy", seq(6))
+    ann = tmp_path / "annotations.tsv"
+    ann.write_text("attachment_id\tuser_id\ttext\ttrain\nv1\tu1\tА\tTrue\nv2\tu2\tБ\tFalse\n", encoding="utf-8")
+    d = load_dataset([tmp_path / "bukva", tmp_path / "slovo"], ann)
+    assert d.ids == ["v1", "v2"]
+    assert [len(x) for x in d.sequences] == [10, 6]
+    d = load_dataset([tmp_path / "slovo", tmp_path / "bukva"], ann)
+    assert [len(x) for x in d.sequences] == [4, 6]
+
+
 def test_without_pose_matches_normalizer_without_pose():
     """without_pose из признаков с плечами == normalize_sequence, когда позы нет вовсе."""
     from ml.landmarks.normalize import normalize_sequence

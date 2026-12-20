@@ -50,7 +50,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="Собрать ансамбль моделей в одну TFLite и проверить")
     parser.add_argument("--runs", type=Path, nargs="+", required=True,
                         help="папки обучения (model.keras и labels.json внутри)")
-    parser.add_argument("--landmarks", type=Path, required=True)
+    parser.add_argument("--landmarks", type=Path, nargs="+", required=True, help="как в train.py")
     parser.add_argument("--annotations", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--val-fraction", type=float, default=0.1)

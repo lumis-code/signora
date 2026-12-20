@@ -9,7 +9,7 @@ from __future__ import annotations
 import csv
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Optional
+from typing import Optional, Sequence, Union
 
 import numpy as np
 
@@ -64,16 +64,28 @@ def read_label_map(path: Path) -> dict[str, str]:
     return {r["slovo_label"]: r["word"] for r in rows}
 
 
-def load_dataset(landmarks_dir: Path, annotations: Path, limit: Optional[int] = None,
+def npy_files(landmarks_dirs: Union[Path, Sequence[Path]]) -> dict[str, Path]:
+    """{attachment_id: путь к .npy} по одной или нескольким папкам. Если видео есть в нескольких
+    папках, берётся из первой по списку (например, Bukva раньше копий тех же видео в Slovo)."""
+    dirs = [landmarks_dirs] if isinstance(landmarks_dirs, (str, Path)) else list(landmarks_dirs)
+    files: dict[str, Path] = {}
+    for d in dirs:
+        for p in Path(d).rglob("*.npy"):
+            files.setdefault(p.stem, p)
+    return files
+
+
+def load_dataset(landmarks_dir: Union[Path, Sequence[Path]], annotations: Path, limit: Optional[int] = None,
                  label_map: Optional[dict[str, str]] = None) -> Dataset:
     """Склеивает разметку с .npy из extract.py (имя .npy = attachment_id).
 
+    landmarks_dir: папка или список папок (см. npy_files).
     label_map: оставить только метки из карты и назвать их нашими словами (см. read_label_map).
     """
     rows = read_annotations(annotations)
     if label_map is not None:
         rows = [{**r, "text": label_map[r["text"]]} for r in rows if r["text"] in label_map]
-    files = {p.stem: p for p in Path(landmarks_dir).rglob("*.npy")}
+    files = npy_files(landmarks_dir)
     classes = label_order(r["text"] for r in rows)
     index = {c: i for i, c in enumerate(classes)}
 

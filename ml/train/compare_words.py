@@ -13,6 +13,16 @@
 
 --model ИМЯ=ПУТЬ: ПУТЬ без расширения, рядом ПУТЬ.tflite и ПУТЬ.labels.json, или папка run
 (model.tflite и labels.json).
+
+Для букв (Б9) карта меток не нужна: без --label-map классы — метки разметки как есть, без --test-users
+тест — видео с train = False. Свои пороги классов (class_thresholds в labels.json, как Щ=0.3 у alphabet_v2)
+учитываются в строке «порог модели», как в приложении.
+
+Проверка по частям людей (кросс-проверка): --model ИМЯ=ПУТЬ@люди.json — модель отвечает только за видео
+этих людей; одно ИМЯ можно указать несколько раз с разными частями, вместе они должны покрыть весь тест
+(каждое видео предсказывает модель, которая этого человека не видела):
+
+    --model b9-cv=ml/runs/b9-f0@ml/runs/b9/fold0_users.json --model b9-cv=ml/runs/b9-f1@ml/runs/b9/fold1_users.json
 """
 
 from __future__ import annotations
@@ -59,14 +69,28 @@ def project(probs: np.ndarray, model_classes: list[str], classes: list[str]) -> 
     return out
 
 
+def parse_model(item: str) -> tuple[str, Path, Optional[Path]]:
+    """"ИМЯ=ПУТЬ" или "ИМЯ=ПУТЬ@люди.json" -> (имя, путь, люди или None)."""
+    name, sep, rest = item.partition("=")
+    if not sep or not name or not rest:
+        raise ValueError(f"--model нужно в виде ИМЯ=ПУТЬ[@люди.json], а не {item}")
+    path, at, users = rest.partition("@")
+    return name, Path(path), (Path(users) if at else None)
+
+
 def evaluate(probs: np.ndarray, test: Dataset, own_threshold: float, max_false_accept: float,
-             max_pair_false_accept: float) -> dict:
-    """Метрики на тесте: точность среди классов теста, таблица порогов, выбранный порог и свой порог модели."""
+             max_pair_false_accept: float, class_thresholds: Optional[dict[str, float]] = None) -> dict:
+    """Метрики на тесте: точность среди классов теста, таблица порогов, выбранный порог и свой порог модели
+    (с её class_thresholds, если они есть)."""
     targets = [i for i, c in enumerate(test.classes) if c != NO_EVENT]
     thresholds = sorted(set(THRESHOLDS) | {own_threshold})
     table = verification_table(probs, test.labels, targets, thresholds, test.classes)
     chosen = pick_threshold(table, max_false_accept, max_pair_false_accept)
-    own = verification_row(probs, test.labels, targets, np.full(len(test.classes), own_threshold), test.classes)
+    per_class = np.full(len(test.classes), own_threshold)
+    for c, t in (class_thresholds or {}).items():
+        if c in test.classes:
+            per_class[test.classes.index(c)] = t
+    own = verification_row(probs, test.labels, targets, per_class, test.classes)
     words = np.isin(test.labels, targets)
     pred = probs.argmax(1)
     return {
@@ -75,7 +99,7 @@ def evaluate(probs: np.ndarray, test: Dataset, own_threshold: float, max_false_a
         "per_class_accuracy": per_class_accuracy(probs, test.labels, test.classes),
         "verification": table,
         "chosen_threshold": chosen,
-        "own_threshold": {"threshold": own_threshold, **own},
+        "own_threshold": {"threshold": own_threshold, "class_thresholds": dict(class_thresholds or {}), **own},
     }
 
 
@@ -84,19 +108,24 @@ def main(argv: Optional[list[str]] = None) -> int:
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="replace")
     parser = argparse.ArgumentParser(description="Сравнить модели на одних тестовых видео")
-    parser.add_argument("--landmarks", type=Path, required=True)
+    parser.add_argument("--landmarks", type=Path, nargs="+", required=True,
+                        help="папки с .npy (если видео есть в нескольких, берётся из первой)")
     parser.add_argument("--annotations", type=Path, required=True)
-    parser.add_argument("--label-map", type=Path, required=True)
-    parser.add_argument("--test-users", type=Path, required=True, help="JSON со списком user_id теста")
-    parser.add_argument("--model", action="append", required=True, metavar="ИМЯ=ПУТЬ")
+    parser.add_argument("--label-map", type=Path, default=None, help="карта меток (слова); без неё метки как есть")
+    parser.add_argument("--test-users", type=Path, default=None,
+                        help="JSON со списком user_id теста; без него тест — видео с train = False")
+    parser.add_argument("--model", action="append", required=True, metavar="ИМЯ=ПУТЬ[@люди.json]")
     parser.add_argument("--max-false-accept", type=float, default=0.02)
     parser.add_argument("--max-pair-false-accept", type=float, default=0.6)
     parser.add_argument("--out", type=Path, default=None, help="куда сохранить JSON с метриками")
     args = parser.parse_args(argv)
 
-    data = load_dataset(args.landmarks, args.annotations, label_map=read_label_map(args.label_map))
-    users = json.loads(args.test_users.read_text(encoding="utf-8"))
-    test = data.subset(np.isin(data.users, users))
+    data = load_dataset(args.landmarks, args.annotations,
+                        label_map=read_label_map(args.label_map) if args.label_map else None)
+    if args.test_users:
+        test = data.subset(np.isin(data.users, json.loads(args.test_users.read_text(encoding="utf-8"))))
+    else:
+        test = data.subset(~data.is_train)
     print(f"Тест: {len(test)} видео, {len(set(test.users.tolist()))} человек, классов {len(test.classes)}")
     if len(test) == 0:
         print("Нет тестовых видео", file=sys.stderr)
@@ -104,18 +133,43 @@ def main(argv: Optional[list[str]] = None) -> int:
 
     results = {"test_videos": len(test), "test_users": len(set(test.users.tolist())),
                "classes": test.classes, "models": {}}
+    groups: dict[str, list[tuple[Path, Optional[Path]]]] = {}
     for item in args.model:
-        name, sep, path = item.partition("=")
-        if not sep:
-            parser.error(f"--model нужно в виде ИМЯ=ПУТЬ, а не {item}")
-        tflite, labels_path = model_files(Path(path))
-        labels = json.loads(labels_path.read_text(encoding="utf-8"))
-        windows = np.stack([resample_nearest(x, labels["frames"]) for x in test.sequences])
-        probs = project(run_tflite(tflite, windows), labels["classes"], test.classes)
-        r = evaluate(probs, test, float(labels["threshold"]), args.max_false_accept, args.max_pair_false_accept)
-        results["models"][name] = {"tflite": str(tflite), **r}
+        try:
+            name, path, users_file = parse_model(item)
+        except ValueError as e:
+            parser.error(str(e))
+        groups.setdefault(name, []).append((path, users_file))
+    for name, parts in groups.items():
+        probs = np.full((len(test), len(test.classes)), np.nan)
+        tflites, part_labels = [], []
+        for path, users_file in parts:
+            tflite, labels_path = model_files(path)
+            labels = json.loads(labels_path.read_text(encoding="utf-8"))
+            part_labels.append(labels)
+            mask = np.ones(len(test), dtype=bool) if users_file is None else \
+                np.isin(test.users, json.loads(users_file.read_text(encoding="utf-8")))
+            if not np.isnan(probs[mask]).all():
+                print(f"{name}: части людей пересекаются", file=sys.stderr)
+                return 1
+            if mask.any():
+                windows = np.stack([resample_nearest(test.sequences[i], labels["frames"])
+                                    for i in np.flatnonzero(mask)])
+                probs[mask] = project(run_tflite(tflite, windows), labels["classes"], test.classes)
+            tflites.append(str(tflite))
+        if np.isnan(probs).any():
+            print(f"{name}: части людей не покрывают весь тест", file=sys.stderr)
+            return 1
+        # Порог модели — по первой части; у частей кросс-проверки он может различаться.
+        first = part_labels[0]
+        if any((lb["threshold"], lb.get("class_thresholds")) != (first["threshold"], first.get("class_thresholds"))
+               for lb in part_labels):
+            print(f"{name}: у частей разные пороги, «порог модели» — по первой части", file=sys.stderr)
+        r = evaluate(probs, test, float(first["threshold"]), args.max_false_accept, args.max_pair_false_accept,
+                     first.get("class_thresholds"))
+        results["models"][name] = {"tflite": tflites[0] if len(tflites) == 1 else tflites, **r}
         c, o = r["chosen_threshold"], r["own_threshold"]
-        print(f"\n{name}: точность {r['accuracy']:.1%}, по словам {r['word_accuracy']:.1%}")
+        print(f"\n{name}: точность {r['accuracy']:.1%}, без no_event {r['word_accuracy']:.1%}")
         print(f"  выбранный порог {c['threshold']}: своих {c['accept']:.1%}, чужих {c['false_accept']:.2%}, "
               f"худшая пара {c['worst_pair']:.0%} {c['worst_pair_name']}")
         print(f"  порог модели {o['threshold']}: своих {o['accept']:.1%}, чужих {o['false_accept']:.2%}, "
