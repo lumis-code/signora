@@ -164,6 +164,7 @@ private struct PracticeView: View {
             else { SignVideo(video: e.video, label: e.signId, mock: mock, height: 120) }
             // Камера на своём месте. Кадры → camera.onFrame (LessonScreen) → SignCheck → распознаватель Алихана.
             SignCameraView(camera: camera, onSkip: revealed ? nil : flow.skipCheck)
+                .id(CameraHintPreview.cameraWindowId)
             if !revealed && !aiCheck && !e.selfPractice {
                 // Проверки нет, а засчитать «сам» нечего: честно говорим и идём дальше без XP.
                 SignifyCard {

@@ -174,6 +174,7 @@ private struct PlayingView: View {
                         .padding(.bottom, Spacing.xl)
                     }
                     .onChange(of: details != nil) { shown in if compact && shown { scrollToDetails(proxy) } }
+                    .onAppear { scrollToPreviewCamera(proxy) }
                 }
                 .id(state.step)
                 .transition(MotionTransition.swap(reduceMotion: reduceMotion))
@@ -195,9 +196,24 @@ private struct PlayingView: View {
             withAnimation(MotionPreset.scroll.animation(reduceMotion: reduceMotion)) { proxy.scrollTo(feedbackDetailsId, anchor: .top) }
         }
     }
+
+    /// Режим просмотра подсказки (-route camerahint:…): низ окна камеры с подсказкой — у нижнего края экрана.
+    /// В обычном уроке ничего не прокручиваем.
+    private func scrollToPreviewCamera(_ proxy: ScrollViewProxy) {
+        guard let target = CameraHintPreview.scrollTarget(previewAdvice: env.previewCameraAdvice, exercise: state.exercise) else { return }
+        DispatchQueue.main.async { proxy.scrollTo(target, anchor: .bottom) }
+    }
 }
 
 private let feedbackDetailsId = "feedback-details"
+
+extension CameraHintPreview {
+    /// К чему прокрутить задание при появлении: только в режиме просмотра подсказки и только в задании с камерой.
+    static func scrollTarget(previewAdvice: SignCheck.Advice?, exercise: Exercise) -> String? {
+        guard previewAdvice != nil, case .practice = exercise else { return nil }
+        return cameraWindowId
+    }
+}
 
 /// Заголовок этапа: «Этап 2 из 5 · Различаем буквы» и честная пометка о материале.
 private struct StageHeader: View {

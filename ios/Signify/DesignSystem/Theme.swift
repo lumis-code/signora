@@ -119,9 +119,12 @@ enum MascotSize {
 
 /// Подсказка поверх камеры при крупном шрифте (Dynamic Type accessibility): квадрат камеры на SE ~343 pt,
 /// поэтому строки ограничены и при нехватке места чуть уменьшаются. Полный текст читает VoiceOver.
+/// Строк по 3: на SE с AX2 ширина текста ~270 pt, и «Включи свет: в темноте камера плохо видит руки.»
+/// (как и строка «попытка не потрачена») в 2 строки не влезает даже при 0.7 — было бы многоточие.
+/// По высоте 3 + 3 строки при AX2 (~230 pt) остаются внутри квадрата.
 enum CameraHintFit {
-    static let titleLines = 2
-    static let noteLines = 2
+    static let titleLines = 3
+    static let noteLines = 3
     static let minScale: CGFloat = 0.7
 }
 

@@ -71,6 +71,29 @@ final class PreviewRouteTests: XCTestCase {
         XCTAssertNil(CameraHintPreview(route: "exercise:practice"))
     }
 
+    /// В режиме подсказки задание с камерой прокручивается к окну камеры (на SE с AX2 оно ниже края экрана).
+    func testCameraHintPreviewScrollsToCamera() throws {
+        let env = makeEnv()
+        let id = try XCTUnwrap(env.previewLessonId(exerciseType: "practice"))
+        let flow = env.lessonFlow(id)
+        LessonPreviewStop(exerciseType: "practice").apply(to: flow)
+        let p = try XCTUnwrap(playing(flow))
+        let advice = try XCTUnwrap(CameraHintPreview(route: "camerahint:light")?.advice)
+        XCTAssertEqual(CameraHintPreview.scrollTarget(previewAdvice: advice, exercise: p.exercise), CameraHintPreview.cameraWindowId)
+        // Обычный урок (подсказки просмотра нет) не прокручивается.
+        XCTAssertNil(CameraHintPreview.scrollTarget(previewAdvice: nil, exercise: p.exercise))
+    }
+
+    /// Крайний случай: подсказка просмотра есть, но задание без камеры — прокручивать некуда.
+    func testCameraHintPreviewDoesNotScrollOtherExercises() throws {
+        let env = makeEnv()
+        let id = try XCTUnwrap(env.previewLessonId(exerciseType: "recognize"))
+        let flow = env.lessonFlow(id)
+        LessonPreviewStop(exerciseType: "recognize").apply(to: flow)
+        let p = try XCTUnwrap(playing(flow))
+        XCTAssertNil(CameraHintPreview.scrollTarget(previewAdvice: SignCheck.Advice(hint: .moreLight), exercise: p.exercise))
+    }
+
     /// Камера просмотра идёт без настоящей камеры и сразу показывает подсказку.
     func testPreviewCameraStreamsWithHint() throws {
         let advice = try XCTUnwrap(CameraHintPreview(route: "camerahint:not_counted")?.advice)
