@@ -13,11 +13,14 @@ ml/
     normalize.py        нормализация точек, формат признаков
   datasets/
     bukva.py            скачать из Bukva только обрезанные видео и разметку
+    slovo_words.py      слова главы 2 в Slovo: таблица slovo_words.csv (метка -> слово -> signId), тест words_v1
   train/
     data.py             разметка, приведение к N кадрам, аугментации
     model.py            модель: 1D-свёртки + GRU
     metrics.py          метрики «тот ли жест?»
     train.py            обучение, метрики, экспорт model.tflite и labels.json
+    ensemble.py         несколько моделей в одной TFLite (среднее вероятностей)
+    compare_words.py    сравнить готовые TFLite-модели на одних тестовых видео
   notebooks/
     01_extract_landmarks.ipynb   свои видео -> .npy в Colab
     02_bukva_landmarks.ipynb     Bukva -> .npy в Colab
@@ -328,6 +331,106 @@ python -m ml.train.train $C --label-smoothing 0.1 --seed 1 --out ml/runs/b3-ls-s
 python -m ml.train.train $C --label-smoothing 0.1 --seed 2 --out ml/runs/b3-ls-s2
 python -m ml.train.ensemble --runs ml/runs/b3-ls-s1 ml/runs/b3-ls-s2 \
     --landmarks ml/data/landmarks/bukva --annotations ml/data/raw/bukva/annotations.tsv --out ml/runs/b3-best
+```
+
+## Б8 слова на Slovo (2026-12-20, ноутбук)
+
+Цель: модель слов главы 2 точнее `words_v1` на людях, которых не видела ни одна модель.
+
+**Данные.** Скачан `slovo.zip` (15 859 423 276 Б, обрезанные видео, 20 400 штук, 1000 жестов + 400 `no_event`),
+CRC проверен (`python -I -m zipfile -t`), распакован в `ml/data/raw/slovo/{train,test}/`.
+**Лицензия Slovo — вариант CC BY-SA 4.0 со своими условиями: до релиза проверить.** Пока прототип,
+как и Bukva; модели на Slovo в релиз не идут без проверки.
+
+**Таблица слов** — [`datasets/slovo_words.csv`](datasets/slovo_words.csv) (метка Slovo → наше слово = `gloss_ru` →
+`signId`), код и тест в `datasets/slovo_words.py`, `datasets/test_slovo_words.py` (signId сверяются с `content/signs.csv`).
+В Slovo 13 из 15 слов: «кто?» → `кто`, «Привет!» → `привет`, «Пока» → `пока`, строчная «я» → `я`.
+Не берём: «пока (что)», «еще нет», «благодарность» (другие жесты) и «Я» (буква). «нет» и «спасибо» в Slovo нет —
+в новой модели их нет, в приложении они останутся тренировкой без ИИ (в `words_v1` они были обучены на заменах
+«еще нет» и «благодарность»).
+
+**Честный тест.** В Slovo колонка `train` делит видео, а не людей (92 человека есть и там, и там), поэтому
+берём тест `words_v1`: Алихан выделял 25% людей с зерном 12345 (`--test-fraction 0.25`, ветка `ml/alphabet-v3`).
+`python -m ml.datasets.slovo_words words-v1-test-users` повторяет это деление и даёт те же 30 человек, что в его README.
+Проверка, что деление то же: `words_v1` на этих людях угадывает 72.6% слов (в его README 74.7%), на остальных 97.3%
+(она их видела). Новые модели этих людей не видели нигде, включая предобучение (`--exclude-users`).
+Тест: 207 видео, 28 человек: 102 видео 13 слов (6–9 на слово) и 105 `no_event`. Одно видео слова — около 12%
+в его строке, цифры по словам шумные.
+
+**Точки** своим `extract.py` (MediaPipe 1.5.0 на ноутбуке, как bukva-v3): 700 видео слов и `no_event`
+за 17 мин в 8 процессах (`--ids` — взять только видео из списка). Slovo тяжелее Bukva (кадры 1080×1920):
+~40–45 видео в минуту на 6–8 процессах, весь Slovo — около 7 ч, а не 2.5 ч (см. ниже).
+
+**Сравнение** (`python -m ml.train.compare_words`: те же 207 видео через TFLite, классы по имени; у `words_v1`
+вероятности «нет»/«спасибо» не участвуют). Все новые: `--arch v2 --pose-dropout 0.3`, 405 видео в обучении, 47 в валидации.
+«Предобучение Bukva» — сначала модель на буквах Bukva (34 класса, 2689 видео, без 14 тестовых людей, которые есть
+и в Bukva), потом все слои кроме последнего переносятся (`--init-from`) и модель дообучается на словах.
+«сгл.» — `--label-smoothing 0.1`. «Чужие» — среднее по парам; «худшая пара» — самое частое чужое слово.
+
+| Модель (зерно) | Точность (с `no_event`) | Точность по словам | Порог 0.3: своих / чужие / худшая пара | Порог 0.5: своих / чужие / худшая пара |
+|---|---|---|---|---|
+| `words_v1` (как в приложении) | 84.1% | 69.6% | 77.5% / 2.38% / 50% что→ты | 68.6% / 1.69% / 38% что→ты |
+| с нуля (1 / 2) | 82.1 / 74.4% | 64.7 / 52.0% | 71.6 / 55.9% / 3.1–3.9% / 62–80% | 58.8 / 42.2% / 1.7–1.8% / 50% |
+| с нуля, сгл. (1 / 2 / 3 / 4) | 86.0 / 81.6 / 84.5 / 83.6% | 73.5 / 64.7 / 69.6 / 67.6% | 67–77% / 2.0–2.7% / 50–60% | 59–62% / 1.0–1.4% / 30–44% |
+| ансамбль с нуля, сгл. (1+2) | 84.5% | 70.6% | 74.5% / 2.52% / 50% | 60.8% / 0.71% / 33% |
+| предобучение Bukva, сгл. (1 / 2 / 3 / 4) | 90.3 / 88.9 / 87.0 / 89.9% | 83.3 / 79.4 / 76.5 / 81.4% | 79–84% / 1.5–1.7% / 50–75% | 66–76% / 0.6–0.9% / 20–62% |
+| то же, `--lr 5e-4` (1 / 2 / 3 / 4) | 90.3 / 88.4 / 86.5 / 81.6% | 83.3 / 77.5 / 74.5 / 64.7% | 62–83% / 1.3–1.6% / 50–78% | 35–71% / 0.2–0.8% / 17–62% |
+| **ансамбль предобучение Bukva, сгл. (1+2)** → `b8-best` | **91.3%** | **85.3%** | **85.3% / 1.59%** / 50% что→ты | **74.5% / 0.47% / 17%** знать→ты |
+| ансамбль предобучение Bukva, сгл. (3+4) | 92.3% | 85.3% | 88.2% / 1.25% / 62% что→почему | 72.5% / 0.24% / 17% |
+| ансамбль `--lr 5e-4` (1+2 / 3+4) | 90.8 / 91.3% | 83.3 / 82.4% | 86.3 / 73.5% / 0.6–1.7% / 38–50% | 68.6 / 50.0% / 0–0.3% / 0–12% |
+
+Выводы:
+- **Предобучение на буквах Bukva — главный выигрыш**: точность по словам 76–83% против 65–74% с нуля
+  (те же зёрна, сглаживание), меньше чужих. Модель уже умеет форму кисти, а слов всего ~15 видео на слово.
+- **Ансамбль двух таких моделей стабилен**: 85.3% по словам на обеих парах зёрен (одиночные 76–83%).
+  Пара 1+2 выбрана заранее (как в `b3-best`), пара 3+4 — повтор, результат тот же.
+- **Против `words_v1` при пороге 0.5 `b8-best` лучше по всем числам**: своих 74.5% против 68.6%, чужих 0.47% против 1.69%,
+  худшая пара 17% против 38%. Точность по словам +15.7 п.п., с `no_event` +7.2 п.п.
+- Порог выбран по худшей паре: `--max-pair-false-accept 0.4` → 0.5. При пороге 0.3 (как у `words_v1`) своих 85.3%,
+  чужих 1.59% (у `words_v1` 77.5% и 2.38%), но худшая пара «что → ты» 50% (4 из 8 видео «что»), как у `words_v1`.
+  Если на телефоне 0.5 окажется строгим (жест не засчитывается), можно опустить порог до 0.3.
+- Слабое место прежнее: **«что»** (1 из 8 тестовых видео — самый вероятный ответ), путается с «ты», «почему», «знать».
+  Это потолок данных: 20 видео на слово. Поможет то же, что в Б4: свои записи носителей.
+- Без плеч в кадре `b8-best`: точность 92.8%, при пороге 0.5 своих 78.4%.
+- `b8-best` — две модели в одной TFLite: 3.3 МБ (у `words_v1` 1.7 МБ), вход `(1, 32, 204)`, TFLite = Keras
+  (расхождение 1.8e-07), а `compare_words` через TFLite даёт ту же точность 91.3%, что Keras.
+
+В `ml/runs/b8-best` (в git не попадает): `model.tflite`, `labels.json` (формат `words_v1`: классы — `gloss_ru`,
+как ищут распознаватели; лишние поля `ensemble` и `sign_ids` — signId классов, телефоны их пропускают),
+`metrics.json`, `compare.json` (сравнение с `words_v1`), `confusion.png`. В `recognition/` и iOS не перенесено:
+отдельный шаг с parity-тестом. При переносе в labels.json нет «нет» и «спасибо» — они станут тренировкой без ИИ.
+
+```bash
+S="--landmarks ml/data/landmarks/slovo --annotations ml/data/raw/slovo/annotations.csv"
+W="$S --label-map ml/datasets/slovo_words.csv --test-users ml/runs/b8/words_v1_test_users.json"
+python -m ml.datasets.slovo_words ids --annotations ml/data/raw/slovo/annotations.csv --words-v1 --out ml/runs/b8/ids.txt
+python -m ml.landmarks.extract --in ml/data/raw/slovo --out ml/data/landmarks/slovo --ids ml/runs/b8/ids.txt --shard K/8
+python -m ml.datasets.slovo_words words-v1-test-users --slovo ml/data/raw/slovo/annotations.csv \
+    --bukva ml/data/raw/bukva/annotations.tsv --landmarks ml/data/landmarks --out ml/runs/b8/words_v1_test_users.json
+python -m ml.train.train --landmarks ml/data/landmarks/bukva --annotations ml/data/raw/bukva/annotations.tsv \
+    --exclude-users ml/runs/b8/words_v1_test_users.json --arch v2 --pose-dropout 0.3 --seed 1 --out ml/runs/b8-pre-bukva
+python -m ml.train.train $W --arch v2 --pose-dropout 0.3 --label-smoothing 0.1 \
+    --init-from ml/runs/b8-pre-bukva/model.keras --seed 1 --out ml/runs/b8-pb-ls-s1    # и --seed 2
+python -m ml.train.ensemble --runs ml/runs/b8-pb-ls-s1 ml/runs/b8-pb-ls-s2 $W --max-pair-false-accept 0.4 --out ml/runs/b8-best
+python -m ml.train.compare_words $W --model words_v1=recognition/src/main/assets/models/words_v1 \
+    --model b8-best=ml/runs/b8-best --out ml/runs/b8-best/compare.json
+```
+
+Новые флаги `train.py`: `--label-map` (CSV word,slovo_label[,sign_id]), `--test-users` (эти люди — тест, вместо колонки
+`train`), `--exclude-users` (не брать совсем), `--init-from` (веса предобученной модели). `ensemble.py` тоже понимает
+`--label-map` и `--test-users`.
+
+**Предобучение на всём Slovo — не сделано, точки ещё считаются.** Запущено 2026-12-20 в 18:30 в фоне
+(6 процессов `--shard K/6`, логи `ml/runs/b8/extract-full-*.log`, готовые видео пропускаются, поэтому можно
+прервать и перезапустить той же командой). Предобучение на Bukva уже дало +10 п.п., на Slovo (те же слова-жесты,
+1000 классов) ожидаем не меньше, но у Алихана (2026-12-03) предобучение на Slovo без ансамбля точность не подняло — проверить. Когда досчитаются — предобучить на Bukva + Slovo
+без тестовых людей и дообучить так же:
+
+```bash
+python -m ml.datasets.slovo_words pretrain-annotations ml/data/raw/bukva/annotations.tsv \
+    ml/data/raw/slovo/annotations.csv --out ml/runs/b8/pretrain_annotations.tsv   # все видео в обучение
+python -m ml.train.train --landmarks ml/data/landmarks --annotations ml/runs/b8/pretrain_annotations.tsv \
+    --exclude-users ml/runs/b8/words_v1_test_users.json --arch v2 --pose-dropout 0.3 --epochs 40 --out ml/runs/b8-pre-slovo
 ```
 
 ## Формат `.npy` (версия 1)

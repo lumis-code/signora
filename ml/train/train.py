@@ -16,6 +16,7 @@
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import sys
 import time
@@ -25,8 +26,8 @@ from typing import Optional
 import numpy as np
 
 from ml.landmarks.normalize import FEATURE_DIM, FORMAT_VERSION
-from ml.train.data import (EXTRA_AUGMENTS, NO_EVENT, Dataset, load_dataset, make_batch, split_by_user,
-                           without_pose)
+from ml.train.data import (EXTRA_AUGMENTS, NO_EVENT, Dataset, load_dataset, make_batch, read_label_map,
+                           split_by_user, without_pose)
 from ml.train.metrics import (confusion, per_class_accuracy, pick_class_thresholds, pick_threshold,
                               verification_row, verification_table)
 
@@ -95,6 +96,16 @@ def make_loss(label_smoothing: float = 0.0, focal_gamma: float = 0.0):
     else:
         return keras.losses.SparseCategoricalCrossentropy(), "accuracy", False
     return loss, keras.metrics.CategoricalAccuracy(name="accuracy"), True
+
+
+def sign_ids_extra(label_map: Optional[Path], classes: list[str]) -> dict:
+    """{"sign_ids": {класс: signId}} из колонки sign_id карты меток, если она есть.
+    Распознаватели сопоставляют классы по gloss_ru, лишнее поле они пропускают."""
+    if label_map is None:
+        return {}
+    rows = csv.DictReader(label_map.read_text(encoding="utf-8").splitlines())
+    ids = {r["word"]: r["sign_id"] for r in rows if r.get("sign_id")}
+    return {"sign_ids": {c: ids[c] for c in classes if c in ids}} if ids else {}
 
 
 def predict(model, data: Dataset, frames: int) -> np.ndarray:
@@ -285,6 +296,15 @@ def main(argv: Optional[list[str]] = None) -> int:
                         help="для выбора порога: самая похожая чужая буква проходит не чаще этого")
     parser.add_argument("--class-threshold", action="append", default=[], metavar="КЛАСС=ПОРОГ",
                         help="свой порог для класса в labels.json, например Щ=0.3 (можно несколько раз)")
+    parser.add_argument("--label-map", type=Path, default=None,
+                        help="CSV word,slovo_label[,sign_id]: взять только эти метки и назвать нашими словами "
+                             "(ml/datasets/slovo_words.csv); sign_id попадёт в labels.json")
+    parser.add_argument("--test-users", type=Path, default=None,
+                        help="JSON со списком user_id: они тест, остальные обучение (вместо колонки train)")
+    parser.add_argument("--exclude-users", type=Path, default=None,
+                        help="JSON со списком user_id: их видео не брать совсем (например, тест слов при предобучении)")
+    parser.add_argument("--init-from", type=Path, default=None,
+                        help="model.keras предобученной модели той же архитектуры: взять все веса, кроме слоя классов")
     parser.add_argument("--limit", type=int, default=None, help="взять только первые N видео (для проверки)")
     parser.add_argument("--seed", type=int, default=0)
     args = parser.parse_args(argv)
@@ -296,8 +316,15 @@ def main(argv: Optional[list[str]] = None) -> int:
     keras.utils.set_random_seed(args.seed)
     args.out.mkdir(parents=True, exist_ok=True)
 
-    data = load_dataset(args.landmarks, args.annotations, limit=args.limit)
+    mapping = read_label_map(args.label_map) if args.label_map else None
+    data = load_dataset(args.landmarks, args.annotations, limit=args.limit, label_map=mapping)
     print(f"Видео: {len(data)}, классов: {len(data.classes)}. Пропущено: {data.skipped}")
+    if args.exclude_users:
+        excluded = json.loads(args.exclude_users.read_text(encoding="utf-8"))
+        data = data.subset(~np.isin(data.users, excluded))
+        print(f"Без людей из {args.exclude_users}: осталось {len(data)} видео")
+    if args.test_users:
+        data.is_train = ~np.isin(data.users, json.loads(args.test_users.read_text(encoding="utf-8")))
     if len(data) == 0:
         print("Нет данных: проверьте --landmarks и --annotations", file=sys.stderr)
         return 1
@@ -325,6 +352,10 @@ def main(argv: Optional[list[str]] = None) -> int:
     from ml.train.model import build_model  # тянет TensorFlow, поэтому импорт здесь
 
     model = build_model(len(data.classes), frames=args.frames, width=args.width, arch=args.arch)
+    if args.init_from:
+        from ml.train.model import transfer_weights
+        copied = transfer_weights(keras.models.load_model(args.init_from), model)
+        print(f"Веса из {args.init_from}: {copied} слоёв")
     steps = int(np.ceil(len(train) / args.batch_size)) * args.epochs
     schedule = keras.optimizers.schedules.CosineDecay(args.lr, decay_steps=steps, alpha=0.05)
     loss, accuracy_metric, one_hot = make_loss(args.label_smoothing, args.focal_gamma)
@@ -355,7 +386,8 @@ def main(argv: Optional[list[str]] = None) -> int:
         model, data, val, eval_set, "test" if len(test) else "val", args.out, args.frames,
         max_false_accept=args.max_false_accept, max_pair_false_accept=args.max_pair_false_accept,
         class_thresholds=class_thresholds, auto_class_thresholds=args.auto_class_thresholds,
-        max_own_drop=args.max_own_drop, labels_extra={"arch": args.arch, "pose_optional": args.pose_dropout > 0},
+        max_own_drop=args.max_own_drop, labels_extra={"arch": args.arch, "pose_optional": args.pose_dropout > 0,
+                                                **sign_ids_extra(args.label_map, data.classes)},
         metrics_extra={
             "videos": {"train": len(train), "val": len(val), "test": len(test)},
             "skipped": data.skipped,

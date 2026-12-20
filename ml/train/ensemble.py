@@ -20,7 +20,7 @@ from typing import Optional
 
 import numpy as np
 
-from ml.train.data import load_dataset, split_by_user
+from ml.train.data import load_dataset, read_label_map, split_by_user
 
 
 def build_ensemble(models: list, name: str = "ensemble"):
@@ -59,6 +59,8 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--max-false-accept", type=float, default=0.02)
     parser.add_argument("--max-pair-false-accept", type=float, default=0.6)
     parser.add_argument("--auto-class-thresholds", type=float, default=None, metavar="ДОЛЯ")
+    parser.add_argument("--label-map", type=Path, default=None, help="как в train.py (слова из Slovo)")
+    parser.add_argument("--test-users", type=Path, default=None, help="как в train.py: эти люди тест")
     parser.add_argument("--max-own-drop", type=float, default=0.1)
     args = parser.parse_args(argv)
     if args.auto_class_thresholds is not None and args.split_seed is None:
@@ -67,7 +69,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     import keras
 
     import ml.train.model  # noqa: F401  регистрирует слои модели для загрузки
-    from ml.train.train import evaluate_and_save
+    from ml.train.train import evaluate_and_save, sign_ids_extra
 
     labels = [json.loads((r / "labels.json").read_text(encoding="utf-8")) for r in args.runs]
     if any(lb["classes"] != labels[0]["classes"] or lb["frames"] != labels[0]["frames"] for lb in labels):
@@ -76,7 +78,10 @@ def main(argv: Optional[list[str]] = None) -> int:
     models = [keras.models.load_model(r / "model.keras") for r in args.runs]
     model = build_ensemble(models)
 
-    data = load_dataset(args.landmarks, args.annotations)
+    data = load_dataset(args.landmarks, args.annotations,
+                        label_map=read_label_map(args.label_map) if args.label_map else None)
+    if args.test_users:
+        data.is_train = ~np.isin(data.users, json.loads(args.test_users.read_text(encoding="utf-8")))
     if data.classes != labels[0]["classes"]:
         print("Классы в данных не совпадают с моделями", file=sys.stderr)
         return 1
@@ -97,7 +102,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         class_thresholds={}, auto_class_thresholds=args.auto_class_thresholds, max_own_drop=args.max_own_drop,
         labels_extra={"arch": labels[0].get("arch", "v2"),
                       "pose_optional": all(lb.get("pose_optional", False) for lb in labels),
-                      "ensemble": len(models)},
+                      "ensemble": len(models), **sign_ids_extra(args.label_map, data.classes)},
         metrics_extra={"runs": [str(r) for r in args.runs], "videos": {"val": len(val), "test": len(test)},
                        "args": {k: str(v) for k, v in vars(args).items()}},
     )

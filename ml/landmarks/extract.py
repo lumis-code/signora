@@ -230,10 +230,13 @@ def process_video(
     return features, meta
 
 
-def find_videos(src: Path) -> tuple[Path, list[Path]]:
+def find_videos(src: Path, ids: Optional[set[str]] = None) -> tuple[Path, list[Path]]:
+    """Видео в папке (по порядку путей). ids: взять только видео с такими именами без расширения."""
     if src.is_file():
         return src.parent, [src]
     videos = sorted(p for p in src.rglob("*") if p.suffix.lower() in VIDEO_EXTENSIONS)
+    if ids is not None:
+        videos = [v for v in videos if v.stem in ids]
     return src, videos
 
 
@@ -255,12 +258,17 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--limit", type=int, default=None, help="обработать только первые N видео")
     parser.add_argument("--shard", default=None, metavar="K/N",
                         help="взять только свою часть видео (K из N, с нуля), чтобы запустить N процессов параллельно")
+    parser.add_argument("--ids", type=Path, default=None,
+                        help="файл со списком имён видео без расширения (по одному в строке): взять только их")
     args = parser.parse_args(argv)
 
     if not args.src.exists():
         print(f"Нет такого файла или папки: {args.src}", file=sys.stderr)
         return 2
-    root, videos = find_videos(args.src)
+    ids = None
+    if args.ids is not None:
+        ids = {line.strip() for line in args.ids.read_text(encoding="utf-8").splitlines() if line.strip()}
+    root, videos = find_videos(args.src, ids)
     if args.limit is not None:
         videos = videos[: args.limit]
     if args.shard:

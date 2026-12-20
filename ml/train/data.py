@@ -57,9 +57,22 @@ def read_annotations(path: Path) -> list[dict]:
     return list(csv.DictReader(text.splitlines(), delimiter=delimiter))
 
 
-def load_dataset(landmarks_dir: Path, annotations: Path, limit: Optional[int] = None) -> Dataset:
-    """Склеивает разметку с .npy из extract.py (имя .npy = attachment_id)."""
+def read_label_map(path: Path) -> dict[str, str]:
+    """Карта «метка датасета -> наше слово» из CSV с колонками word, slovo_label
+    (ml/datasets/slovo_words.csv)."""
+    rows = csv.DictReader(Path(path).read_text(encoding="utf-8").splitlines())
+    return {r["slovo_label"]: r["word"] for r in rows}
+
+
+def load_dataset(landmarks_dir: Path, annotations: Path, limit: Optional[int] = None,
+                 label_map: Optional[dict[str, str]] = None) -> Dataset:
+    """Склеивает разметку с .npy из extract.py (имя .npy = attachment_id).
+
+    label_map: оставить только метки из карты и назвать их нашими словами (см. read_label_map).
+    """
     rows = read_annotations(annotations)
+    if label_map is not None:
+        rows = [{**r, "text": label_map[r["text"]]} for r in rows if r["text"] in label_map]
     files = {p.stem: p for p in Path(landmarks_dir).rglob("*.npy")}
     classes = label_order(r["text"] for r in rows)
     index = {c: i for i, c in enumerate(classes)}

@@ -85,3 +85,18 @@ def test_no_hands():
 def test_returns_arrays():
     left, _ = assign_hands(_result(_hand(0.7, "Left")))
     assert isinstance(left, np.ndarray) and left.shape == (21, 3)
+
+
+def test_find_videos_keeps_only_listed_ids(tmp_path):
+    from ml.landmarks.extract import find_videos
+
+    for rel in ("train/a.mp4", "train/b.mp4", "test/c.MP4", "test/notes.txt"):
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / rel).write_bytes(b"")
+    root, videos = find_videos(tmp_path)
+    assert root == tmp_path
+    assert [v.name for v in videos] == ["c.MP4", "a.mp4", "b.mp4"]
+    _, only = find_videos(tmp_path, {"a", "c", "missing"})
+    assert [v.name for v in only] == ["c.MP4", "a.mp4"]
+    _, none = find_videos(tmp_path, set())
+    assert none == []
