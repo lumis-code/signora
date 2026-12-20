@@ -2,6 +2,7 @@ import AVFoundation
 import CoreVideo
 import RecognitionAPI
 import RecognitionCore
+import SignifyCore
 import XCTest
 @testable import Signify
 
