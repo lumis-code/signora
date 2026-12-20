@@ -13,25 +13,24 @@ final class LessonLookTests: XCTestCase {
                               recognizer: RecognizerProvider.create())
     }
 
-    /// Как ResultScreen на Android: без ошибок — «в восторге», с ошибками — радуется.
+    /// Как resultMascotPose на Android (решение 2026-12-20): барс радуется при любом исходе.
     func testResultMascotPoseMatchesAndroid() {
-        XCTAssertEqual(MascotPose.forResult(graded: 6, mistakes: 0), .mindBlown, "урок без ошибок")
+        XCTAssertEqual(MascotPose.forResult(graded: 6, mistakes: 0), .cheer, "урок без ошибок")
+        XCTAssertEqual(MascotPose.forResult(graded: 1, mistakes: 0), .cheer, "один проверенный ответ, верный")
         XCTAssertEqual(MascotPose.forResult(graded: 6, mistakes: 1), .cheer, "одна ошибка")
         XCTAssertEqual(MascotPose.forResult(graded: 6, mistakes: 6), .cheer, "все ответы с ошибкой")
-        // Крайний случай: проверенных ответов не было (только тренировка). На Android perfect = graded > 0 && нет ошибок,
-        // значит здесь Cheer, а не MindBlown.
+        // Крайний случай: проверенных ответов не было (только тренировка).
         XCTAssertEqual(MascotPose.forResult(graded: 0, mistakes: 0), .cheer)
-        XCTAssertEqual(MascotPose.forResult(graded: 1, mistakes: 0), .mindBlown, "один проверенный ответ, верный")
     }
 
-    /// Итог настоящего урока, пройденного без ошибок (режим скриншотов), — барс в восторге.
-    func testPerfectLessonResultShowsDelightedMascot() {
+    /// Итог настоящего урока, пройденного без ошибок (режим скриншотов), — барс радуется, а не mindBlown.
+    func testPerfectLessonResultShowsCheeringMascot() {
         let flow = makeEnv().lessonFlow(ChapterGate.gateLevel)
         LessonPreviewStop.result.apply(to: flow)
         guard case .finished(let f) = flow.state else { return XCTFail("нет итога: \(flow.state)") }
         XCTAssertGreaterThan(f.result.graded, 0, "в уровне алфавита есть проверяемые вопросы")
         XCTAssertTrue(f.result.mistakes.isEmpty, "режим скриншотов отвечает без ошибок")
-        XCTAssertEqual(MascotPose.forResult(graded: f.result.graded, mistakes: f.result.mistakes.count), .mindBlown)
+        XCTAssertEqual(MascotPose.forResult(graded: f.result.graded, mistakes: f.result.mistakes.count), .cheer)
     }
 
     /// Слово без видео: та же заглушка, что у букв, с подписью из строк Android.

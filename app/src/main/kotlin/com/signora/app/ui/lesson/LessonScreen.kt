@@ -336,6 +336,13 @@ private fun Feedback(exercise: Exercise, grade: Grade, onContinue: () -> Unit, o
     }
 }
 
+/**
+ * Барс на итоге урока: при любом исходе радуется (Cheer), и без ошибок, и с ошибками.
+ * Решение 2026-12-20: картинка MindBlown с паром из ушей выглядела злой, поэтому для урока без ошибок её не показываем.
+ */
+@Suppress("UNUSED_PARAMETER")
+internal fun resultMascotPose(graded: Int, mistakes: Int): MascotPose = MascotPose.Cheer
+
 private data class Quad<A, B, C, D>(val a: A, val b: B, val c: C, val d: D)
 
 @Composable
@@ -351,9 +358,7 @@ private fun ResultScreen(state: LessonUi.Finished, onReview: () -> Unit, onClose
         verticalArrangement = Arrangement.spacedBy(SignifyTheme.spacing.md),
     ) {
         Spacer(Modifier.height(SignifyTheme.spacing.md))
-        // Ни одной ошибки — барс в восторге; иначе просто радуется.
-        val perfect = r.graded > 0 && r.mistakes.isEmpty()
-        Mascot(if (perfect) MascotPose.MindBlown else MascotPose.Cheer, 200.dp)
+        Mascot(resultMascotPose(r.graded, r.mistakes.size), 200.dp)
         Text(
             when {
                 state.isReview -> stringResource(R.string.result_review_done)

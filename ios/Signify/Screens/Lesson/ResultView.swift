@@ -3,10 +3,10 @@ import SignifyData
 import SwiftUI
 
 extension MascotPose {
-    /// Барс на итоге урока, как ResultScreen на Android: ни одной ошибки в проверенных ответах — «в восторге»
-    /// (решение 2026-12-03), иначе радуется. Без проверенных ответов (только тренировка) хвалить «без ошибок» не за что.
-    static func forResult(graded: Int, mistakes: Int) -> MascotPose {
-        graded > 0 && mistakes == 0 ? .mindBlown : .cheer
+    /// Барс на итоге урока, как resultMascotPose на Android: при любом исходе радуется (Cheer), и без ошибок, и с ошибками.
+    /// Решение 2026-12-20: картинка mindBlown с паром из ушей выглядела злой, для урока без ошибок её не показываем.
+    static func forResult(graded _: Int, mistakes _: Int) -> MascotPose {
+        .cheer
     }
 }
 
