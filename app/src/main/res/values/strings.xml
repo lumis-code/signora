@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Signify</string>
+    <string name="app_name" translatable="false">Signify</string>
     <string name="home_balance_cd">Можно потратить %1$d XP. Открыть магазин</string>
     <string name="home_hello">Привет, %1$s!</string>
     <string name="home_friend">друг</string>

@@ -123,7 +123,7 @@ fun LessonScreen(
             initializer {
                 LessonViewModel(
                     lessonId, container.content, container.attemptLog,
-                    SignCheck(RecognizerProvider.create(appContext)), container.achievements,
+                    SignCheck(RecognizerProvider.create(appContext), RecognizerProvider::release), container.achievements,
                     savedState = createSavedStateHandle(),
                 )
             }
@@ -303,7 +303,7 @@ private fun Feedback(exercise: Exercise, grade: Grade, onContinue: () -> Unit, o
                 if (pose != null) Mascot(pose, 64.dp, Modifier.popIn(), animated = false)
             }
             if (exercise.graded && !grade.correct && !grade.skipped && grade.correctAnswer != null) {
-                Text(stringResource(R.string.fb_right_answer, grade.correctAnswer ?: ""), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.fb_right_answer, grade.correctAnswer), style = MaterialTheme.typography.titleMedium)
             }
             // Подсказка распознавателя после неудачи: что поправить («Руку почти не видно…»).
             if (!grade.correct && !grade.skipped) grade.hints.forEach { Text(it, style = MaterialTheme.typography.titleSmall) }

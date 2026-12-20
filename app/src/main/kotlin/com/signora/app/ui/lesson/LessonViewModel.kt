@@ -257,7 +257,7 @@ class LessonViewModel(
     }
 
     override fun onCleared() {
-        signCheck.stop()
+        signCheck.close()
     }
 
     private companion object {

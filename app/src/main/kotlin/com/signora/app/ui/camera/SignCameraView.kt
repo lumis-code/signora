@@ -30,10 +30,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -160,8 +158,12 @@ fun SignCameraView(
             if (s.error != null && s.error?.type == CameraState.ErrorType.CRITICAL) status = CameraStatus.Failed
         }
         previewView.previewStreamState.observe(lifecycleOwner, streamObserver)
+        // Экран ушёл раньше, чем CameraX успел подготовиться: камеру не привязываем,
+        // иначе она осталась бы включённой у Activity после ухода с задания.
+        var disposed = false
 
         providerFuture.addListener({
+            if (disposed) return@addListener
             runCatching {
                 val p = providerFuture.get().also { provider = it }
                 val selector = if (p.hasCamera(CameraSelector.DEFAULT_FRONT_CAMERA))
@@ -173,6 +175,7 @@ fun SignCameraView(
         }, ContextCompat.getMainExecutor(context))
 
         onDispose {
+            disposed = true
             previewView.previewStreamState.removeObserver(streamObserver)
             cameraStateSource?.removeObserver(cameraStateObserver)
             // Отвязываем только свои use case, чтобы не выключить камеру у других экранов.

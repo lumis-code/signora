@@ -14,7 +14,11 @@ import com.signora.recognition.SignResult
  * оценка качества жеста (например, отдельный SignAssessor), её результат добавится
  * в [CheckResult.criteria] здесь, а экраны не изменятся.
  */
-class SignCheck(private val recognizer: SignRecognizer) {
+class SignCheck(
+    private val recognizer: SignRecognizer,
+    /** Освобождает модели распознавателя, когда экран урока закрыт (см. [RecognizerProvider.release]). */
+    private val release: (SignRecognizer) -> Unit = {},
+) {
     /**
      * Подключена ли настоящая проверка жеста. Пока стоит заглушка FakeSignRecognizer,
      * приложение НЕ показывает результат «верно/неверно», а честно пишет,
@@ -23,6 +27,7 @@ class SignCheck(private val recognizer: SignRecognizer) {
     val aiConnected: Boolean = recognizer !is com.signora.recognition.FakeSignRecognizer
 
     @Volatile private var active = false
+    private var closed = false
 
     fun start(signId: String) {
         recognizer.start(signId)
@@ -41,6 +46,14 @@ class SignCheck(private val recognizer: SignRecognizer) {
     fun stop() {
         if (active) recognizer.stop()
         active = false
+    }
+
+    /** Урок закрыт: останавливаем проверку и освобождаем модели. Повторный вызов ничего не делает. */
+    fun close() {
+        stop()
+        if (closed) return
+        closed = true
+        release(recognizer)
     }
 
     companion object {

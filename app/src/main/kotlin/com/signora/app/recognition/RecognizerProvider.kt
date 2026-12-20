@@ -20,6 +20,14 @@ object RecognizerProvider {
     fun create(context: Context): SignRecognizer = MediaPipeSignRecognizer(context)
 
     /**
+     * Освободить модели распознавателя (MediaPipe и TFLite держат нативную память).
+     * Вызывается, когда экран урока закрыт: иначе каждый открытый урок оставлял модели в памяти.
+     */
+    fun release(recognizer: SignRecognizer) {
+        (recognizer as? MediaPipeSignRecognizer)?.close()
+    }
+
+    /**
      * Жесты, которые распознаватель реально проверяет (signId → класс модели: буква или слово).
      * Моделей несколько; если класс есть у двух, жест проверяет первая (как в распознавателе).
      * Для остальных проверку ИИ не включаем: распознаватель засчитал бы их без проверки.
