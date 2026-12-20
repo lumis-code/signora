@@ -8,7 +8,18 @@ final class SignifyDataTests: XCTestCase {
     override func setUpWithError() throws {
         tmp = FileManager.default.temporaryDirectory.appendingPathComponent("signify-tests-\(UUID().uuidString)")
     }
-    override func tearDownWithError() throws { try? FileManager.default.removeItem(at: tmp) }
+    /// Все файловые хранилища теста: в tearDown дожидаемся их фоновой записи, потом удаляем папку.
+    private var stores: [FileJournalStore] = []
+    override func tearDownWithError() throws {
+        stores.forEach { $0.flush() }
+        stores = []
+        try? FileManager.default.removeItem(at: tmp)
+    }
+    private func fileStore(_ url: URL) -> FileJournalStore {
+        let store = FileJournalStore(url: url)
+        stores.append(store)
+        return store
+    }
 
     /// 2026-12-03 10:00 по Уральску (UTC+5).
     private let t0: Int64 = 1_796_274_000_000
@@ -30,7 +41,7 @@ final class SignifyDataTests: XCTestCase {
     func testProgressSurvivesRestart() throws {
         let url = tmp.appendingPathComponent("journal.json")
         do {
-            let store = FileJournalStore(url: url)
+            let store = fileStore(url)
             let log = AttemptLog(store: store, clock: clock(t0))
             log.record(Attempt(timestampMs: t0, language: "rsl", lessonId: "alphabet-01", exerciseType: "recognize", signId: "letter_a", correct: false, score: nil, attemptNumber: 1))
             XCTAssertEqual(log.finishLesson(run("alphabet-01", at: t0, xp: 160)), ReplayXp.Award(xp: 160, kind: .first))
@@ -42,7 +53,7 @@ final class SignifyDataTests: XCTestCase {
             store.flush()
         }
         // «Перезапуск»: новый объект читает тот же файл.
-        let store = FileJournalStore(url: url)
+        let store = fileStore(url)
         let log = AttemptLog(store: store, clock: clock(t0))
         let summary = log.summary(language: "rsl", frozenDays: [])
         XCTAssertEqual(summary.totalXp, 160)
@@ -62,7 +73,7 @@ final class SignifyDataTests: XCTestCase {
         let url = tmp.appendingPathComponent("journal.json")
         try FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: true)
         try Data("не json".utf8).write(to: url)
-        let store = FileJournalStore(url: url)
+        let store = fileStore(url)
         XCTAssertTrue(store.runs().isEmpty)
         let names = try FileManager.default.contentsOfDirectory(atPath: tmp.path)
         XCTAssertTrue(names.contains { $0.hasPrefix("journal.json.broken-") }, "битый файл не удалён, а отложен")
@@ -79,7 +90,7 @@ final class SignifyDataTests: XCTestCase {
          "spends":[],"inventory":[],"equipped":[]}
         """
         try Data(json.utf8).write(to: url)
-        let store = FileJournalStore(url: url)
+        let store = fileStore(url)
         XCTAssertEqual(store.attempts().map(\.id), ["a1"])
         XCTAssertEqual(store.runs().map(\.id), ["r1"])
         XCTAssertTrue(store.achievements().isEmpty)
@@ -91,19 +102,19 @@ final class SignifyDataTests: XCTestCase {
     /// Запись в фоне не теряет изменений: 100 вставок подряд после flush видит новое хранилище из того же файла.
     func testManyQuickInsertsAreAllOnDiskAfterFlush() throws {
         let url = tmp.appendingPathComponent("journal.json")
-        let store = FileJournalStore(url: url)
+        let store = fileStore(url)
         for i in 0..<100 {
             store.insertAttempt(AttemptRecord(id: "a\(i)", timestampMs: t0 + Int64(i), language: "rsl", lessonId: "alphabet-01",
                                               exerciseType: "recognize", signId: "letter_a", correct: true, score: nil, attemptNumber: 1))
         }
         store.flush()
-        XCTAssertEqual(FileJournalStore(url: url).attempts().map(\.id), (0..<100).map { "a\($0)" })
+        XCTAssertEqual(fileStore(url).attempts().map(\.id), (0..<100).map { "a\($0)" })
     }
 
     /// Повторная отметка «увидел» ничего не меняет: файл не переписывается.
     func testNoticingTwiceDoesNotRewriteFile() throws {
         let url = tmp.appendingPathComponent("journal.json")
-        let store = FileJournalStore(url: url)
+        let store = fileStore(url)
         store.markAchievementsNoticed(["first_steps"])
         store.markFreezesNoticed()
         store.unequip(slot: "avatar_frame")
