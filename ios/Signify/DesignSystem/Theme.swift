@@ -101,6 +101,13 @@ enum MascotSize {
     static let heroCompact: CGFloat = 104
     /// Какую часть ширины барса текст карточки оставляет свободной справа (барс немного заходит на край).
     static let heroTextInset: CGFloat = 0.8
+    /// Барс на приветствии онбординга (в круге 280, как на Android) и он же при крупном шрифте.
+    static let welcome: CGFloat = 230
+    static let welcomeBackdrop: CGFloat = 280
+    static let welcomeCompact: CGFloat = 140
+    /// Барс у заголовка плана и на экране «Тест уровня появится позже».
+    static let plan: CGFloat = 110
+    static let placementLater: CGFloat = 180
 }
 
 /// Скругления (Shapes на Android).
@@ -210,6 +217,10 @@ enum MotionPreset: CaseIterable {
     case count
     /// Прокрутка к пояснениям ответа.
     case scroll
+    /// Шаг онбординга сменяется: новый въезжает сбоку, старый уезжает (250 мс, как на Android).
+    case step
+    /// Приветствие онбординга проявляется и поднимается (420 мс).
+    case intro
 
     /// Кривая: как на Android; при «Уменьшить движение» — спокойная, без пружин.
     func curve(reduceMotion: Bool) -> MotionCurve {
@@ -237,6 +248,8 @@ enum MotionPreset: CaseIterable {
         case .pageOut: Motion.easing(0.12)
         case .appear, .scroll: Motion.easing(Motion.standard)
         case .count: Motion.easing(Motion.slow * 2)
+        case .step: Motion.easing(Motion.step)
+        case .intro: Motion.easing(Motion.intro)
         }
     }
 }
@@ -248,6 +261,8 @@ enum Motion {
     /// Spring.DampingRatioMediumBouncy + StiffnessMedium.
     static let bouncy = MotionCurve.spring(response: Motion.response(stiffness: 1500), damping: 0.5)
     static let quick = 0.15, standard = 0.28, slow = 0.45
+    /// Смена шага онбординга (STEP_MS на Android) и появление приветствия.
+    static let step = 0.25, intro = 0.42
 
     /// Период плавания барса и пузыря «Старт!» туда и обратно (gentleFloat: 2 с в одну сторону).
     static let floatPeriod = 4.0
@@ -355,6 +370,16 @@ enum MotionTransition {
         let insertion: AnyTransition = reduceMotion ? .opacity : .opacity.combined(with: .offset(y: Spacing.lg))
         return .asymmetric(insertion: insertion.animation(MotionPreset.appear.animation(reduceMotion: reduceMotion)),
                            removal: .opacity.animation(MotionPreset.swapOut.animation(reduceMotion: reduceMotion)))
+    }
+
+    /// Шаг онбординга: вперёд — новый въезжает справа на треть ширины, старый уходит влево (назад — наоборот).
+    /// При «Уменьшить движение» — только смена прозрачности.
+    static func step(forward: Bool, distance: CGFloat, reduceMotion: Bool) -> AnyTransition {
+        let animation = MotionPreset.step.animation(reduceMotion: reduceMotion)
+        guard !reduceMotion else { return AnyTransition.opacity.animation(animation) }
+        let dir: CGFloat = forward ? 1 : -1
+        return .asymmetric(insertion: AnyTransition.offset(x: dir * distance / 3).combined(with: .opacity).animation(animation),
+                           removal: AnyTransition.offset(x: -dir * distance / 3).combined(with: .opacity).animation(animation))
     }
 
     /// Карточка диалога (анимацию даёт `.motion(.dialog, …)` у диалога).

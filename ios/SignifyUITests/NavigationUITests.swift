@@ -49,4 +49,27 @@ final class NavigationUITests: XCTestCase {
         let close = app.buttons["Leave the lesson"].firstMatch
         XCTAssertTrue(close.waitForExistence(timeout: 5), "урок открылся")
     }
+
+    /// Первый запуск (-route onboarding): онбординг с пропусками до плана, «Начать обучение» → вкладки.
+    func testFirstLaunchOnboardingToHome() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiPreview", "YES", "-locale", "en", "-theme", "light", "-route", "onboarding"]
+        app.launch()
+        XCTAssertFalse(app.tabBars.firstMatch.exists, "первый запуск — не главная")
+        func tap(_ button: String, thenSee title: String) {
+            let b = app.buttons[button].firstMatch
+            XCTAssertTrue(b.waitForExistence(timeout: 5), button)
+            b.tap()
+            XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 5), title)
+        }
+        tap("Get Started", thenSee: "Choose your app language")
+        tap("Next", thenSee: "What sign language would you like to learn?")
+        tap("Next", thenSee: "Why are you learning sign language?")
+        tap("Skip", thenSee: "How well do you know RSL?")
+        tap("Skip", thenSee: "How much time per day?")
+        tap("Next", thenSee: "Remind you to practice?")
+        tap("Skip", thenSee: "Your plan")
+        app.buttons["Start learning"].firstMatch.tap()
+        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 5), "после плана — главная")
+    }
 }

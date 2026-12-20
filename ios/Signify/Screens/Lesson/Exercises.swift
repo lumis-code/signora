@@ -63,7 +63,7 @@ private struct WatchLearnView: View {
 }
 
 /// Видео жеста → выбери значение.
-private struct RecognizeView: View {
+struct RecognizeView: View {
     let e: Exercise.Recognize; let mock: Bool; let revealed: Bool; let onAnswer: (Answer) -> Void
     @State private var picked: String?
     @EnvironmentObject private var env: AppEnvironment

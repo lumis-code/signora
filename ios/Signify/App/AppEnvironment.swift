@@ -30,6 +30,13 @@ final class AppEnvironment: ObservableObject {
     var previewLessonStop: LessonPreviewStop?
     /// Урок, открытый поверх вкладок.
     @Published var openLesson: LessonLaunch?
+    /// Первый запуск: вместо вкладок онбординг. После «Начать учиться» — false навсегда (флаг в профиле).
+    @Published private(set) var showsOnboarding: Bool
+    /// Онбординг живёт здесь, а не в экране: смена языка интерфейса пересоздаёт экраны (`.id(locale)`),
+    /// а ответы ученика и шаг должны остаться.
+    private(set) lazy var onboarding = OnboardingModel(flow: OnboardingFlow(content: content, profile: profile, clock: onboardingClock))
+    /// Часы онбординга (защита от двойного нажатия). В режиме просмотра идут на секунду за вызов.
+    var onboardingClock: () -> Int64 = { Int64(Date().timeIntervalSince1970 * 1000) }
 
     private let clock: AppClock
     private let journal: VersionedJournalStore
@@ -59,6 +66,8 @@ final class AppEnvironment: ObservableObject {
         economy = EconomyRepository(store: journal, clock: clock)
         achievements = AchievementRepository(store: journal, content: content, dailyGoalMinutes: { profileStore.profile.dailyGoal.minutes }, clock: clock)
         themeMode = profileStore.themeMode
+        // Кто учился до появления онбординга на iOS, сразу попадает на главную (флаг ставится в профиль).
+        showsOnboarding = profileStore.needsOnboarding(hasLearningHistory: !store.runs().isEmpty)
         profile = profileStore.profile
         // Первый запуск: язык телефона, если поддерживаем; у тех, кто уже учился, — русский (как на Android).
         let resolved = profileStore.appLocale ?? AppLocale.resolveFirstRun(systemTags: Locale.preferredLanguages,
@@ -120,6 +129,13 @@ final class AppEnvironment: ObservableObject {
     func markAchievementsNoticed(_ ids: [String]) { achievements.markNoticed(ids); changed() }
     func markFreezesNoticed() { economy.markFreezesNoticed(); changed() }
 
+    /// «Начать учиться» на плане: профиль с ответами онбординга сохраняется, дальше — главная.
+    /// Время напоминания (`profile.reminder`) остаётся в профиле для ежедневных уведомлений (задача В1).
+    func finishOnboarding() {
+        profile = onboarding.flow.finishedProfile()
+        showsOnboarding = false
+    }
+
     func lessonFlow(_ lessonId: String) -> LessonFlow {
         LessonFlow(lessonId: lessonId, content: content, log: attemptLog, achievements: achievements, aiConnected: aiCheckEnabled)
     }
@@ -133,6 +149,8 @@ extension AppEnvironment {
     /// `-route lesson:<id>` — начало урока, `-route exercise:<тип>` — первое задание этого типа (`Exercise.type`),
     /// `-route feedback:<тип>` — то же задание с неверным ответом (панель ошибки), `-route result` — итог урока.
     /// `-reduceMotion YES` — «Уменьшить движение» без смены настройки симулятора (Motion.forcedByPreview).
+    /// `-route onboarding` — первый запуск с начала онбординга; `-route onboarding:<шаг>` — сразу этот шаг
+    /// (`OnboardingStep.rawValue`, `placement_question` — первый вопрос теста уровня, `plan` — план после теста).
     /// `-seedLevels N` — пройти первые N уровней алфавита настоящим движком урока (как ученик), чтобы на экранах был прогресс.
     static func fromLaunchArguments() -> AppEnvironment {
         let defaults = UserDefaults.standard
@@ -145,16 +163,24 @@ extension AppEnvironment {
         let profiles = ProfileStore(kv: kv)
         profiles.themeMode = ThemeMode(rawValue: (defaults.string(forKey: "theme") ?? "system").uppercased()) ?? .system
         profiles.appLocale = AppLocale.byTag(defaults.string(forKey: "locale")) ?? .ru
-        profiles.edit { $0.onboardingCompleted = true }
+        let route = defaults.string(forKey: "route")
+        // -route onboarding… — первый запуск (онбординг), иначе онбординг уже пройден.
+        let onboardingStep = route.flatMap(OnboardingPreview.init(route:))
+        if onboardingStep == nil { profiles.edit { $0.onboardingCompleted = true } }
         let store = InMemoryJournalStore()
         let env = AppEnvironment(content: content, store: store, profileStore: profiles, recognizer: recognizer)
+        if let onboardingStep {
+            var t: Int64 = 1_700_000_000_000
+            env.onboardingClock = { t += 1000; return t }
+            onboardingStep.apply(to: env.onboarding.flow)
+        }
         let levels = defaults.integer(forKey: "seedLevels")
         if levels > 0, let course = content.course(language: "rsl") {
             let ids = course.modules.first { $0.id == ChapterGate.alphabetModule }?.lessons.prefix(levels).map(\.id) ?? []
             for id in ids { LessonFlow.playThrough(env.lessonFlow(id)) }
             env.achievements.markNoticed(env.achievements.unnoticed().map(\.id))
         }
-        env.initialRoute = defaults.string(forKey: "route")
+        env.initialRoute = route
         env.changed()
         return env
     }

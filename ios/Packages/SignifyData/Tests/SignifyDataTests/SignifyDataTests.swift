@@ -143,6 +143,29 @@ final class SignifyDataTests: XCTestCase {
         XCTAssertEqual(again.deviceId, again.deviceId)
     }
 
+    /// Первый запуск — онбординг; после «Начать учиться» (флаг и ответы в профиле) повторный запуск — главная.
+    func testOnboardingFlagSurvivesRestart() {
+        let kv = MemoryKeyValueStore()
+        let first = ProfileStore(kv: kv)
+        XCTAssertTrue(first.needsOnboarding(hasLearningHistory: false))
+        XCTAssertTrue(ProfileStore(kv: kv).needsOnboarding(hasLearningHistory: false), "не закончил онбординг — снова онбординг")
+        first.profile = UserProfile(goal: .communication, selfLevel: .basics, dailyGoal: .intense, reminder: ReminderTime(hour: 19, minute: 0),
+                                    placement: PlacementResult(startModuleId: "alphabet", startLessonId: "alphabet-level-03", correct: 1, total: 3, takenAtMs: 5),
+                                    onboardingCompleted: true)
+        let again = ProfileStore(kv: kv)
+        XCTAssertFalse(again.needsOnboarding(hasLearningHistory: false))
+        XCTAssertEqual(again.profile.reminder, ReminderTime(hour: 19, minute: 0), "время напоминания сохранено (для задачи В1)")
+        XCTAssertEqual(again.profile.placement?.startLessonId, "alphabet-level-03")
+    }
+
+    /// Крайний случай: учился на iOS до появления онбординга — онбординг не показываем, флаг ставим сразу.
+    func testExistingLearnerSkipsOnboarding() {
+        let kv = MemoryKeyValueStore()
+        XCTAssertFalse(ProfileStore(kv: kv).needsOnboarding(hasLearningHistory: true))
+        XCTAssertTrue(ProfileStore(kv: kv).profile.onboardingCompleted)
+        XCTAssertFalse(ProfileStore(kv: kv).needsOnboarding(hasLearningHistory: false))
+    }
+
     func testWeakSignsOrder() {
         func a(_ s: String, _ ok: Bool) -> AttemptRecord {
             AttemptRecord(id: UUID().uuidString, timestampMs: 0, language: "rsl", lessonId: "l", exerciseType: "recognize", signId: s, correct: ok, score: nil, attemptNumber: 1)

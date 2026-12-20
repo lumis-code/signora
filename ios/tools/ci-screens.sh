@@ -5,8 +5,8 @@
 # «Устройство · экран · тема · язык».
 #
 # Использование: ci-screens.sh path/to/Signify.app [basic|full]
-#   full (по умолчанию, ~15 мин, 108 снимков): все экраны на каждом устройстве и 3 снимка с «Уменьшить движение»;
-#   basic (7,5 мин, 52 снимка): все экраны и задания на iPhone 16 Pro, на остальных размерах — главные экраны.
+#   full (по умолчанию, ~16 мин, 114 снимков): все экраны на каждом устройстве и 3 снимка с «Уменьшить движение»;
+#   basic (~8 мин, 58 снимков): все экраны и задания на iPhone 16 Pro, на остальных размерах — главные экраны.
 set -u
 APP="$1"
 MODE="${2:-full}"
@@ -21,6 +21,8 @@ SCREENS="home course chapter level shop achievements progress settings result"
 LESSON="exercise:letter_intro exercise:recognize exercise:choose_sign exercise:practice exercise:match_pairs
 exercise:true_false exercise:quick_round exercise:word_intro feedback:recognize"
 ALL="$SCREENS $LESSON demo"
+# Онбординг (А5): приветствие, вопрос теста уровня и план — на SE с крупным шрифтом и Pro Max (6 снимков, ~45 с).
+ONB="onboarding:welcome onboarding:placement_question onboarding:plan"
 
 udid_of() {
   xcrun simctl list devices available -j | python3 -c "
@@ -109,22 +111,23 @@ REDUCED="home,light,ru,reduce feedback:recognize,light,ru,reduce result,light,ru
 if [ "$MODE" = full ]; then
   echo "Режим full: все экраны на каждом устройстве"
   # shellcheck disable=SC2086
-  run_se $ALL -- $ALL
+  run_se $ALL -- $ALL $ONB
   # shellcheck disable=SC2086
   run_device "iPhone 16" 393pt p16 $ALL
   # shellcheck disable=SC2086
   run_device "iPhone 16 Pro" 402pt p16pro $ALL $THEMES $REDUCED
   # shellcheck disable=SC2086
-  run_device "iPhone 16 Pro Max" 440pt max $ALL
+  run_device "iPhone 16 Pro Max" 440pt max $ALL $ONB
 else
   echo "Режим basic: все экраны на iPhone 16 Pro, главные на остальных (полный набор — режим full)"
   # shellcheck disable=SC2086
   run_se home course exercise:recognize feedback:recognize result shop -- \
-    home course exercise:letter_intro exercise:match_pairs feedback:recognize result shop settings
+    home course exercise:letter_intro exercise:match_pairs feedback:recognize result shop settings $ONB
   run_device "iPhone 16" 393pt p16 home course exercise:true_false result
   # shellcheck disable=SC2086
   run_device "iPhone 16 Pro" 402pt p16pro $ALL $THEMES
-  run_device "iPhone 16 Pro Max" 440pt max home course exercise:quick_round result progress
+  # shellcheck disable=SC2086
+  run_device "iPhone 16 Pro Max" 440pt max home course exercise:quick_round result progress $ONB
 fi
 echo "Скриншоты: $(( ($(date +%s) - START) / 60 )) мин"
 exit 0

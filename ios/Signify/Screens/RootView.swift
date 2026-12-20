@@ -12,9 +12,27 @@ enum Route: Hashable {
 
 enum Tab: Hashable { case home, course, progress, settings }
 
-/// Корень: четыре вкладки, как на Android (Главная, Курс, Прогресс, Настройки).
-/// Переходы — нативные iOS (стек навигации со свайпом назад); на вложенных экранах вкладки скрыты, как на Android.
+/// Корень: первый запуск — онбординг, дальше — вкладки (startDestination в SignoraNavHost на Android).
 struct RootView: View {
+    @EnvironmentObject private var env: AppEnvironment
+    @Environment(\.signifyReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ZStack {
+            if env.showsOnboarding {
+                OnboardingScreen(model: env.onboarding)
+                    .transition(MotionTransition.appear(reduceMotion: reduceMotion))
+            } else {
+                MainTabs()
+                    .transition(MotionTransition.appear(reduceMotion: reduceMotion))
+            }
+        }
+    }
+}
+
+/// Четыре вкладки, как на Android (Главная, Курс, Прогресс, Настройки).
+/// Переходы — нативные iOS (стек навигации со свайпом назад); на вложенных экранах вкладки скрыты, как на Android.
+private struct MainTabs: View {
     @EnvironmentObject private var env: AppEnvironment
     @State private var tab: Tab = .home
     @State private var homePath: [Route] = []

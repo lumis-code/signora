@@ -41,6 +41,18 @@ public final class ProfileStore {
 
     public func edit(_ change: (inout UserProfile) -> Void) { var p = profile; change(&p); profile = p }
 
+    /// Открыть ли при запуске онбординг (первый запуск). Повторный запуск — сразу главная.
+    /// Кто уже учился на iOS до появления онбординга (`hasLearningHistory`: в журнале есть уроки),
+    /// его не проходит: флаг ставится сразу, как после «Начать учиться».
+    public func needsOnboarding(hasLearningHistory: Bool) -> Bool {
+        if profile.onboardingCompleted { return false }
+        if hasLearningHistory {
+            edit { $0.onboardingCompleted = true }
+            return false
+        }
+        return true
+    }
+
     public var themeMode: ThemeMode {
         get { kv.string(forKey: Self.themeKey).flatMap(ThemeMode.init(rawValue:)) ?? .system }
         set { kv.set(newValue.rawValue, forKey: Self.themeKey) }

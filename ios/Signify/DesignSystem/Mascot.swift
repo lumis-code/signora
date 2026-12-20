@@ -105,6 +105,16 @@ struct BrandLogo: View {
     }
 }
 
+/// Надпись Signify без плитки (BrandWordmark на Android): приветствие онбординга.
+struct BrandWordmark: View {
+    var height: CGFloat = 48
+    var body: some View {
+        Image(uiImage: UIImage(named: "brand_wordmark") ?? UIImage()).resizable().interpolation(.high).scaledToFit()
+            .frame(width: height * 412 / 150, height: height)
+            .accessibilityLabel("Signify")
+    }
+}
+
 /// Три состояния экрана с данными: загрузка, ошибка, пусто (States.kt).
 struct LoadingView: View {
     @EnvironmentObject private var env: AppEnvironment

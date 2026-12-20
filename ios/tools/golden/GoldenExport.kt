@@ -21,6 +21,7 @@ import com.signora.app.domain.plan.PlanGenerator
 import com.signora.app.domain.profile.DailyGoal
 import com.signora.app.domain.profile.LearningGoal
 import com.signora.app.domain.profile.PlacementResult
+import com.signora.app.domain.profile.SelfLevel
 import com.signora.app.domain.profile.UserProfile
 import com.signora.app.domain.progress.LessonRun
 import com.signora.app.domain.progress.ProgressMath
@@ -309,6 +310,42 @@ fun rules(course: Course, real: List<Lesson>, vocab: List<VocabularyChapter>, co
             for (ch in answers) { val it = t.current ?: break; t.answer(if (ch == 'c') it.exercise.answer else "?") }
             val r = t.result(5)
             add(buildJsonObject { put("answers", answers); put("items", arr(t.items.map { it.lessonId })); put("module", r.startModuleId); put("lesson", s(r.startLessonId)); put("correct", r.correct); put("total", r.total) })
+        }
+    }
+    // Онбординг нового ученика (как OnboardingViewModel): тест уровня из уроков курса до конца
+    // (ответы по кругу из шаблона: c — верно, w — неверно), потом план без пройденных уроков.
+    // Доступные уроки — как AssetContentRepository.availableLessonIds (файлы уроков, уровни
+    // с материалом или распознаванием, уровни глав из слов).
+    fun names(dir: String) = File(repo, dir).list().orEmpty().filter { it.endsWith(".json") }.map { it.removeSuffix(".json") }
+    val signs = LetterMaterials.index(real).keys + coverage
+    val onboardingAvailable = (names("content/lessons") + names("app/src/main/assets/mock/lessons")).toSet() +
+        course.modules.flatMap { it.lessons }.filter { l -> l.letters.isNotEmpty() && l.letters.any { it.signId in signs } }.map { it.id } +
+        vocab.flatMap { v -> v.levels.map { it.id } }
+    put("onboardingAvailable", arr(onboardingAvailable.sorted()))
+    putJsonArray("onboarding") {
+        val courseLessons = course.modules.flatMap { it.lessons }.mapNotNull { lesson(it.id, coverage) }
+        var n = 0
+        for (answers in listOf(null, "c", "w", "cw", "ccw", "wcc", "cccww")) for (goal in listOf<LearningGoal?>(null) + LearningGoal.entries) {
+            val daily = DailyGoal.entries[n++ % DailyGoal.entries.size]
+            var placement: PlacementResult? = null
+            var items = emptyList<String>()
+            if (answers != null) {
+                val t = PlacementTest(course, courseLessons)
+                items = t.items.map { it.lessonId }
+                var k = 0
+                while (!t.isFinished) { val it = t.current!!; t.answer(if (answers[k++ % answers.length] == 'c') it.exercise.answer else "?") }
+                placement = t.result(42)
+            }
+            val profile = UserProfile(goal = goal, selfLevel = if (answers == null) SelfLevel.NEW else SelfLevel.BASICS, dailyGoal = daily, placement = placement)
+            val plan = PlanGenerator.build(profile, course, onboardingAvailable, emptySet())
+            add(buildJsonObject {
+                put("answers", s(answers)); put("goal", s(goal?.name)); put("daily", daily.name); put("items", arr(items))
+                put("placement", if (placement == null) JsonNull else buildJsonObject {
+                    put("module", placement.startModuleId); put("lesson", s(placement.startLessonId)); put("correct", placement.correct); put("total", placement.total)
+                })
+                put("next", s(plan.nextLessonId)); put("start", plan.startModule.id); put("perDay", plan.lessonsPerDay)
+                put("focus", arr(plan.focusModules.map { it.id }))
+            })
         }
     }
 }
