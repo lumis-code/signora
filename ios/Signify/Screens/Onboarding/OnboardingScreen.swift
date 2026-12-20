@@ -67,16 +67,20 @@ struct OnboardingScreen: View {
                 }
             }
         case .reminder:
-            // Только выбор времени: оно сохраняется в профиль. Сами уведомления — задача В1.
+            // Как Android: выбрали время — спрашиваем разрешение на уведомления. Напоминание ставится в конце онбординга.
             OnboardingStepScaffold(title: env.strings("onb_reminder_title"), subtitle: env.strings("onb_reminder_sub"),
                                    canContinue: true, onContinue: model.next) {
                 ForEach(OnboardingFlow.reminderTimes, id: \.self) { time in
                     OptionCard(title: time.label, systemImage: "clock", state: flow.profile.reminder == time ? .selected : .idle) {
                         flow.selectReminder(time)
+                        env.askReminderPermission()
                     }
                 }
                 OptionCard(title: env.strings("onb_no_reminder"), systemImage: "bell.slash.fill",
                            state: flow.profile.reminder == nil ? .selected : .idle) { flow.selectReminder(nil) }
+                if flow.profile.reminder != nil, env.reminderPermission == .denied {
+                    ReminderBlockedNote()
+                }
             }
         case .placement:
             PlacementStep(model: model)

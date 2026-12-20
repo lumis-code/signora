@@ -18,9 +18,18 @@ final class AppEnvironment: ObservableObject {
     /// false, пока нет настоящего распознавателя: камера в уроке = тренировка без проверки ИИ.
     let aiCheckEnabled: Bool
     let strings: L10n
+    /// Ежедневное напоминание (порт Reminders.kt): локальные уведомления, время из `profile.reminder`.
+    let reminders: Reminders
 
     @Published var themeMode: ThemeMode { didSet { profileStore.themeMode = themeMode } }
-    @Published var locale: AppLocale { didSet { profileStore.appLocale = locale; strings.locale = locale } }
+    @Published var locale: AppLocale {
+        didSet {
+            profileStore.appLocale = locale
+            strings.locale = locale
+            // Тексты уже поставленных напоминаний — на новом языке.
+            rescheduleReminders()
+        }
+    }
     @Published var profile: UserProfile { didSet { profileStore.profile = profile; changed() } }
     /// Растёт после каждой записи в журнал: экраны, которые читают данные через методы ниже, перерисовываются.
     @Published private(set) var revision = 0
@@ -29,7 +38,12 @@ final class AppEnvironment: ObservableObject {
     /// Режим просмотра: где остановить урок, который откроется первым (-route exercise:…, feedback:…, result).
     var previewLessonStop: LessonPreviewStop?
     /// Урок, открытый поверх вкладок.
-    @Published var openLesson: LessonLaunch?
+    @Published var openLesson: LessonLaunch? {
+        // Урок закрыт: если он пройден сегодня, сегодняшнее напоминание снимается.
+        didSet { if openLesson == nil, oldValue != nil { rescheduleReminders() } }
+    }
+    /// Разрешение на уведомления: при отказе экраны показывают подсказку, как включить в настройках iPhone.
+    @Published private(set) var reminderPermission: ReminderPermission = .notAsked
     /// Первый запуск: вместо вкладок онбординг. После «Начать учиться» — false навсегда (флаг в профиле).
     @Published private(set) var showsOnboarding: Bool
     /// Онбординг живёт здесь, а не в экране: смена языка интерфейса пересоздаёт экраны (`.id(locale)`),
@@ -51,7 +65,8 @@ final class AppEnvironment: ObservableObject {
     /// Собранные уроки для экрана уровня (контент в бандле не меняется, поэтому кеш без ключа версии).
     private var lessonInfoCache = [String: Lesson?]()
 
-    init(content: ContentLibrary, store: JournalStore, profileStore: ProfileStore, recognizer: SignRecognizer, clock: AppClock = .system) {
+    init(content: ContentLibrary, store: JournalStore, profileStore: ProfileStore, recognizer: SignRecognizer, clock: AppClock = .system,
+         reminderNotifier: ReminderNotifier = MemoryReminderNotifier()) {
         self.content = content
         // Все записи идут через счётчик версий: по нему кеш данных экранов узнаёт об изменениях.
         let journal = VersionedJournalStore(store)
@@ -65,6 +80,7 @@ final class AppEnvironment: ObservableObject {
         attemptLog = AttemptLog(store: journal, clock: clock)
         economy = EconomyRepository(store: journal, clock: clock)
         achievements = AchievementRepository(store: journal, content: content, dailyGoalMinutes: { profileStore.profile.dailyGoal.minutes }, clock: clock)
+        reminders = Reminders(notifier: reminderNotifier, store: journal, clock: clock)
         themeMode = profileStore.themeMode
         // Кто учился до появления онбординга на iOS, сразу попадает на главную (флаг ставится в профиль).
         showsOnboarding = profileStore.needsOnboarding(hasLearningHistory: !store.runs().isEmpty)
@@ -84,7 +100,7 @@ final class AppEnvironment: ObservableObject {
         let coverage = RecognizerProvider.coverage(resources: resources)
         let content = ContentLibrary(source: DirectoryContentSource(bundleResources: resources), recognizable: { coverage })
         return AppEnvironment(content: content, store: StorageProvider.journalStore(), profileStore: ProfileStore(kv: UserDefaults.standard),
-                              recognizer: recognizer)
+                              recognizer: recognizer, reminderNotifier: SystemReminderNotifier())
     }
 
     /// Сообщить экранам, что данные изменились.
@@ -130,10 +146,40 @@ final class AppEnvironment: ObservableObject {
     func markFreezesNoticed() { economy.markFreezesNoticed(); changed() }
 
     /// «Начать учиться» на плане: профиль с ответами онбординга сохраняется, дальше — главная.
-    /// Время напоминания (`profile.reminder`) остаётся в профиле для ежедневных уведомлений (задача В1).
+    /// Напоминание ставится на время из онбординга (как OnboardingViewModel на Android).
     func finishOnboarding() {
         profile = onboarding.flow.finishedProfile()
         showsOnboarding = false
+        rescheduleReminders()
+    }
+
+    // MARK: напоминания
+
+    /// Ученик выбрал время напоминания (nil — «Без напоминаний»). Разрешение на уведомления спрашивается
+    /// здесь, а не при первом запуске. Время сохраняется и при отказе: включит в настройках iPhone — заработает.
+    func setReminder(_ time: ReminderTime?) {
+        profile.reminder = time
+        Task { @MainActor in
+            if time != nil { reminderPermission = await reminders.enable() }
+            await applyReminders()
+        }
+    }
+
+    /// Шаг онбординга «Напоминание»: выбрали время — спросить разрешение. Поставится в конце онбординга.
+    func askReminderPermission() {
+        Task { @MainActor in reminderPermission = await reminders.enable() }
+    }
+
+    /// Перепланировать: после урока, при открытии приложения и уходе из него, при смене языка.
+    /// Онбординг ещё идёт — ничего не ставим (время в профиле появится в конце).
+    func rescheduleReminders() {
+        Task { @MainActor in await applyReminders() }
+    }
+
+    @MainActor private func applyReminders() async {
+        let time = showsOnboarding ? nil : profile.reminder
+        let l10n = strings
+        reminderPermission = await reminders.schedule(time: time, title: l10n("reminder_title")) { l10n($0.rawValue) }
     }
 
     func lessonFlow(_ lessonId: String) -> LessonFlow {
@@ -168,7 +214,9 @@ extension AppEnvironment {
         let onboardingStep = route.flatMap(OnboardingPreview.init(route:))
         if onboardingStep == nil { profiles.edit { $0.onboardingCompleted = true } }
         let store = InMemoryJournalStore()
-        let env = AppEnvironment(content: content, store: store, profileStore: profiles, recognizer: recognizer)
+        // Уведомления в памяти: без системного вопроса и настоящих напоминаний на симуляторе.
+        let env = AppEnvironment(content: content, store: store, profileStore: profiles, recognizer: recognizer,
+                                 reminderNotifier: MemoryReminderNotifier(permission: .allowed))
         if let onboardingStep {
             var t: Int64 = 1_700_000_000_000
             env.onboardingClock = { t += 1000; return t }

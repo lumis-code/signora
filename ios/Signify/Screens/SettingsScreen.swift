@@ -1,6 +1,7 @@
 import SignifyCore
 import SignifyData
 import SwiftUI
+import UIKit
 
 // Порт ui/settings/SettingsScreen.kt.
 // Аккаунт: регистрации и входа на iOS нет (по решению Ассема), поэтому только «Гость» и пояснение,
@@ -41,6 +42,19 @@ struct SettingsScreen: View {
                 ForEach(DailyGoal.allCases, id: \.self) { g in
                     OptionCard(title: env.strings("daily_\(g.rawValue.lowercased())"), systemImage: "clock",
                                state: g == env.profile.dailyGoal ? .selected : .idle) { env.profile.dailyGoal = g }
+                }
+
+                // Ежедневное напоминание: те же варианты, что в онбординге. Разрешение спрашивается при выборе времени.
+                SettingsSection(title: env.strings("onb_reminder"))
+                ForEach(OnboardingFlow.reminderTimes, id: \.self) { time in
+                    OptionCard(title: time.label, systemImage: "bell.fill", state: env.profile.reminder == time ? .selected : .idle) {
+                        env.setReminder(time)
+                    }
+                }
+                OptionCard(title: env.strings("onb_no_reminder"), systemImage: "bell.slash.fill",
+                           state: env.profile.reminder == nil ? .selected : .idle) { env.setReminder(nil) }
+                if env.profile.reminder != nil, env.reminderPermission == .denied {
+                    ReminderBlockedNote()
                 }
 
                 SettingsSection(title: env.strings("settings_account"))
@@ -110,6 +124,25 @@ private struct SettingsSection: View {
         Text(title).font(SignifyFont.titleMedium()).foregroundStyle(SignifyColor.onSurfaceVariant)
             .padding(.top, Spacing.md).padding(.bottom, 2)
             .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// Уведомления запрещены: сонный барс и как включить в настройках iPhone. Время напоминания при этом сохранено.
+struct ReminderBlockedNote: View {
+    @EnvironmentObject private var env: AppEnvironment
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        SignifyCard {
+            HStack(alignment: .top, spacing: Spacing.sm) {
+                Mascot(.sleepy, size: 64, animated: false)
+                Text(env.strings("reminder_blocked")).font(SignifyFont.bodyLarge()).paragraph()
+            }
+            SecondaryButton(env.strings("camera_open_settings")) {
+                if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+            }
+            .padding(.top, Spacing.sm)
+        }
     }
 }
 

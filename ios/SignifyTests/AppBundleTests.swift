@@ -1,5 +1,6 @@
 import XCTest
 import CoreVideo
+import ImageIO
 import RecognitionAPI
 import SignifyCore
 @testable import Signify
@@ -30,6 +31,18 @@ final class AppBundleTests: XCTestCase {
     func testMascotImagesAndFont() {
         for pose in MascotPose.allCases { XCTAssertNotNil(UIImage(named: pose.rawValue), pose.rawValue) }
         XCTAssertNotNil(UIFont(name: "Nunito", size: 17) ?? UIFont.fontNames(forFamilyName: "Nunito").first.flatMap { UIFont(name: $0, size: 17) }, "шрифт Nunito")
+    }
+
+    /// Иконка (В2): 1024×1024 без прозрачности (App Store не принимает альфу; углы iOS скругляет сама).
+    /// Файл каталога ассетов читается из исходников: тест идёт на том же Mac, где собирается приложение.
+    func testAppIconIsOpaque1024() throws {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Signify/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png")
+        let source = try XCTUnwrap(CGImageSourceCreateWithURL(url as CFURL, nil), url.path)
+        let image = try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil))
+        XCTAssertEqual(image.width, 1024)
+        XCTAssertEqual(image.height, 1024)
+        XCTAssertTrue([CGImageAlphaInfo.none, .noneSkipFirst, .noneSkipLast].contains(image.alphaInfo), "без альфа-канала")
     }
 
     /// Уроки по моделям букв и слов (как Android); проверка ИИ включена флагом RecognizerProvider.useRealRecognizer.
