@@ -421,17 +421,26 @@ python -m ml.train.compare_words $W --model words_v1=recognition/src/main/assets
 `train`), `--exclude-users` (не брать совсем), `--init-from` (веса предобученной модели). `ensemble.py` тоже понимает
 `--label-map` и `--test-users`.
 
-**Предобучение на всём Slovo — не сделано, точки ещё считаются.** Запущено 2026-12-20 в 18:30 в фоне
+**Предобучение на всём Slovo — Б10**, точки считались в фоне с 2026-12-20 18:30
 (6 процессов `--shard K/6`, логи `ml/runs/b8/extract-full-*.log`, готовые видео пропускаются, поэтому можно
 прервать и перезапустить той же командой). Предобучение на Bukva уже дало +10 п.п., на Slovo (те же слова-жесты,
-1000 классов) ожидаем не меньше, но у Алихана (2026-12-03) предобучение на Slovo без ансамбля точность не подняло — проверить. Когда досчитаются — предобучить на Bukva + Slovo
-без тестовых людей и дообучить так же:
+1000 классов) ожидаем не меньше, но у Алихана (2026-12-03) предобучение на Slovo без ансамбля точность не подняло — проверить.
+
+Разметка предобучения — Bukva + весь Slovo **без 30 человек теста слов** (`--exclude-users`; `pretrain-annotations`
+и пайплайн падают, если в разметке остался кто-то из них): 16 735 видео, 1001 класс (1000 жестов Slovo, буквы Bukva
+слиты с одноимёнными метками Slovo, `no_event` оставлен — он есть и в модели слов), от 8 видео на класс.
+Убрано 7 209 видео людей теста. Пайплайн `ml/train/pretrain_pipeline.py` делает всё по порядку: предобучение
+(`<prefix>-pre`), дообучение на 13 словах для каждого зерна (`--init-from`, `<prefix>-ls-sN`), ансамбль
+(`<prefix>-best`, порог по `--max-pair-false-accept 0.4`, как у `b8-best`), `compare_words` против `b8-best`
+и вывод по критерию плана. Видео без `.npy` обучение пропускает (пробный прогон шёл на половине Slovo).
+Готовые шаги пропускаются, логи — `<prefix>-<шаг>.log`.
 
 ```bash
 python -m ml.datasets.slovo_words pretrain-annotations ml/data/raw/bukva/annotations.tsv \
-    ml/data/raw/slovo/annotations.csv --out ml/runs/b8/pretrain_annotations.tsv   # все видео в обучение
-python -m ml.train.train --landmarks ml/data/landmarks --annotations ml/runs/b8/pretrain_annotations.tsv \
-    --exclude-users ml/runs/b8/words_v1_test_users.json --arch v2 --pose-dropout 0.3 --epochs 40 --out ml/runs/b8-pre-slovo
+    ml/data/raw/slovo/annotations.csv --exclude-users ml/runs/b8/words_v1_test_users.json \
+    --out ml/runs/b10/pretrain_annotations.tsv
+python -m ml.train.pretrain_pipeline --prefix ml/runs/b10 --pre-epochs 100 --width 128 --seeds 1 2
+python -m ml.train.pretrain_pipeline --dry-run          # только показать команды
 ```
 
 ## Б9 буквы Bukva + Slovo (2026-12-20, ноутбук)

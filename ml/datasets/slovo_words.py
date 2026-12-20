@@ -12,9 +12,9 @@ sign_id — signId урока. Карту можно передать в train.p
     # люди, которых не видела words_v1 (её тест), см. words_v1_test_users
     python -m ml.datasets.slovo_words words-v1-test-users --slovo ml/data/raw/slovo/annotations.csv \
         --bukva ml/data/raw/bukva/annotations.tsv --landmarks ml/data/landmarks --out test_users.json
-    # Bukva + Slovo в одну разметку для предобучения
+    # Bukva + Slovo в одну разметку для предобучения (без людей теста слов)
     python -m ml.datasets.slovo_words pretrain-annotations ml/data/raw/bukva/annotations.tsv \
-        ml/data/raw/slovo/annotations.csv --out pretrain.tsv
+        ml/data/raw/slovo/annotations.csv --exclude-users test_users.json --out pretrain.tsv
 """
 
 from __future__ import annotations
@@ -128,6 +128,19 @@ def pretrain_rows(*datasets: list[dict]) -> list[dict]:
     return out
 
 
+def without_users(rows: list[dict], users) -> list[dict]:
+    """Строки разметки без видео этих людей (например, теста слов: их не должна видеть и модель предобучения)."""
+    users = set(users)
+    return [r for r in rows if r.get("user_id", "") not in users]
+
+
+def check_no_users(rows: list[dict], users) -> None:
+    """ValueError, если в разметке есть видео кого-то из users (защита от утечки теста в обучение)."""
+    leaked = sorted({r.get("user_id", "") for r in rows} & set(users))
+    if leaked:
+        raise ValueError(f"в разметке есть люди теста ({len(leaked)}): {', '.join(leaked[:5])}")
+
+
 def main(argv: Optional[list[str]] = None) -> int:
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
@@ -145,6 +158,8 @@ def main(argv: Optional[list[str]] = None) -> int:
     p_test.add_argument("--out", type=Path, required=True)
     p_pre = sub.add_parser("pretrain-annotations", help="Bukva + Slovo в одну разметку для предобучения")
     p_pre.add_argument("annotations", type=Path, nargs="+")
+    p_pre.add_argument("--exclude-users", type=Path, default=None,
+                       help="JSON со списком user_id: их видео не брать (люди теста слов)")
     p_pre.add_argument("--out", type=Path, required=True)
     args = parser.parse_args(argv)
 
@@ -155,11 +170,17 @@ def main(argv: Optional[list[str]] = None) -> int:
         return 0
     if args.cmd == "pretrain-annotations":
         rows = pretrain_rows(*(read_rows(a) for a in args.annotations))
+        if args.exclude_users:
+            test_users = json.loads(args.exclude_users.read_text(encoding="utf-8"))
+            before = len(rows)
+            rows = without_users(rows, test_users)
+            check_no_users(rows, test_users)
+            print(f"Без {len(test_users)} человек из {args.exclude_users}: убрано {before - len(rows)} видео")
         with args.out.open("w", encoding="utf-8", newline="") as f:
             writer = csv.DictWriter(f, fieldnames=["attachment_id", "text", "user_id", "train"], delimiter="\t")
             writer.writeheader()
             writer.writerows(rows)
-        print(f"{len(rows)} видео -> {args.out}")
+        print(f"{len(rows)} видео, {len({r['text'] for r in rows})} классов -> {args.out}")
         return 0
     files = {p.stem: p for p in args.landmarks.rglob("*.npy")}
     users = words_v1_test_users(read_rows(args.slovo), read_rows(args.bukva), files)
