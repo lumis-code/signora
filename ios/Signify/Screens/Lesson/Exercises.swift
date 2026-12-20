@@ -8,6 +8,8 @@ import SwiftUI
 struct ExerciseContent: View {
     let state: LessonFlow.Playing
     let flow: LessonFlow
+    /// Камера урока (одна на урок, Н4).
+    let camera: CameraModel
 
     var body: some View {
         let revealed = state.grade != nil
@@ -20,7 +22,7 @@ struct ExerciseContent: View {
         case .letterIntro(let e): LetterIntroView(e: e) { flow.answer(.acknowledge) }
         case .wordIntro(let e): WordIntroView(e: e) { flow.answer(.acknowledge) }
         case .materialPending(let e): MaterialPendingView(e: e) { flow.answer(.acknowledge) }
-        case .practice(let e): PracticeView(e: e, mock: mock, revealed: revealed, checking: state.checking, aiCheck: state.aiCheck, flow: flow)
+        case .practice(let e): PracticeView(e: e, mock: mock, revealed: revealed, checking: state.checking, aiCheck: state.aiCheck, flow: flow, camera: camera)
         case .conversation(let e): ConversationView(e: e, mock: mock, revealed: revealed, onAnswer: flow.answer)
         case .matchPairs(let e): MatchPairsView(e: e, mock: mock, revealed: revealed, onAnswer: flow.answer)
         case .trueFalse(let e): TrueFalseView(e: e, mock: mock, revealed: revealed, onAnswer: flow.answer)
@@ -141,7 +143,8 @@ private struct RecallView: View {
 private struct PracticeView: View {
     let e: Exercise.Practice; let mock: Bool; let revealed: Bool; let checking: Bool; let aiCheck: Bool
     let flow: LessonFlow
-    @StateObject private var camera = CameraModel()
+    /// Камера урока: создаёт и выключает её LessonScreen, кадры в SignCheck подключены там же.
+    @ObservedObject var camera: CameraModel
     @EnvironmentObject private var env: AppEnvironment
 
     var body: some View {
@@ -159,7 +162,7 @@ private struct PracticeView: View {
             if let hint = e.hint { Text(hint).foregroundStyle(SignifyColor.onSurfaceVariant).paragraph().frame(maxWidth: .infinity, alignment: .leading) }
             if e.word { GestureVideoArea(video: e.video == "placeholder" ? nil : e.video, label: e.target ?? "", height: 120) }
             else { SignVideo(video: e.video, label: e.signId, mock: mock, height: 120) }
-            // Камера на своём месте. Кадры → camera.onFrame → SignCheck → распознаватель Алихана.
+            // Камера на своём месте. Кадры → camera.onFrame (LessonScreen) → SignCheck → распознаватель Алихана.
             SignCameraView(camera: camera, onSkip: revealed ? nil : flow.skipCheck)
             if !revealed && !aiCheck && !e.selfPractice {
                 // Проверки нет, а засчитать «сам» нечего: честно говорим и идём дальше без XP.
@@ -191,15 +194,7 @@ private struct PracticeView: View {
             }
         }
         .onChange(of: checking) { now in now ? env.signCheck.start(e.signId) : env.signCheck.stop() }
-        .onAppear {
-            // Кадры камеры всегда идут в SignCheck, но он их берёт только во время проверки («Я готов»).
-            let check = env.signCheck
-            camera.onFrame = { [weak flow] pixels, ts in
-                guard let result = check.onFrame(pixels, timestampMs: ts) else { return }
-                DispatchQueue.main.async { flow?.cameraResult(result) }
-            }
-            if checking { check.start(e.signId) }
-        }
+        .onAppear { if checking { env.signCheck.start(e.signId) } }
         .onDisappear(perform: env.signCheck.stop)
     }
 }

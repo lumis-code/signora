@@ -21,6 +21,14 @@ public enum RecognitionCoverage {
         return out
     }
 
+    /// Покрытие нескольких моделей (`labelsJsons` в порядке проверки, как в распознавателе):
+    /// если класс есть у двух моделей, жест проверяет первая (Android: RecognitionCoverage.computeAll).
+    public static func computeAll(signsCsv: String, labelsJsons: [String], language: String = "rsl") -> [String: String] {
+        labelsJsons.reduce(into: [String: String]()) { known, labels in
+            known.merge(compute(signsCsv: signsCsv, labelsJson: labels, language: language)) { first, _ in first }
+        }
+    }
+
     /// Простая строка CSV с кавычками (как в recognition/SignCatalog).
     static func split(_ line: String) -> [String] {
         var out = [String]()

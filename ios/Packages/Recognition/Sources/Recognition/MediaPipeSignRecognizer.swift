@@ -6,41 +6,54 @@ import RecognitionCore
 // Перенос Android MediaPipeSignRecognizer.kt: кадр -> MediaPipe -> признаки v1 -> модель TFLite -> SignResult.
 //
 // Подключение в приложении — одна строка в RecognizerProvider.create(): `MediaPipeSignRecognizer(signsCsv:)`.
+// Моделей несколько (буквы, слова, список — SignModels.all). Жест проверяет первая модель, у которой есть его класс
+// (gloss_ru из signs.csv = имя класса; буква «Я» и слово «я» различаются регистром). Классы, порог каждого класса
+// (class_thresholds) и сглаживание — из labels.json модели.
 // Тяжёлые модели загружаются при первом кадре в потоке камеры, не в главном потоке.
-// Если модель не знает жест (например, слово) или что-то не загрузилось,
-// ведём себя как FakeSignRecognizer, чтобы урок не ломался.
+// Если ни одна модель не знает жест или что-то не загрузилось, ведём себя как FakeSignRecognizer, чтобы урок не ломался.
 //
 // start/stop вызываются из главного потока, submit/result — из потока камеры.
 //
-// Модель alphabet_v2 обучена на Bukva: только для тестов, в релиз не идёт (см. README.md).
-public final class MediaPipeSignRecognizer: SignRecognizer {
-    public static let modelName = "alphabet_v2"
+// Модели alphabet_v2 (Bukva) и words_v1 (Slovo) только для тестов, в релиз не идут (см. README.md).
+public final class MediaPipeSignRecognizer: SignRecognizer, FrameQualityReporting {
+    /// Модель и её состояние: labels читаются один раз, классификатор — при первом жесте этой модели.
+    private final class Slot {
+        let name: String
+        var labels: ModelLabels?
+        var classifier: TfliteClassifier?
+        var loadFailed = false
+        init(name: String, labels: ModelLabels?) { self.name = name; self.labels = labels }
+    }
 
     private let signsCsv: URL
     private let models: URL?
-    private var config: SessionConfig
+    private let config: SessionConfig
     private let lock = NSLock()
     private let log = Logger(subsystem: "com.signora.recognition", category: "SignRecognizer")
 
     private var detector: LandmarkDetector?
-    private var classifier: TfliteClassifier?
-    private lazy var labels: ModelLabels? = {
-        do { return try ModelLabels.parse(Data(contentsOf: try modelFile("\(Self.modelName).labels.json"))) }
-        catch { log.error("не прочитать labels.json: \(String(describing: error))"); return nil }
-    }()
+    private var detectorFailed = false
+    private let modelNames: [String]
+    private lazy var slots: [Slot] = modelNames.map { name in
+        do { return Slot(name: name, labels: try ModelLabels.parse(Data(contentsOf: try modelFile(SignModels.labelsFile(name))))) }
+        catch { log.error("не прочитать \(SignModels.labelsFile(name)): \(String(describing: error))"); return Slot(name: name, labels: nil) }
+    }
     private lazy var catalog: SignCatalog = {
         do { return try SignCatalog.parseCsv(String(contentsOf: signsCsv, encoding: .utf8)) }
         catch { log.error("не прочитать signs.csv: \(String(describing: error))"); return SignCatalog([:]) }
     }()
-    private var loadFailed = false
 
     private var session: RecognitionSession?
     private var fallback: FallbackSession?
     private var targetSignId: String?
+    private var poseRequired = false
+    private var lastQuality: FrameQuality?
 
     /// signsCsv: content/signs.csv из бандла приложения (связь signId -> класс модели).
-    public init(signsCsv: URL, config: SessionConfig = SessionConfig()) {
+    /// modelNames: модели по порядку проверки (по умолчанию буквы, потом слова — как на Android).
+    public init(signsCsv: URL, modelNames: [String] = SignModels.all, config: SessionConfig = SessionConfig()) {
         self.signsCsv = signsCsv
+        self.modelNames = modelNames
         self.config = config
         self.models = Bundle.module.url(forResource: "Models", withExtension: nil)
     }
@@ -50,16 +63,19 @@ public final class MediaPipeSignRecognizer: SignRecognizer {
         self.targetSignId = targetSignId
         session = nil
         fallback = nil
+        lastQuality = nil
     }
 
     public func submit(_ frame: FrameInput) {
         lock.lock(); defer { lock.unlock() }
+        lastQuality = nil
         guard let target = targetSignId else { return }
         if session == nil && fallback == nil { begin(target) }
         if let fallback { fallback.onFrame(); return }
         guard let detector, let session else { return }
         do {
             let d = try detector.detect(frame.pixels, rotationDegrees: frame.rotationDegrees, timestampMs: frame.timestampMs)
+            lastQuality = FrameQuality.of(d.frame, poseRequired: poseRequired)
             session.onFrame(timestampMs: frame.timestampMs, frame: d.frame, aspect: d.aspect)
         } catch {
             log.error("MediaPipe не обработал кадр: \(String(describing: error))")
@@ -76,6 +92,13 @@ public final class MediaPipeSignRecognizer: SignRecognizer {
         targetSignId = nil
         session = nil
         fallback = nil
+        lastQuality = nil
+    }
+
+    /// Что MediaPipe нашёл в последнем кадре (для подсказок в камере); nil — кадр не разбирали.
+    public func lastFrameQuality() -> FrameQuality? {
+        lock.lock(); defer { lock.unlock() }
+        return lastQuality
     }
 
     /// Освободить модели (например, при закрытии экрана). После этого можно снова вызвать start.
@@ -83,50 +106,61 @@ public final class MediaPipeSignRecognizer: SignRecognizer {
         stop()
         lock.lock(); defer { lock.unlock() }
         detector = nil
-        classifier = nil
+        slots.forEach { $0.classifier = nil }
     }
 
-    /// Знает ли модель этот жест (для отладки и тестов).
+    /// Знает ли какая-нибудь модель этот жест (для отладки и тестов).
     public func knows(_ signId: String) -> Bool {
         lock.lock(); defer { lock.unlock() }
-        guard let labels else { return false }
-        return catalog.classIndex(signId, labels) != nil
+        return catalog.pick(signId, slots.map(\.labels)) != nil
+    }
+
+    /// Какая модель проверяет жест (имя модели) или nil — тренировка без ИИ.
+    public func model(for signId: String) -> String? {
+        lock.lock(); defer { lock.unlock() }
+        return catalog.pick(signId, slots.map(\.labels)).map { slots[$0.model].name }
     }
 
     private func begin(_ target: String) {
-        let index = labels.flatMap { catalog.classIndex(target, $0) }
-        guard let labels, let index, ensureModels(labels), let classifier else {
-            if labels != nil && index == nil { log.info("модель не знает жест \(target), засчитываем как заглушка") }
+        let found = catalog.pick(target, slots.map(\.labels))
+        guard let found, let labels = slots[found.model].labels, ensureModels(slots[found.model], labels),
+              let classifier = slots[found.model].classifier else {
+            if found == nil { log.info("ни одна модель не знает жест \(target), засчитываем как заглушка") }
             fallback = FallbackSession()
             return
         }
-        var c = config
-        c.modelFrames = labels.frames
-        c.poseOptional = labels.pose_optional
+        let index = found.index
+        let c = labels.sessionConfig(config)
+        poseRequired = !c.poseOptional
         let name = labels.classes[index]
-        session = RecognitionSession(targetIndex: index, classes: labels.classes, threshold: labels.threshold,
+        let threshold = labels.thresholdFor(index)
+        session = RecognitionSession(targetIndex: index, classes: labels.classes, threshold: threshold,
                                      classifier: classifier, config: c) { [log] e in
             log.debug("цель=\(name) score=\(e.score) top=\(e.top)(\(e.topProb))\(e.mirrored ? " зеркало" : "") рука \(e.handFrames)/\(e.windowFrames), подряд \(e.streak)")
         }
-        log.info("проверяем \(target) -> «\(name)», порог \(labels.threshold)")
+        log.info("проверяем \(target) -> «\(name)» (\(self.slots[found.model].name)), порог \(threshold)")
     }
 
-    private func ensureModels(_ labels: ModelLabels) -> Bool {
-        if detector != nil && classifier != nil { return true }
-        if loadFailed { return false }
-        do {
-            if detector == nil {
+    private func ensureModels(_ slot: Slot, _ labels: ModelLabels) -> Bool {
+        if detector != nil && slot.classifier != nil { return true }
+        if detectorFailed || slot.loadFailed { return false }
+        if detector == nil {
+            do {
                 detector = try LandmarkDetector(handModel: try modelFile("hand_landmarker.task"),
                                                 poseModel: try modelFile("pose_landmarker_full.task"))
+            } catch {
+                detectorFailed = true
+                log.error("не загрузился MediaPipe, работаем как заглушка: \(String(describing: error))")
+                return false
             }
-            if classifier == nil {
-                classifier = try TfliteClassifier(modelURL: try modelFile("\(Self.modelName).tflite"),
-                                                  frames: labels.frames, numClasses: labels.classes.count)
-            }
+        }
+        do {
+            slot.classifier = try TfliteClassifier(modelURL: try modelFile(SignModels.modelFile(slot.name)),
+                                                   frames: labels.frames, numClasses: labels.classes.count)
             return true
         } catch {
-            loadFailed = true
-            log.error("не загрузились модели, работаем как заглушка: \(String(describing: error))")
+            slot.loadFailed = true
+            log.error("не загрузилась \(SignModels.modelFile(slot.name)), работаем как заглушка: \(String(describing: error))")
             return false
         }
     }

@@ -1,16 +1,18 @@
 import Foundation
 import Recognition
 import RecognitionAPI
+import RecognitionCore
 import SignifyCore
 
 /// ЕДИНСТВЕННОЕ место, где выбирается распознаватель жестов (как RecognizerProvider на Android).
 ///
-/// С 2026-12-04 на iOS подключён настоящий распознаватель Алихана (MediaPipe + модель алфавита),
-/// как на Android. Жесты, которых модель не знает, остаются тренировкой («Я потренировался», 5 XP).
-/// Модель alphabet_v2 (Bukva) — только для тестов, в релиз не идёт.
+/// С 2026-12-04 на iOS подключён настоящий распознаватель Алихана (MediaPipe), как на Android: модель букв
+/// и модель слов главы 2 (список — SignModels.all). Жесты, которых модели не знают, остаются тренировкой
+/// («Я потренировался», 5 XP). Модели alphabet_v2 (Bukva) и words_v1 (Slovo) только для тестов, в релиз не идут.
 enum RecognizerProvider {
     static let signsFile = "signs.csv"
-    static let labelsFile = "alphabet_v2.labels.json"
+    /// labels.json моделей в бандле приложения, в порядке проверки (как DEFAULT_MODELS на Android).
+    static let labelsFiles = SignModels.all.map(SignModels.labelsFile)
 
     /// ОТКАТ ОДНОЙ СТРОКОЙ: false — снова заглушка, проверка ИИ выключена (камера = тренировка).
     static let useRealRecognizer = true
@@ -25,11 +27,12 @@ enum RecognizerProvider {
     /// Включена ли проверка жестов ИИ. С заглушкой выключена.
     static func aiCheckEnabled(_ recognizer: SignRecognizer) -> Bool { !(recognizer is FakeSignRecognizer) }
 
-    /// Жесты, которые знает модель (по signs.csv и labels.json, как на Android).
-    /// От них зависят состав уроков и открытые уровни. Не зависит от того, включена ли проверка ИИ.
+    /// Жесты, которые знают модели (по signs.csv и labels.json, как на Android): буквы и слова главы 2.
+    /// Если класс есть у двух моделей, жест проверяет первая. От покрытия зависят состав уроков и открытые
+    /// уровни. Не зависит от того, включена ли проверка ИИ.
     static func coverage(resources: URL) -> Set<String> {
-        guard let csv = try? String(contentsOf: resources.appendingPathComponent(signsFile), encoding: .utf8),
-              let labels = try? String(contentsOf: resources.appendingPathComponent(labelsFile), encoding: .utf8) else { return [] }
-        return Set(RecognitionCoverage.compute(signsCsv: csv, labelsJson: labels).keys)
+        guard let csv = try? String(contentsOf: resources.appendingPathComponent(signsFile), encoding: .utf8) else { return [] }
+        let labels = labelsFiles.compactMap { try? String(contentsOf: resources.appendingPathComponent($0), encoding: .utf8) }
+        return Set(RecognitionCoverage.computeAll(signsCsv: csv, labelsJsons: labels).keys)
     }
 }

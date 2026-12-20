@@ -60,12 +60,42 @@ final class RecognitionDeviceTests: XCTestCase {
         XCTAssertEqual(try detector.detect(buffer, rotationDegrees: 90, timestampMs: 200).aspect, 640.0 / 480.0, accuracy: 1e-9)
     }
 
-    /// Буква — проверка моделью; жест, которого модель не знает, — тренировка (как на Android).
-    func testRecognizerKnowsLettersAndFallsBackForWords() throws {
+    /// TFLite words_v1 на iOS даёт те же вероятности, что Python, на окнах слов (recognition/src/test/resources/parity_words_v1.json,
+    /// делает ios/tools/make-words-parity.py): для окна и для его зеркала, и тот же самый вероятный класс.
+    func testWordsModelMatchesPython() throws {
+        let labels = try ModelLabels.parse(Data(contentsOf: try XCTUnwrap(RecognitionModels.url(SignModels.labelsFile(SignModels.words)))))
+        let classifier = try TfliteClassifier(modelURL: try XCTUnwrap(RecognitionModels.url(SignModels.modelFile(SignModels.words))),
+                                              frames: labels.frames, numClasses: labels.classes.count)
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("../../../../../recognition/src/test/resources/parity_words_v1.json").standardized
+        let fixture = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as! [String: Any]
+        XCTAssertEqual(fixture["classes"] as? [String], labels.classes)
+        var worst: Float = 0
+        for c in fixture["cases"] as! [[String: Any]] {
+            let x = (c["expected"] as! [[Double]]).map { $0.map(Float.init) }
+            let window = Sequences.resample(x, frames: labels.frames)
+            for (input, key) in [(window, "probs"), (window.map(Sequences.mirror), "mirrored")] {
+                let got = classifier.predict(input)
+                let want = (c[key] as! [Double]).map(Float.init)
+                XCTAssertEqual(got.count, labels.classes.count)
+                for (a, b) in zip(got, want) { worst = max(worst, abs(a - b)) }
+                XCTAssertEqual(argmax(got), argmax(want), "\(c["name"]!) \(key)")
+            }
+        }
+        print("TFLite words_v1 iOS vs Python: худшая разница \(worst)")
+        XCTAssertLessThan(worst, 1e-3)
+    }
+
+    /// Буква — модель букв, слово главы 2 — модель слов; жест, которого модели не знают, — тренировка (как на Android).
+    func testRecognizerPicksModelForLettersAndWords() throws {
         let csv = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .appendingPathComponent("../../../../../content/signs.csv").standardized
         let r = MediaPipeSignRecognizer(signsCsv: csv)
+        XCTAssertEqual(r.model(for: "letter_a"), SignModels.alphabet)
+        XCTAssertEqual(r.model(for: "letter_ya"), SignModels.alphabet)
+        XCTAssertEqual(r.model(for: "pron_ya"), SignModels.words)
+        XCTAssertEqual(r.model(for: "greet_privet"), SignModels.words)
         XCTAssertTrue(r.knows("letter_a"))
-        XCTAssertFalse(r.knows("word_not_in_model"), "нет в модели -> тренировка без проверки")
+        XCTAssertFalse(r.knows("word_not_in_model"), "нет в моделях -> тренировка без проверки")
     }
 }

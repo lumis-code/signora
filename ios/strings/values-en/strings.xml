@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- iOS-only strings (camera hints). See ios/strings/values/strings.xml. -->
+<resources>
+    <string name="camera_hint_light">Turn on the light: the camera can\'t see your hands in the dark.</string>
+    <string name="camera_hint_hands">Show your hands in the frame.</string>
+    <string name="camera_hint_back">Step back a little: your hands don\'t fit in the frame.</string>
+    <string name="camera_hint_not_counted">The picture was poor, so this try doesn\'t count. Show the sign again.</string>
+</resources>

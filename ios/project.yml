@@ -50,7 +50,11 @@ targets:
       - path: ../content/signs.csv
         group: Shared/Content
         buildPhase: resources
+      # labels.json моделей жестов: по ним приложение знает, какие жесты проверяет ИИ (буквы и слова главы 2).
       - path: ../recognition/src/main/assets/models/alphabet_v2.labels.json
+        group: Shared/Content
+        buildPhase: resources
+      - path: ../recognition/src/main/assets/models/words_v1.labels.json
         group: Shared/Content
         buildPhase: resources
     dependencies:
@@ -59,8 +63,11 @@ targets:
       - package: RecognitionAPI
       - package: Recognition
         product: Recognition
+      # Подсказки в камере (FrameAdvisor, CameraHint) и список моделей (SignModels).
+      - package: Recognition
+        product: RecognitionCore
     preBuildScripts:
-      - name: Тексты из Android strings.xml
+      - name: Тексты из Android strings.xml (и ios/strings для того, чего на Android нет)
         script: |
           python3 "${SRCROOT}/tools/android_strings.py" "${SRCROOT}/.." "${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}"
         basedOnDependencyAnalysis: false

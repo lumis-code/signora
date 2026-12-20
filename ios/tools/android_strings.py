@@ -2,6 +2,8 @@
 """Тексты интерфейса iOS из Android: app/src/main/res/values*/strings.xml → Localizable.strings(dict).
 
 Один источник текстов для обоих приложений: правим strings.xml, iOS подхватывает при сборке.
+Тексты, которых на Android пока нет (подсказки камеры), лежат в ios/strings/values*/strings.xml в том же
+формате и добавляются к строкам Android; при совпадении имени берётся строка Android.
 Запуск: android_strings.py <корень репозитория> <папка вывода>
 В папке вывода появятся ru.lproj/ и en.lproj/ (Localizable.strings и Plurals.json).
 """
@@ -43,22 +45,29 @@ def quote(s: str) -> str:
     return '"' + s.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n").replace("\t", "\\t") + '"'
 
 
+def read_xml(path: Path, lang: str, strings: dict, plurals: dict) -> None:
+    """Строки из strings.xml; уже прочитанные имена не перезаписываются (Android главнее)."""
+    for el in ET.parse(path).getroot():
+        name = el.get("name")
+        if (el.get("translatable") == "false" and lang != "ru") or name in strings or name in plurals:
+            continue
+        if el.tag == "string":
+            strings[name] = ios_format(android_text(el))
+        elif el.tag == "plurals":
+            plurals[name] = {i.get("quantity"): ios_format(android_text(i)) for i in el.findall("item")}
+
+
 def convert(root: Path, out: Path) -> dict:
     counts = {}
     for lang, folder in LANGS.items():
-        tree = ET.parse(root / "app/src/main/res" / folder / "strings.xml")
         strings, plurals = {}, {}
-        for el in tree.getroot():
-            name = el.get("name")
-            if el.get("translatable") == "false" and lang != "ru":
-                continue
-            if el.tag == "string":
-                strings[name] = ios_format(android_text(el))
-            elif el.tag == "plurals":
-                plurals[name] = {i.get("quantity"): ios_format(android_text(i)) for i in el.findall("item")}
+        read_xml(root / "app/src/main/res" / folder / "strings.xml", lang, strings, plurals)
+        extra = root / "ios/strings" / folder / "strings.xml"
+        if extra.exists():
+            read_xml(extra, lang, strings, plurals)
         d = out / f"{lang}.lproj"
         d.mkdir(parents=True, exist_ok=True)
-        lines = ["/* Создано ios/tools/android_strings.py из Android strings.xml. Не править руками. */"]
+        lines = ["/* Создано ios/tools/android_strings.py из Android strings.xml (и ios/strings). Не править руками. */"]
         lines += [f"{quote(k)} = {quote(v)};" for k, v in strings.items()]
         (d / "Localizable.strings").write_text("\n".join(lines) + "\n", encoding="utf-8")
         # Множественные формы: свой JSON, форму выбирает приложение (L10n.plural) по правилам CLDR,

@@ -158,6 +158,47 @@ final class LessonFlowTests: XCTestCase {
         XCTAssertFalse(store.attempts().filter { $0.exerciseType == LessonSession.practiceSelf }.isEmpty, "тренировка записана в журнал")
     }
 
+    /// Б6: с моделью слов (как на Android) камера главы 2 проверяет слова ИИ. Распознаватель — как
+    /// FakeSignRecognizer (засчитывает жест): «Я готов» → результат камеры → урок проходится до конца.
+    func testChapter2CameraWithWordsModelPassesWithFakeRecognizer() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let csv = try String(contentsOf: root.appendingPathComponent("content/signs.csv"), encoding: .utf8)
+        let labels = try ["alphabet_v2", "words_v1"].map {
+            try String(contentsOf: root.appendingPathComponent("recognition/src/main/assets/models/\($0).labels.json"), encoding: .utf8)
+        }
+        let coverage = Set(RecognitionCoverage.computeAll(signsCsv: csv, labelsJsons: labels).keys)
+        let words = ContentLibrary(source: DirectoryContentSource(roots: ["lessons": root.appendingPathComponent("content/lessons"),
+                                                                         "vocabulary": root.appendingPathComponent("content/vocabulary"),
+                                                                         "mock": root.appendingPathComponent("app/src/main/assets/mock")]),
+                                   recognizable: { coverage })
+        let store = InMemoryJournalStore()
+        let flow = LessonFlow(lessonId: ChapterGate.wordsFirstLevel, content: words, log: AttemptLog(store: store, clock: clock(t0)),
+                              achievements: nil, aiConnected: true, seed: 1, clock: { self.t0 })
+        var aiChecked = 0
+        var steps = 0
+        while case .playing(let p) = flow.state, steps < 500 {
+            steps += 1
+            if case .practice = p.exercise, p.grade == nil {
+                XCTAssertTrue(p.aiCheck, "слово главы 2 проверяет модель слов")
+                flow.startCheck()
+                guard case .playing(let q) = flow.state else { return XCTFail() }
+                XCTAssertTrue(q.checking)
+                flow.cameraResult(CheckResult(recognized: true, confidence: 1))
+                guard case .playing(let r) = flow.state, let g = r.grade else { return XCTFail("камера не дала оценку") }
+                XCTAssertTrue(g.correct && g.aiChecked)
+                aiChecked += 1
+                flow.next()
+                continue
+            }
+            flow.answer(correct(p.exercise))
+            if case .playing(let q) = flow.state, q.grade != nil { flow.next() }
+        }
+        XCTAssertGreaterThan(aiChecked, 0, "в уроке главы 2 есть камера с проверкой")
+        guard case .finished(let f) = flow.state else { return XCTFail("урок не закончился") }
+        XCTAssertGreaterThan(f.result.xp, 0)
+    }
+
     func testUnknownLessonIsNotFound() {
         XCTAssertEqual(flow("nope", InMemoryJournalStore(), at: t0).state, .notFound(lessonId: "nope"))
     }

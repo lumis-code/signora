@@ -1,48 +1,33 @@
 import AVFoundation
+import RecognitionCore
 import SwiftUI
 import UIKit
 
 /// Состояние камеры (CameraStatus на Android).
 enum CameraStatus: Equatable { case noPermission(blocked: Bool), starting, streaming, failed }
 
-/// Камера урока: фронтальная, кадры остаются на телефоне.
-/// МЕСТО ИНТЕГРАЦИИ РАСПОЗНАВАНИЯ: `onFrame` получает каждый кадр (CVPixelBuffer BGRA + время).
-/// Кадры для распознавания прямые (portrait) и без зеркала, как на Android; превью при этом зеркальное.
-/// Кадры идут в SignCheck только во время проверки (LessonFlow.startCheck → cameraResult).
-final class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBufferDelegate {
-    @Published private(set) var status: CameraStatus = .starting
+/// Запуск и остановка AVCaptureSession (в тестах — подделка без камеры).
+protocol CameraRunner: AnyObject {
+    var session: AVCaptureSession { get }
+    /// Настроить сессию (один раз) и запустить; `done(true)` в главном потоке, если камера пошла.
+    func run(delegate: AVCaptureVideoDataOutputSampleBufferDelegate, done: @escaping (Bool) -> Void)
+    func halt()
+}
+
+/// Настоящая фронтальная камера. Кадры для распознавания прямые (portrait) и без зеркала, как на Android.
+final class AVCameraRunner: CameraRunner {
     let session = AVCaptureSession()
-    var onFrame: ((CVPixelBuffer, Int64) -> Void)?
     private let queue = DispatchQueue(label: "signify.camera")
     private var configured = false
 
-    func start() {
-        switch AVCaptureDevice.authorizationStatus(for: .video) {
-        case .authorized: run()
-        case .notDetermined:
-            status = .noPermission(blocked: false)
-        default:
-            status = .noPermission(blocked: true)
-        }
-    }
-
-    func requestAccess() {
-        AVCaptureDevice.requestAccess(for: .video) { granted in
-            DispatchQueue.main.async { granted ? self.run() : (self.status = .noPermission(blocked: true)) }
-        }
-    }
-
-    func retry() { status = .starting; run() }
-
-    private func run() {
-        status = .starting
+    func run(delegate: AVCaptureVideoDataOutputSampleBufferDelegate, done: @escaping (Bool) -> Void) {
         queue.async { [weak self] in
             guard let self else { return }
             if !self.configured {
                 guard let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .front)
                         ?? AVCaptureDevice.default(for: .video),
                       let input = try? AVCaptureDeviceInput(device: device), self.session.canAddInput(input) else {
-                    DispatchQueue.main.async { self.status = .failed }
+                    DispatchQueue.main.async { done(false) }
                     return
                 }
                 self.session.beginConfiguration()
@@ -52,7 +37,7 @@ final class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSam
                 output.alwaysDiscardsLateVideoFrames = true
                 // MediaPipe на iOS принимает BGRA.
                 output.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
-                output.setSampleBufferDelegate(self, queue: self.queue)
+                output.setSampleBufferDelegate(delegate, queue: self.queue)
                 if self.session.canAddOutput(output) { self.session.addOutput(output) }
                 // Кадр прямой и не зеркальный: rotationDegrees = 0, mirrored = false (как вход модели на Android).
                 if let c = output.connection(with: .video) {
@@ -62,14 +47,125 @@ final class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSam
                 self.session.commitConfiguration()
                 self.configured = true
             }
-            self.session.startRunning()
+            if !self.session.isRunning { self.session.startRunning() }
             let running = self.session.isRunning
-            DispatchQueue.main.async { self.status = running ? .streaming : .failed }
+            DispatchQueue.main.async { done(running) }
         }
     }
 
-    func stop() {
+    func halt() {
         queue.async { [session] in if session.isRunning { session.stopRunning() } }
+    }
+}
+
+/// Камера урока: фронтальная, кадры остаются на телефоне. Одна на весь урок (LessonScreen), а не на задание:
+/// при смене задания с камерой на задание с камерой сессия не пересоздаётся и не останавливается (Н4).
+/// Окна камеры в заданиях вызывают attach/detach; камера гаснет, только когда окон нет дольше stopDelay
+/// (переход между заданиями короче), и сразу — при закрытии урока (shutdown).
+/// МЕСТО ИНТЕГРАЦИИ РАСПОЗНАВАНИЯ: `onFrame` получает каждый кадр (CVPixelBuffer BGRA + время).
+/// Кадры идут в SignCheck только во время проверки (LessonFlow.startCheck → cameraResult).
+final class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBufferDelegate {
+    /// Сколько ждать после ухода последнего окна камеры, прежде чем её выключить.
+    static let stopDelay: TimeInterval = 0.6
+
+    @Published private(set) var status: CameraStatus = .starting
+    /// Подсказка по кадру (Б7): обновляется из потока камеры через publish(_:).
+    @Published private(set) var advice = SignCheck.Advice()
+    var session: AVCaptureSession { runner.session }
+    /// Вызывается в потоке камеры.
+    var onFrame: ((CVPixelBuffer, Int64) -> Void)?
+
+    private let runner: CameraRunner
+    private let authorization: () -> AVAuthorizationStatus
+    private let schedule: (TimeInterval, DispatchWorkItem) -> Void
+    /// Сколько окон камеры сейчас на экране.
+    private(set) var users = 0
+    /// Камера запущена или запускается.
+    private(set) var running = false
+    private var pendingStop: DispatchWorkItem?
+    /// Последняя отправленная подсказка (только поток камеры).
+    private var sentAdvice = SignCheck.Advice()
+
+    init(runner: CameraRunner = AVCameraRunner(),
+         authorization: @escaping () -> AVAuthorizationStatus = { AVCaptureDevice.authorizationStatus(for: .video) },
+         schedule: @escaping (TimeInterval, DispatchWorkItem) -> Void = { DispatchQueue.main.asyncAfter(deadline: .now() + $0, execute: $1) }) {
+        self.runner = runner
+        self.authorization = authorization
+        self.schedule = schedule
+    }
+
+    /// Окно камеры появилось на экране (главный поток).
+    func attach() {
+        users += 1
+        pendingStop?.cancel()
+        pendingStop = nil
+        start()
+    }
+
+    /// Окно камеры ушло с экрана. Камеру гасим с задержкой: следующее задание может снова её показать.
+    func detach() {
+        users = max(users - 1, 0)
+        guard users == 0, running else { return }
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, self.users == 0 else { return }
+            self.stopNow()
+        }
+        pendingStop?.cancel()
+        pendingStop = work
+        schedule(Self.stopDelay, work)
+    }
+
+    /// Урок закрыт: выключить камеру сразу.
+    func shutdown() {
+        pendingStop?.cancel()
+        pendingStop = nil
+        users = 0
+        stopNow()
+    }
+
+    func start() {
+        switch authorization() {
+        case .authorized: run()
+        case .notDetermined: status = .noPermission(blocked: false)
+        default: status = .noPermission(blocked: true)
+        }
+    }
+
+    func requestAccess() {
+        AVCaptureDevice.requestAccess(for: .video) { granted in
+            DispatchQueue.main.async { granted ? self.run() : (self.status = .noPermission(blocked: true)) }
+        }
+    }
+
+    func retry() {
+        running = false
+        run()
+    }
+
+    private func run() {
+        guard !running else { return }
+        running = true
+        status = .starting
+        runner.run(delegate: self) { [weak self] ok in
+            guard let self, self.running else { return }
+            self.status = ok ? .streaming : .failed
+            if !ok { self.running = false }
+        }
+    }
+
+    private func stopNow() {
+        pendingStop = nil
+        guard running else { return }
+        running = false
+        status = .starting
+        runner.halt()
+    }
+
+    /// Подсказка по кадру из потока камеры: в главный поток уходит, только если поменялась.
+    func publish(_ advice: SignCheck.Advice) {
+        guard advice != sentAdvice else { return }
+        sentAdvice = advice
+        DispatchQueue.main.async { [weak self] in self?.advice = advice }
     }
 
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
@@ -101,17 +197,24 @@ struct SignCameraView: View {
     let onSkip: (() -> Void)?
     @EnvironmentObject private var env: AppEnvironment
     @Environment(\.openURL) private var openURL
+    @Environment(\.signifyReduceMotion) private var reduceMotion
 
     var body: some View {
         Group {
             switch camera.status {
             case .streaming:
                 // Кадр камеры — строго квадрат.
-                ZStack {
+                ZStack(alignment: .bottom) {
                     SignifyColor.surfaceContainerHigh
                     CameraPreview(session: camera.session).accessibilityLabel(env.strings("camera_preview_cd"))
+                    if let hint = camera.advice.hint {
+                        CameraHintBanner(hint: hint, notCounted: camera.advice.restartedForBadFrame)
+                            .padding(Spacing.sm)
+                            .transition(MotionTransition.appear(reduceMotion: reduceMotion))
+                    }
                 }
                 .aspectRatio(1, contentMode: .fit)
+                .animation(MotionPreset.appear.animation(reduceMotion: reduceMotion), value: camera.advice.hint)
             case .starting:
                 VStack(spacing: Spacing.sm) {
                     ProgressView().tint(SignifyColor.primary)
@@ -131,8 +234,9 @@ struct SignCameraView: View {
         }
         .background(SignifyColor.surfaceContainerHigh)
         .clipShape(RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
-        .onAppear(perform: camera.start)
-        .onDisappear(perform: camera.stop)
+        // Камера одна на урок: окно только сообщает, что оно на экране (Н4).
+        .onAppear(perform: camera.attach)
+        .onDisappear(perform: camera.detach)
     }
 
     /// Сообщение с действиями. Не ниже квадрата, а с крупным шрифтом блок растёт, и кнопки не обрезаются.
@@ -145,5 +249,49 @@ struct SignCameraView: View {
         .padding(Spacing.md)
         .frame(maxWidth: .infinity)
         .minAspectRatio(1)
+    }
+}
+
+/// Подсказка поверх камеры с барсом: что поправить в кадре (Б7). Ключ строки — CameraHint.stringKey.
+struct CameraHintBanner: View {
+    let hint: CameraHint
+    var notCounted = false
+    @EnvironmentObject private var env: AppEnvironment
+
+    var body: some View {
+        HStack(spacing: Spacing.sm) {
+            Mascot(hint.mascot, size: 48, animated: false)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(env.strings(hint.stringKey)).font(SignifyFont.titleSmall()).foregroundStyle(SignifyColor.onTooltip).paragraph()
+                if notCounted {
+                    Text(env.strings("camera_hint_not_counted")).font(SignifyFont.bodySmall()).foregroundStyle(SignifyColor.onTooltip).paragraph()
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(Spacing.sm)
+        .background(RoundedRectangle(cornerRadius: Radius.md, style: .continuous).fill(SignifyColor.tooltip.opacity(0.92)))
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.updatesFrequently)
+    }
+}
+
+extension CameraHint {
+    /// Строка подсказки (ios/strings, на Android таких строк пока нет).
+    var stringKey: String {
+        switch self {
+        case .moreLight: "camera_hint_light"
+        case .showHands: "camera_hint_hands"
+        case .stepBack: "camera_hint_back"
+        }
+    }
+
+    /// Барс подсказывает: поднятый палец — совет, вопрос — «где руки?».
+    var mascot: MascotPose {
+        switch self {
+        case .moreLight: .sleepy
+        case .showHands: .question
+        case .stepBack: .finger
+        }
     }
 }

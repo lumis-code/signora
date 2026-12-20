@@ -29,13 +29,24 @@ public struct SessionConfig: Equatable, Sendable {
     public var maxFrameGapMs: Int64 = 1_000
     /// Число кадров на входе модели (labels.json: frames).
     public var modelFrames = 32
+    /// Сглаживание по времени (labels.json: pass_votes, vote_window): засчитать, когда из последних
+    /// `voteWindow` проверок не меньше `passVotes` выше порога. 0 — как на Android: `passStreak` подряд.
+    public var passVotes = 0
+    public var voteWindow = 0
 
     public init(windowMs: Int64 = 1600, evalEveryMs: Int64 = 200, minHandFrames: Int = 4, minPoseFrames: Int = 3,
                 poseOptional: Bool = false, passStreak: Int = 2, timeoutMs: Int64 = 10_000, maxFrameGapMs: Int64 = 1_000,
-                modelFrames: Int = 32) {
+                modelFrames: Int = 32, passVotes: Int = 0, voteWindow: Int = 0) {
         self.windowMs = windowMs; self.evalEveryMs = evalEveryMs; self.minHandFrames = minHandFrames
         self.minPoseFrames = minPoseFrames; self.poseOptional = poseOptional; self.passStreak = passStreak
         self.timeoutMs = timeoutMs; self.maxFrameGapMs = maxFrameGapMs; self.modelFrames = modelFrames
+        self.passVotes = passVotes; self.voteWindow = voteWindow
+    }
+
+    /// Сколько проверок выше порога нужно и из скольких последних. Без голосования — passStreak из passStreak,
+    /// то есть ровно «passStreak проверок подряд», как на Android.
+    public var votes: (needed: Int, window: Int) {
+        passVotes > 0 ? (passVotes, max(voteWindow, passVotes)) : (passStreak, passStreak)
     }
 }
 
@@ -49,7 +60,8 @@ public func argmax(_ a: [Float]) -> Int {
 /// Одна проверка «тот ли жест?» для известной цели.
 /// Храним кадры последних windowMs, раз в evalEveryMs нормализуем окно, приводим к 32 кадрам и спрашиваем
 /// модель для кадра и его зеркала (левши). score = вероятность целевого класса. Засчитываем, когда
-/// score >= threshold passStreak раз подряд. По таймауту — passed=false с подсказкой.
+/// score >= threshold passStreak раз подряд (или, если в labels.json задано голосование, passVotes раз
+/// из последних voteWindow проверок). По таймауту — passed=false с подсказкой.
 public final class RecognitionSession {
     public static let noEvent = "no_event"
 
@@ -73,6 +85,8 @@ public final class RecognitionSession {
     private var elapsedMs: Int64 = 0
     private var lastEvalMs: Int64?
     private var streak = 0
+    /// Последние проверки: была ли каждая выше порога (не длиннее окна голосования).
+    private var recent: [Bool] = []
     private var bestScore: Float = 0
     private var handSeen = 0
     private var poseSeen = 0
@@ -124,13 +138,17 @@ public final class RecognitionSession {
         lastProbs = use
         let score = use[targetIndex]
         bestScore = max(bestScore, score)
-        streak = score >= threshold ? streak + 1 : 0
+        let above = score >= threshold
+        streak = above ? streak + 1 : 0
+        let votes = config.votes
+        recent.append(above)
+        if recent.count > votes.window { recent.removeFirst(recent.count - votes.window) }
         if let onEvaluate {
             let top = argmax(use)
             onEvaluate(Evaluation(score: score, top: top < classes.count ? classes[top] : "?", topProb: use[top], mirrored: useMirror,
                                   handFrames: window.filter { $0.frame.hasHands }.count, windowFrames: window.count, streak: streak))
         }
-        if streak >= config.passStreak { decided = SignResult(score: score, passed: true, hint: nil) }
+        if recent.filter({ $0 }).count >= votes.needed { decided = SignResult(score: score, passed: true, hint: nil) }
     }
 
     /// Подсказка на русском (как на Android): что, скорее всего, пошло не так.

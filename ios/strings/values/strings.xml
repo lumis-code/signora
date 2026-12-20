@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Тексты только iOS: того, чего пока нет на Android (подсказки камеры, задача Б7).
+     Формат как у app/src/main/res/values/strings.xml. ios/tools/android_strings.py добавляет их к строкам
+     Android; если такое же имя появится на Android, берётся строка Android. -->
+<resources>
+    <string name="camera_hint_light">Включи свет: в темноте камера плохо видит руки.</string>
+    <string name="camera_hint_hands">Покажи руки в кадре.</string>
+    <string name="camera_hint_back">Отойди чуть дальше: руки не помещаются в кадр.</string>
+    <string name="camera_hint_not_counted">Кадр был плохой, попытка не потрачена. Покажи жест ещё раз.</string>
+</resources>

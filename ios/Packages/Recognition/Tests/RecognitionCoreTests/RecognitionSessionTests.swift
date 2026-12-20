@@ -133,4 +133,58 @@ final class RecognitionSessionTests: XCTestCase {
     func testArgmaxTakesFirstOfEqual() {
         XCTAssertEqual(argmax([0.2, 0.5, 0.5, 0.1]), 1)
     }
+
+    // MARK: сглаживание по времени (Б1)
+
+    /// Проверки по очереди: true — score выше порога.
+    private func scripted(_ pattern: [Bool], _ config: SessionConfig) -> RecognitionSession {
+        var call = 0
+        return session(0.5, config) {
+            let i = min(call / 2, pattern.count - 1) // 2 вызова на проверку: кадр и зеркало
+            call += 1
+            return pattern[i] ? [0.9, 0.05, 0, 0.05] : [0.1, 0.8, 0, 0.1]
+        }
+    }
+
+    func testDefaultVotingIsTwoInARowLikeAndroid() throws {
+        // Выше, ниже, выше, ниже… — ни разу двух подряд: как Android (passStreak = 2), не засчитано.
+        let s = scripted(Array(repeating: [true, false], count: 20).flatMap { $0 }, SessionConfig(timeoutMs: 6_000))
+        run(s, frameWithHand(), 7)
+        XCTAssertFalse(try XCTUnwrap(s.result()).passed)
+        // Две подряд — засчитано.
+        let t = scripted([false, true, true], SessionConfig())
+        run(t, frameWithHand(), 3)
+        XCTAssertTrue(try XCTUnwrap(t.result()).passed)
+    }
+
+    func testVotesNOfMPassesWithMissesInside() throws {
+        // 3 из 5: выше, ниже, выше, ниже, выше — засчитано, хотя двух подряд нет ни разу:
+        // с голосованием одиночный промах не сбрасывает счёт.
+        let pattern = [true, false, true, false, true, false]
+        let s = scripted(pattern, SessionConfig(timeoutMs: 6_000, passVotes: 3, voteWindow: 5))
+        run(s, frameWithHand(), 7)
+        XCTAssertTrue(try XCTUnwrap(s.result()).passed)
+        let streak = scripted(pattern, SessionConfig(timeoutMs: 6_000))
+        run(streak, frameWithHand(), 7)
+        XCTAssertFalse(try XCTUnwrap(streak.result()).passed, "правило «2 подряд» такое не засчитывает")
+    }
+
+    func testVotesNOfMRejectsSingleRandomHits() throws {
+        // Короткие случайные всплески (2 проверки из 6) не засчитываются при 3 из 4, а с правилом
+        // «2 подряд» пара соседних случайных попаданий засчитала бы жест.
+        let pattern = Array(repeating: [true, true, false, false, false, false], count: 10).flatMap { $0 }
+        let voting = scripted(pattern, SessionConfig(timeoutMs: 6_000, passVotes: 3, voteWindow: 4))
+        run(voting, frameWithHand(), 7)
+        XCTAssertFalse(try XCTUnwrap(voting.result()).passed, "3 из 4 — ложного зачёта нет")
+        let streak = scripted(pattern, SessionConfig(timeoutMs: 6_000))
+        run(streak, frameWithHand(), 7)
+        XCTAssertTrue(try XCTUnwrap(streak.result()).passed, "2 подряд — ложный зачёт")
+    }
+
+    func testVotesConfigFallsBackToStreak() {
+        XCTAssertEqual(SessionConfig().votes.needed, 2)
+        XCTAssertEqual(SessionConfig().votes.window, 2)
+        XCTAssertEqual(SessionConfig(passStreak: 3).votes.window, 3)
+        XCTAssertEqual(SessionConfig(passVotes: 4, voteWindow: 2).votes.window, 4, "окно не меньше числа голосов")
+    }
 }

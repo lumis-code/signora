@@ -32,9 +32,11 @@ final class AppBundleTests: XCTestCase {
         XCTAssertNotNil(UIFont(name: "Nunito", size: 17) ?? UIFont.fontNames(forFamilyName: "Nunito").first.flatMap { UIFont(name: $0, size: 17) }, "шрифт Nunito")
     }
 
-    /// Уроки по модели алфавита (как Android); проверка ИИ включена флагом RecognizerProvider.useRealRecognizer.
+    /// Уроки по моделям букв и слов (как Android); проверка ИИ включена флагом RecognizerProvider.useRealRecognizer.
     func testModelCoverageAndAiCheckFlag() {
-        XCTAssertFalse(RecognizerProvider.coverage(resources: resources).isEmpty)
+        let coverage = RecognizerProvider.coverage(resources: resources)
+        XCTAssertTrue(coverage.contains("letter_a"), "буквы — модель букв")
+        XCTAssertTrue(coverage.contains("greet_privet"), "слова главы 2 — модель слов")
         XCTAssertEqual(RecognizerProvider.aiCheckEnabled(RecognizerProvider.create()), RecognizerProvider.useRealRecognizer)
     }
 
@@ -42,7 +44,8 @@ final class AppBundleTests: XCTestCase {
     func testRecognitionModelsAreBundled() throws {
         let bundles = try FileManager.default.contentsOfDirectory(at: Bundle.main.bundleURL, includingPropertiesForKeys: nil)
         let rec = try XCTUnwrap(bundles.first { $0.lastPathComponent.hasPrefix("Recognition_Recognition") }, "нет бандла Recognition")
-        for name in ["alphabet_v2.tflite", "alphabet_v2.labels.json", "hand_landmarker.task", "pose_landmarker_full.task"] {
+        for name in ["alphabet_v2.tflite", "alphabet_v2.labels.json", "words_v1.tflite", "words_v1.labels.json",
+                     "hand_landmarker.task", "pose_landmarker_full.task"] {
             XCTAssertTrue(FileManager.default.fileExists(atPath: rec.appendingPathComponent("Models/\(name)").path), name)
         }
     }

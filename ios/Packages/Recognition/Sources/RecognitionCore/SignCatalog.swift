@@ -2,6 +2,21 @@ import Foundation
 
 // Перенос Android recognition/.../SignCatalog.kt: labels.json модели и связь signId -> класс модели.
 
+/// Модели жестов по порядку проверки (Android: MediaPipeSignRecognizer.DEFAULT_MODELS).
+/// Имя = файлы `<имя>.tflite` и `<имя>.labels.json` из recognition/src/main/assets/models;
+/// классы, пороги и настройки каждой модели читаются из её labels.json.
+public enum SignModels {
+    /// Буквы дактиля (Bukva + Slovo). Только для тестов, в релиз не идёт.
+    public static let alphabet = "alphabet_v2"
+    /// 15 слов главы 2 (Slovo; «нет» и «спасибо» временно заменены, см. ml/datasets/words_ch2.csv).
+    public static let words = "words_v1"
+    /// Все модели по умолчанию, в порядке проверки: если класс есть у двух, жест проверяет первая.
+    public static let all = [alphabet, words]
+
+    public static func labelsFile(_ name: String) -> String { "\(name).labels.json" }
+    public static func modelFile(_ name: String) -> String { "\(name).tflite" }
+}
+
 /// labels.json рядом с моделью (его пишет ml/train/train.py).
 public struct ModelLabels: Decodable, Equatable, Sendable {
     public let format_version: Int
@@ -13,10 +28,20 @@ public struct ModelLabels: Decodable, Equatable, Sendable {
     public let threshold: Float
     /// Модель обучена работать без плеч в кадре (камера близко). У старых моделей поля нет.
     public let pose_optional: Bool
+    /// Свой порог для отдельных классов, по имени класса (как на Android). Например, Щ модель часто принимает
+    /// за Ш, и с общим порогом правильную Щ почти не засчитывали. У старых моделей поля нет.
+    public let class_thresholds: [String: Float]
+    /// Сглаживание по времени: засчитать, когда из последних `vote_window` проверок не меньше `pass_votes`
+    /// выше порога. Полей нет — как на Android: 2 проверки подряд (SessionConfig.passStreak).
+    public let pass_votes: Int?
+    public let vote_window: Int?
 
     public enum LabelsError: Error, Equatable { case wrongFormat(String) }
 
-    private enum CodingKeys: String, CodingKey { case format_version, feature_dim, frames, resample, classes, no_event, threshold, pose_optional }
+    private enum CodingKeys: String, CodingKey {
+        case format_version, feature_dim, frames, resample, classes, no_event, threshold, pose_optional, class_thresholds
+        case pass_votes, vote_window
+    }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -28,6 +53,27 @@ public struct ModelLabels: Decodable, Equatable, Sendable {
         no_event = try c.decodeIfPresent(String.self, forKey: .no_event)
         threshold = try c.decode(Float.self, forKey: .threshold)
         pose_optional = try c.decodeIfPresent(Bool.self, forKey: .pose_optional) ?? false
+        class_thresholds = try c.decodeIfPresent([String: Float].self, forKey: .class_thresholds) ?? [:]
+        pass_votes = try c.decodeIfPresent(Int.self, forKey: .pass_votes)
+        vote_window = try c.decodeIfPresent(Int.self, forKey: .vote_window)
+    }
+
+    /// Порог для класса: свой, если задан, иначе общий (Android: ModelLabels.thresholdFor).
+    public func thresholdFor(_ index: Int) -> Float {
+        guard classes.indices.contains(index), let own = class_thresholds[classes[index]] else { return threshold }
+        return own
+    }
+
+    /// Настройки решения для этой модели: кадры на входе, нужны ли плечи и (если заданы) голосование.
+    public func sessionConfig(_ base: SessionConfig) -> SessionConfig {
+        var c = base
+        c.modelFrames = frames
+        c.poseOptional = pose_optional
+        if let votes = pass_votes, let window = vote_window, votes >= 1, window >= votes {
+            c.passVotes = votes
+            c.voteWindow = window
+        }
+        return c
     }
 
     public static func parse(_ data: Data) throws -> ModelLabels {
@@ -35,6 +81,11 @@ public struct ModelLabels: Decodable, Equatable, Sendable {
         guard l.format_version == FeatureFormat.version else { throw LabelsError.wrongFormat("модель для формата v\(l.format_version), а код для v\(FeatureFormat.version)") }
         guard l.feature_dim == FeatureFormat.dim else { throw LabelsError.wrongFormat("модель ждёт \(l.feature_dim) признаков") }
         guard l.resample == "nearest" else { throw LabelsError.wrongFormat("неизвестный способ приведения длины: \(l.resample)") }
+        if l.pass_votes != nil || l.vote_window != nil {
+            guard let v = l.pass_votes, let w = l.vote_window, v >= 1, w >= v else {
+                throw LabelsError.wrongFormat("pass_votes и vote_window задаются вместе, 1 <= pass_votes <= vote_window")
+            }
+        }
         return l
     }
 }
@@ -51,6 +102,16 @@ public struct SignCatalog: Sendable {
         guard let entry = glossBySign[signId], entry.language == modelLanguage else { return nil }
         guard let i = labels.classes.firstIndex(of: entry.gloss), entry.gloss != labels.no_event else { return nil }
         return i
+    }
+
+    /// Какая модель проверяет жест: первая по порядку, у которой есть его класс (как на Android:
+    /// буква «Я» и слово «я» различаются регистром). nil у модели — её labels.json не прочитался.
+    /// Возвращает номер модели в списке и индекс класса или nil: тогда жест — тренировка без ИИ.
+    public func pick(_ signId: String, _ models: [ModelLabels?], modelLanguage: String = "rsl") -> (model: Int, index: Int)? {
+        for (m, labels) in models.enumerated() {
+            if let labels, let i = classIndex(signId, labels, modelLanguage: modelLanguage) { return (m, i) }
+        }
+        return nil
     }
 
     /// Разбор signs.csv: signId,language,gloss_ru,... (поддерживает кавычки).

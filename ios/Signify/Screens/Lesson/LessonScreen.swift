@@ -23,6 +23,8 @@ struct LessonScreen: View {
     let lessonId: String
     @EnvironmentObject private var env: AppEnvironment
     @State private var model: LessonModel?
+    /// Одна камера на весь урок: задания с камерой подряд не создают новую сессию и не перезапускают её (Н4).
+    @StateObject private var camera = CameraModel()
     @State private var confirmExit = false
     @State private var showUnlocked = false
     @Environment(\.signifyReduceMotion) private var reduceMotion
@@ -41,6 +43,7 @@ struct LessonScreen: View {
                 let env = env
                 let flow = env.lessonFlow(lessonId)
                 model = LessonModel(flow: flow, onRecorded: { env.changed() })
+                connectCamera(flow)
                 // Режим просмотра (скриншоты в CI): сразу к нужному заданию или к итогу.
                 if let stop = env.previewLessonStop {
                     env.previewLessonStop = nil
@@ -53,8 +56,25 @@ struct LessonScreen: View {
                                  dismiss: env.strings("lesson_continue"), onDismiss: { confirmExit = false },
                                  confirm: env.strings("action_sign_out"), onConfirm: { confirmExit = false; close() }, pose: .sad)
         }
+        .onDisappear {
+            env.signCheck.stop()
+            camera.shutdown()
+        }
         // Свайп вниз не закрывает урок случайно: выход только через ✕ и подтверждение.
         .interactiveDismissDisabled()
+    }
+
+    /// Кадры камеры всегда идут в SignCheck, но он их берёт в распознаватель только во время проверки («Я готов»).
+    /// Подсказка по кадру (свет, руки, расстояние) уходит в камеру, результат — в урок.
+    private func connectCamera(_ flow: LessonFlow) {
+        let check = env.signCheck
+        let camera = camera
+        camera.onFrame = { [weak flow, weak camera] pixels, ts in
+            let result = check.onFrame(pixels, timestampMs: ts)
+            camera?.publish(check.advice)
+            guard let result else { return }
+            DispatchQueue.main.async { flow?.cameraResult(result) }
+        }
     }
 
     /// Урок, итог и «Новая глава» сменяют друг друга плавно: прошлый экран гаснет, новый проявляется поверх
@@ -68,7 +88,7 @@ struct LessonScreen: View {
                     PrimaryButton(env.strings("action_back"), action: close).padding(Spacing.md)
                 }
             case .playing(let p):
-                PlayingView(state: p, flow: model.flow, onExit: { confirmExit = true }).contentWidth()
+                PlayingView(state: p, flow: model.flow, camera: camera, onExit: { confirmExit = true }).contentWidth()
                     .transition(MotionTransition.swap(reduceMotion: reduceMotion))
             case .finished(let f):
                 if showUnlocked {
@@ -103,6 +123,7 @@ private struct Observe<M: ObservableObject, Content: View>: View {
 private struct PlayingView: View {
     let state: LessonFlow.Playing
     let flow: LessonFlow
+    let camera: CameraModel
     let onExit: () -> Void
     @EnvironmentObject private var env: AppEnvironment
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -134,7 +155,7 @@ private struct PlayingView: View {
                 ScrollViewReader { proxy in
                     ScrollView {
                         VStack(spacing: Spacing.md) {
-                            ExerciseContent(state: state, flow: flow)
+                            ExerciseContent(state: state, flow: flow, camera: camera)
                             if compact, let fb = details {
                                 FeedbackDetails(exercise: fb.0, grade: fb.1, boxed: true).id(feedbackDetailsId)
                             }
