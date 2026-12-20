@@ -69,3 +69,23 @@ def _check_model_and_tflite(tmp_path: Path, arch: str):
     import keras
     again = keras.models.load_model(tmp_path / "m.keras")
     np.testing.assert_allclose(again.predict(x, verbose=0), probs, atol=1e-6)
+
+
+def test_transfer_weights_copies_all_but_classes():
+    from ml.train.model import transfer_weights
+
+    src = build_model(7, frames=8, width=16, arch="v2")
+    dst = build_model(3, frames=8, width=16, arch="v2")
+    copied = transfer_weights(src, dst)
+    assert copied > 0
+    for a, b in zip(src.layers[:-1], dst.layers[:-1]):
+        for wa, wb in zip(a.get_weights(), b.get_weights()):
+            np.testing.assert_array_equal(wa, wb)
+    assert dst.layers[-1].get_weights()[0].shape[-1] == 3
+
+
+def test_transfer_weights_rejects_other_architecture():
+    from ml.train.model import transfer_weights
+
+    with pytest.raises(ValueError):
+        transfer_weights(build_model(3, frames=8, width=16, arch="v2"), build_model(3, frames=8, width=32, arch="v2"))

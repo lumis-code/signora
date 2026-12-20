@@ -8,11 +8,16 @@
 # Приложение: Ассем
 /app/                     @lumis-code
 
+# iOS-приложение: Ассем
+/ios/                     @lumis-code
+
 # Распознавание и обучение: Алихан
 # TODO: /recognition/     @<логин-Алихана>
 # TODO: /ml/              @<логин-Алихана>
 /recognition/             @lumis-code
 /ml/                      @lumis-code
+# TODO: /ios/Packages/Recognition/ @<логин-Алихана>
+/ios/Packages/Recognition/ @lumis-code
 
 # Контент: Акбота
 # TODO: /content/lessons/ @<логин-Акботы>
@@ -22,5 +27,6 @@
 # Общие контракты: Ассем и Алихан вместе
 # TODO: добавить @<логин-Алихана> в обе строки
 /core/recognition-api/    @lumis-code
+/ios/Packages/RecognitionAPI/ @lumis-code
 /content/schema/          @lumis-code
 /docs/contracts/          @lumis-code

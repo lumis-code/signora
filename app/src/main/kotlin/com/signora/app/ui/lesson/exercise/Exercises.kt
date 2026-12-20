@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Chat
+import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -177,7 +177,8 @@ fun PracticeExercise(
         exercise.hint?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         // Слово: видео-эталон, а пока его нет — пустая область того же размера.
         if (exercise.word) GestureVideoArea(exercise.video.takeIf { it != "placeholder" }, target ?: "", height = 120.dp)
-        else SignVideo(exercise.video, exercise.signId, mock = mock, height = 120.dp)
+        // TalkBack читает букву или слово задания, а не служебный id жеста.
+        else SignVideo(exercise.video, target ?: exercise.signId, mock = mock, height = 120.dp)
         // Место интеграции распознавания: кадры уходят в LessonViewModel.onFrame → SignCheck → SignRecognizer.
         SignCameraView(
             analyzing = checking,
@@ -252,7 +253,7 @@ fun ConversationExercise(exercise: Exercise.Conversation, mock: Boolean, reveale
                 }
                 is ConversationTurn.LearnerChoice -> {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.Chat, null, tint = MaterialTheme.colorScheme.primary)
+                        Icon(Icons.AutoMirrored.Filled.Chat, null, tint = MaterialTheme.colorScheme.primary)
                         Spacer(Modifier.width(SignifyTheme.spacing.sm))
                         Text(t.prompt, style = MaterialTheme.typography.titleMedium)
                     }

@@ -35,6 +35,11 @@ android {
     androidResources {
         noCompress += listOf("tflite", "task")
     }
+
+    // Юнит-тесты на JVM: android.util.Log в них ничего не делает, а не падает.
+    testOptions {
+        unitTests.isReturnDefaultValues = true
+    }
 }
 
 /**

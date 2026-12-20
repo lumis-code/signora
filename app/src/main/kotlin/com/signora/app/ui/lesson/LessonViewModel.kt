@@ -93,7 +93,7 @@ class LessonViewModel(
     private val _ui = MutableStateFlow<LessonUi>(LessonUi.Loading)
     val ui: StateFlow<LessonUi> = _ui
 
-    private var session: LessonSession? = null
+    @Volatile private var session: LessonSession? = null
     private var baseLesson: Lesson? = null
     /** Старые уроки отдельных букв этого уровня (чтобы не дать XP дважды). */
     private var legacyIds: Set<String> = emptySet()
@@ -102,8 +102,11 @@ class LessonViewModel(
      * иначе распознаватель засчитал бы незнакомый жест без проверки.
      */
     private var recognizable: Set<String> = emptySet()
-    private var step = 0
+    /** Пишется в главном потоке, читается и в потоке камеры ([onFrame]). */
+    @Volatile private var step = 0
     @Volatile private var checking = false
+    /** Модель распознавания не загрузилась: до конца урока камера — тренировка без ИИ. */
+    private var aiLost = false
 
     init {
         viewModelScope.launch {
@@ -121,7 +124,8 @@ class LessonViewModel(
     }
 
     private fun begin(lesson: Lesson, attemptSeed: Long = seed) {
-        session = LessonSession(lesson, attemptSeed, onAttempt = { attempt -> viewModelScope.launch { log.record(attempt) } })
+        // NonCancellable: попытка записывается, даже если ученик сразу закрыл урок.
+        session = LessonSession(lesson, attemptSeed, onAttempt = { attempt -> viewModelScope.launch(NonCancellable) { log.record(attempt) } })
         publish()
     }
 
@@ -157,12 +161,32 @@ class LessonViewModel(
         publish()
     }
 
-    /** Кадр с камеры, фоновый поток. */
+    /**
+     * Кадр с камеры, фоновый поток. Шаг запоминаем до распознавания: если ученик за это время
+     * нажал «Пропустить» и перешёл дальше, итог камеры относится к прошлому заданию и не засчитывается новому.
+     */
     fun onFrame(bitmap: Bitmap, timestampMs: Long, rotationDegrees: Int = 0) {
         if (!checking) return
-        val result = signCheck.onFrame(bitmap, timestampMs, rotationDegrees) ?: return
-        checking = false
-        viewModelScope.launch { answer(Answer.Camera(result)) }
+        val frameStep = step
+        val frameSession = session
+        val outcome = signCheck.onFrame(bitmap, timestampMs, rotationDegrees) ?: return
+        viewModelScope.launch {
+            if (step != frameStep || session !== frameSession || !checking) return@launch
+            checking = false
+            when (outcome) {
+                is SignCheck.Outcome.Result -> answer(Answer.Camera(outcome.check))
+                SignCheck.Outcome.AiUnavailable -> aiUnavailable()
+            }
+        }
+    }
+
+    /**
+     * Модель жеста не загрузилась: проверить жест нечем. Попытка не записывается, задание
+     * и дальше камера в уроке становятся тренировкой без ИИ — жест не попадёт в «проверено ИИ».
+     */
+    private fun aiUnavailable() {
+        aiLost = true
+        publish()
     }
 
     /** Камера не засчитала жест: попробовать сразу ещё раз (та же буква, следующая попытка). */
@@ -240,7 +264,7 @@ class LessonViewModel(
             retryRound = s.isRetryRound,
             grade = s.lastGrade,
             checking = checking,
-            aiCheck = signCheck.aiConnected && ex.signIds.firstOrNull() in recognizable,
+            aiCheck = signCheck.aiConnected && !aiLost && ex.signIds.firstOrNull() in recognizable,
             canRetry = s.canRetryNow,
             xp = s.earnedXp,
             stage = s.currentStage,
@@ -257,7 +281,7 @@ class LessonViewModel(
     }
 
     override fun onCleared() {
-        signCheck.stop()
+        signCheck.close()
     }
 
     private companion object {

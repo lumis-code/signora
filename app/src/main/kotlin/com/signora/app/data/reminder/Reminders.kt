@@ -1,6 +1,7 @@
 package com.signora.app.data.reminder
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -63,6 +64,8 @@ class Reminders(private val context: Context) {
 }
 
 class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    // Разрешение на уведомления проверяет Reminders.canNotify в первой строке; lint не видит проверку внутри другой функции.
+    @SuppressLint("MissingPermission")
     override suspend fun doWork(): Result {
         if (!Reminders.canNotify(applicationContext)) return Result.success()
         val manager = applicationContext.getSystemService(NotificationManager::class.java)

@@ -1,0 +1,120 @@
+# Проект Xcode генерируется из этого файла (XcodeGen): `cd ios && xcodegen`.
+# Сам .xcodeproj в git не хранится. Общие с Android файлы берутся из репозитория напрямую, без копий.
+name: Signify
+options:
+  bundleIdPrefix: com.signora
+  deploymentTarget:
+    iOS: "16.2"
+  developmentLanguage: ru
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.10"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    # Скрипт текстов читает app/src/main/res и пишет в бандл.
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+packages:
+  SignifyCore: { path: Packages/SignifyCore }
+  SignifyData: { path: Packages/SignifyData }
+  RecognitionAPI: { path: Packages/RecognitionAPI }
+  # Распознавание (зона Алихана). Перед xcodegen: bash tools/fetch-recognition-deps.sh (TFLite и модели).
+  Recognition: { path: Packages/Recognition }
+targets:
+  Signify:
+    type: application
+    platform: iOS
+    sources:
+      - path: Signify
+      # Барс, логотип и иконка — PNG из Android.
+      - path: ../app/src/main/res/drawable-nodpi
+        group: Shared/Images
+        buildPhase: resources
+      # Шрифт Nunito из Android.
+      - path: ../app/src/main/res/font/nunito_variable.ttf
+        group: Shared/Fonts
+        buildPhase: resources
+      # Контент: папки целиком (в бандле — lessons/, vocabulary/, mock/).
+      - path: ../content/lessons
+        type: folder
+        group: Shared/Content
+        buildPhase: resources
+      - path: ../content/vocabulary
+        type: folder
+        group: Shared/Content
+        buildPhase: resources
+      - path: ../app/src/main/assets/mock
+        type: folder
+        group: Shared/Content
+        buildPhase: resources
+      - path: ../content/signs.csv
+        group: Shared/Content
+        buildPhase: resources
+      # labels.json моделей жестов: по ним приложение знает, какие жесты проверяет ИИ (буквы и слова главы 2).
+      - path: ../recognition/src/main/assets/models/alphabet_v2.labels.json
+        group: Shared/Content
+        buildPhase: resources
+      - path: ../recognition/src/main/assets/models/words_v2.labels.json
+        group: Shared/Content
+        buildPhase: resources
+    dependencies:
+      - package: SignifyCore
+      - package: SignifyData
+      - package: RecognitionAPI
+      - package: Recognition
+        product: Recognition
+      # Подсказки в камере (FrameAdvisor, CameraHint) и список моделей (SignModels).
+      - package: Recognition
+        product: RecognitionCore
+    preBuildScripts:
+      - name: Тексты из Android strings.xml (и ios/strings для того, чего на Android нет)
+        script: |
+          python3 "${SRCROOT}/tools/android_strings.py" "${SRCROOT}/.." "${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}"
+        basedOnDependencyAnalysis: false
+    info:
+      path: Signify/Info.plist
+      properties:
+        CFBundleDisplayName: Signify
+        CFBundleDevelopmentRegion: ru
+        CFBundleLocalizations: [ru, en]
+        UILaunchScreen:
+          UIColorName: ""
+        UIAppFonts: [nunito_variable.ttf]
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        NSCameraUsageDescription: "Камера нужна, чтобы тренировать жесты. Видео не уходит с телефона."
+        ITSAppUsesNonExemptEncryption: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.signora.app
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: NO
+  SignifyTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [SignifyTests]
+    dependencies:
+      - target: Signify
+      - package: SignifyCore
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+  SignifyUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [SignifyUITests]
+    dependencies:
+      - target: Signify
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Signify
+schemes:
+  Signify:
+    build:
+      targets:
+        Signify: all
+        SignifyTests: [test]
+        SignifyUITests: [test]
+    test:
+      targets: [SignifyTests, SignifyUITests]

@@ -1,0 +1,15 @@
+word,slovo_label,sign_id,note
+привет,Привет!,greet_privet,
+пока,Пока,greet_poka,"не «пока (что)»: это другой жест"
+хорошо,хорошо,resp_horosho,
+да,да,resp_da,
+я,я,pron_ya,"строчная «я»; «Я» в Slovo — буква дактиля"
+ты,ты,pron_ty,
+имя,имя,word_imya,
+что,что,q_chto,
+кто,кто?,q_kto,
+почему,почему,q_pochemu,
+друг,друг,people_drug,
+рад,рад,feel_rad,
+знать,знать,verb_znat,
+no_event,no_event,,"пустые ролики Slovo без жеста"

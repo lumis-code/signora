@@ -123,7 +123,12 @@ fun LessonScreen(
             initializer {
                 LessonViewModel(
                     lessonId, container.content, container.attemptLog,
-                    SignCheck(RecognizerProvider.create(appContext)), container.achievements,
+                    SignCheck(
+                        RecognizerProvider.create(appContext),
+                        modelUnavailable = RecognizerProvider::modelUnavailable,
+                        release = RecognizerProvider::release,
+                    ),
+                    container.achievements,
                     savedState = createSavedStateHandle(),
                 )
             }
@@ -152,7 +157,8 @@ fun LessonScreen(
         when (val state = ui) {
             LessonUi.Loading -> LoadingView()
             is LessonUi.NotFound -> Column(Modifier.fillMaxSize()) {
-                EmptyView(stringResource(R.string.lesson_soon, state.lessonId), Modifier.weight(1f))
+                // Служебный id урока ученику не показываем.
+                EmptyView(stringResource(R.string.lesson_soon_generic), Modifier.weight(1f))
                 PrimaryButton(stringResource(R.string.action_back), onClose, Modifier.padding(SignifyTheme.spacing.md))
             }
             is LessonUi.Playing -> Playing(state, vm, onExit = { confirmExit = true })
@@ -303,7 +309,7 @@ private fun Feedback(exercise: Exercise, grade: Grade, onContinue: () -> Unit, o
                 if (pose != null) Mascot(pose, 64.dp, Modifier.popIn(), animated = false)
             }
             if (exercise.graded && !grade.correct && !grade.skipped && grade.correctAnswer != null) {
-                Text(stringResource(R.string.fb_right_answer, grade.correctAnswer ?: ""), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.fb_right_answer, grade.correctAnswer), style = MaterialTheme.typography.titleMedium)
             }
             // Подсказка распознавателя после неудачи: что поправить («Руку почти не видно…»).
             if (!grade.correct && !grade.skipped) grade.hints.forEach { Text(it, style = MaterialTheme.typography.titleSmall) }
@@ -351,9 +357,8 @@ private fun ResultScreen(state: LessonUi.Finished, onReview: () -> Unit, onClose
         verticalArrangement = Arrangement.spacedBy(SignifyTheme.spacing.md),
     ) {
         Spacer(Modifier.height(SignifyTheme.spacing.md))
-        // Ни одной ошибки — барс в восторге; иначе просто радуется.
-        val perfect = r.graded > 0 && r.mistakes.isEmpty()
-        Mascot(if (perfect) MascotPose.MindBlown else MascotPose.Cheer, 200.dp)
+        // Барс на итоге радуется при любом исходе (решение 2026-12-20: MindBlown выглядел злым).
+        Mascot(MascotPose.Cheer, 200.dp)
         Text(
             when {
                 state.isReview -> stringResource(R.string.result_review_done)

@@ -43,7 +43,7 @@ enum class MascotPose(@DrawableRes val res: Int, @StringRes val description: Int
     Question(R.drawable.mascot_question, R.string.mascot_question, 446f / 640f),
     /** Пропуск проверки жеста: барс скрестил лапы. */
     Judging(R.drawable.mascot_judging, R.string.mascot_judging, 469f / 640f),
-    /** Идеальный урок без ошибок, новая глава. */
+    /** Новая глава открыта (итог урока без ошибок — Cheer, решение 2026-12-20). */
     MindBlown(R.drawable.mascot_mindblown, R.string.mascot_mindblown, 500f / 640f),
     /** Грустит: выход из урока на середине. */
     Sad(R.drawable.mascot_sad, R.string.mascot_sad, 498f / 640f),

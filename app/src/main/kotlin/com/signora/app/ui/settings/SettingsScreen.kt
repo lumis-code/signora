@@ -135,9 +135,9 @@ fun SettingsScreen(
 
             Section(stringResource(R.string.settings_account))
             SignifyCard {
-                Text(if (guest) stringResource(R.string.guest) else user?.name.orEmpty(), style = MaterialTheme.typography.titleMedium)
+                Text(if (guest) stringResource(R.string.guest) else user.name, style = MaterialTheme.typography.titleMedium)
                 Text(
-                    if (guest) stringResource(R.string.settings_guest_note) else user?.email.orEmpty(),
+                    if (guest) stringResource(R.string.settings_guest_note) else user.email,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(SignifyTheme.spacing.sm))

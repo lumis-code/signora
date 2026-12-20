@@ -87,13 +87,16 @@ fun SignVideo(
                 Modifier.size(56.dp).background(MaterialTheme.colorScheme.surfaceContainer, CircleShape),
                 contentAlignment = Alignment.Center,
             ) { Icon(Icons.Filled.PlayArrow, null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.primary) }
-            Spacer(Modifier.height(SignifyTheme.spacing.sm))
-            Text(
-                if (video == "placeholder") stringResource(R.string.video_soon) else video,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodyMedium,
-                textAlign = TextAlign.Center,
-            )
+            // Имя файла видео ученику не показываем: это служебная строка.
+            if (video == "placeholder") {
+                Spacer(Modifier.height(SignifyTheme.spacing.sm))
+                Text(
+                    stringResource(R.string.video_soon),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium,
+                    textAlign = TextAlign.Center,
+                )
+            }
             if (video == "placeholder" && noVideoHint != null) {
                 Text(
                     noVideoHint,

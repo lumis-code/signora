@@ -1,5 +1,6 @@
 package com.signora.app
 
+import androidx.room.withTransaction
 import com.signora.app.data.achievements.AchievementRepository
 import com.signora.app.data.settings.AppLocaleStore
 import com.signora.app.data.content.LocalCourseCatalog
@@ -45,7 +46,10 @@ class AppContainer(context: Context) {
     val economy: EconomyRepository by lazy { EconomyRepository(db).also { it.walletState } }
     /** Достижения: считаются из того же журнала, награда — XP в общий баланс. */
     val achievements: AchievementRepository by lazy { AchievementRepository(db, content, catalog, profile) }
-    private val roomLog by lazy { RoomAttemptLog(db.progressDao(), store, frozenDays = economy.frozenDays) }
+    private val roomLog by lazy { RoomAttemptLog(
+            db.progressDao(), store, frozenDays = economy.frozenDays,
+            inTransaction = { block -> db.withTransaction { block() } },
+        ) }
     val attemptLog: AttemptLog get() = roomLog
     val reminders: Reminders = Reminders(app)
     val settings: SettingsRepository = DataStoreSettingsRepository(store)
