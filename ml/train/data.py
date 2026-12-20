@@ -194,7 +194,97 @@ def without_pose(x: np.ndarray) -> np.ndarray:
     return out.astype(np.float32)
 
 
-def augment(x: np.ndarray, rng: np.random.Generator, pose_dropout: float = 0.0) -> np.ndarray:
+def time_warp(x: np.ndarray, rng: np.random.Generator, max_speed: float = 0.2) -> np.ndarray:
+    """Жест быстрее в одной части и медленнее в другой (скорость 1 ± max_speed).
+
+    Равномерное ускорение всего видео ничего не даёт: потом оно всё равно
+    приводится к N кадрам. Поэтому две части с разной скоростью: граница
+    в 30–70% длины. Кадры берутся ближайшие, без смешивания (флаги честные).
+    """
+    n = len(x)
+    if n < 3:
+        return x
+    split = rng.uniform(0.3, 0.7) * (n - 1)
+    speeds = rng.uniform(1 - max_speed, 1 + max_speed, size=2)
+    # Длина каждой части в новых кадрах = старая длина / скорость.
+    first, second = split / speeds[0], (n - 1 - split) / speeds[1]
+    total = max(2, int(round(first + second)) + 1)
+    t = np.linspace(0.0, first + second, total)
+    src = np.where(t <= first, t * speeds[0], split + (t - first) * speeds[1])
+    idx = np.clip(np.rint(src), 0, n - 1).astype(int)
+    return x[idx]
+
+
+def drop_hand_frames(x: np.ndarray, rng: np.random.Generator, rate: float = 0.1) -> np.ndarray:
+    """В части кадров кисть «потерялась» (смазана, плохой свет): нули и флаг 0.
+
+    Если так пропали бы все кисти во всём видео, возвращаем как было.
+    """
+    out = x.copy()
+    f = FLAGS.start
+    for sl, k in ((LEFT_HAND, 0), (RIGHT_HAND, 1)):
+        lost = (x[:, f + k] > 0.5) & (rng.random(len(x)) < rate)
+        out[lost, sl] = 0.0
+        out[lost, f + k] = 0.0
+    if not out[:, f:f + 2].any():
+        return x
+    return out
+
+
+def jitter(x: np.ndarray, rng: np.random.Generator, sigma: float = 0.02,
+           finger_sigma: float = 0.1, finger_prob: float = 0.3) -> np.ndarray:
+    """Дрожание точек кисти, как у MediaPipe при плохом свете.
+
+    Шум в долях размера ладони (запястье – основание среднего пальца), поэтому
+    одинаково работает и в нормализации от плеч, и от запястья. С вероятностью
+    finger_prob один палец кисти дрожит сильнее (палец «плохо видно»).
+    Позу не трогаем: её дрожание уже покрывает «без плеч в кадре».
+    """
+    out = x.copy()
+    f = FLAGS.start
+    for sl, k in ((LEFT_HAND, 0), (RIGHT_HAND, 1)):
+        present = x[:, f + k] > 0.5
+        m = int(present.sum())
+        if m == 0:
+            continue
+        pts = out[present, sl].reshape(m, 21, 3)
+        palm = np.linalg.norm(pts[:, 9, :2] - pts[:, 0, :2], axis=1)[:, None, None]
+        noise = rng.normal(0.0, sigma, size=pts.shape)
+        if rng.random() < finger_prob:
+            finger = int(rng.integers(0, 5))
+            points = slice(1 + 4 * finger, 5 + 4 * finger)  # 4 точки пальца
+            noise[:, points] += rng.normal(0.0, finger_sigma, size=(m, 4, 3))
+        out[present, sl] = (pts + noise * palm).reshape(m, -1)
+    return out.astype(np.float32)
+
+
+EXTRA_AUGMENTS = ("warp", "drop", "jitter")
+
+
+def augment_extra(x: np.ndarray, rng: np.random.Generator, parts=EXTRA_AUGMENTS) -> np.ndarray:
+    """Дополнительные аугментации флага --augment, каждая с вероятностью 0.5:
+    warp — разная скорость частей жеста, drop — потеря кисти в кадрах, jitter — дрожание точек.
+    """
+    unknown = set(parts) - set(EXTRA_AUGMENTS)
+    if unknown:
+        raise ValueError(f"неизвестные аугментации: {sorted(unknown)}")
+    if "warp" in parts and rng.random() < 0.5:
+        x = time_warp(x, rng)
+    if "drop" in parts and rng.random() < 0.5:
+        x = drop_hand_frames(x, rng)
+    if "jitter" in parts and rng.random() < 0.5:
+        x = jitter(x, rng)
+    return x
+
+
+def augment(x: np.ndarray, rng: np.random.Generator, pose_dropout: float = 0.0,
+            extra=()) -> np.ndarray:
+    """Базовые аугментации (всегда при обучении): кусок 80–100% длины (сдвиг по времени),
+    зеркало (левша), поворот ±10°, масштаб ±10%, сдвиг; «без плеч» с долей pose_dropout.
+
+    extra (флаг --augment): какие из EXTRA_AUGMENTS добавить после базовых. Случайные числа
+    для них берутся после базовых, поэтому без флага прогоны повторяются как раньше.
+    """
     x = random_crop(x, rng)
     if rng.random() < 0.5:
         x = mirror(x)
@@ -206,10 +296,13 @@ def augment(x: np.ndarray, rng: np.random.Generator, pose_dropout: float = 0.0) 
     )
     if pose_dropout > 0 and rng.random() < pose_dropout:
         x = without_pose(x)
+    if extra:
+        x = augment_extra(x, rng, extra)
     return x
 
 
 def make_batch(seqs: list[np.ndarray], frames: int, rng: Optional[np.random.Generator] = None,
-               pose_dropout: float = 0.0) -> np.ndarray:
-    """Пачка (B, frames, 204). С rng применяются аугментации."""
-    return np.stack([resample_nearest(augment(s, rng, pose_dropout) if rng is not None else s, frames) for s in seqs])
+               pose_dropout: float = 0.0, extra=()) -> np.ndarray:
+    """Пачка (B, frames, 204). С rng применяются аугментации (extra: ещё и из --augment)."""
+    return np.stack([resample_nearest(augment(s, rng, pose_dropout, extra) if rng is not None else s, frames)
+                     for s in seqs])

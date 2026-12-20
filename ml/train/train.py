@@ -25,7 +25,8 @@ from typing import Optional
 import numpy as np
 
 from ml.landmarks.normalize import FEATURE_DIM, FORMAT_VERSION
-from ml.train.data import NO_EVENT, Dataset, load_dataset, make_batch, split_by_user, without_pose
+from ml.train.data import (EXTRA_AUGMENTS, NO_EVENT, Dataset, load_dataset, make_batch, split_by_user,
+                           without_pose)
 from ml.train.metrics import confusion, per_class_accuracy, pick_threshold, verification_table
 
 
@@ -38,7 +39,8 @@ class BatchGenerator:
     """Каждую эпоху новые аугментации. Возвращает keras.utils.PyDataset."""
 
     @staticmethod
-    def create(data: Dataset, frames: int, batch_size: int, seed: int, pose_dropout: float = 0.0):
+    def create(data: Dataset, frames: int, batch_size: int, seed: int, pose_dropout: float = 0.0,
+               extra=()):
         keras = _keras()
 
         class _Gen(keras.utils.PyDataset):
@@ -53,7 +55,7 @@ class BatchGenerator:
 
             def __getitem__(self, i):
                 idx = self.order[i * batch_size:(i + 1) * batch_size]
-                x = make_batch([data.sequences[j] for j in idx], frames, self.rng, pose_dropout)
+                x = make_batch([data.sequences[j] for j in idx], frames, self.rng, pose_dropout, extra)
                 return x, data.labels[idx]
 
             def on_epoch_end(self):
@@ -132,6 +134,11 @@ def main(argv: Optional[list[str]] = None) -> int:
                         help="v1: точки и скорости; v2: плюс форма кисти (углы пальцев, расстояния)")
     parser.add_argument("--pose-dropout", type=float, default=0.3,
                         help="доля примеров «без плеч в кадре» при обучении (камера близко)")
+    parser.add_argument("--augment", nargs="?", const=",".join(EXTRA_AUGMENTS), default="",
+                        metavar="warp,drop,jitter",
+                        help="ещё аугментации: warp — разная скорость частей жеста, drop — потеря кисти "
+                             "в кадрах, jitter — дрожание точек и пальцев. Без списка — все. "
+                             "По умолчанию выкл., старые прогоны повторяются")
     parser.add_argument("--val-fraction", type=float, default=0.1, help="доля train-людей под валидацию")
     parser.add_argument("--max-false-accept", type=float, default=0.02,
                         help="для выбора порога: чужой жест в среднем проходит не чаще этого")
@@ -142,6 +149,9 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--limit", type=int, default=None, help="взять только первые N видео (для проверки)")
     parser.add_argument("--seed", type=int, default=0)
     args = parser.parse_args(argv)
+    extra = tuple(p for p in args.augment.split(",") if p)
+    if set(extra) - set(EXTRA_AUGMENTS):
+        parser.error(f"--augment: можно только {','.join(EXTRA_AUGMENTS)}")
 
     keras = _keras()
     keras.utils.set_random_seed(args.seed)
@@ -183,7 +193,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     x_val = make_batch(val.sequences, args.frames)
     started = time.time()
     history = model.fit(
-        BatchGenerator.create(train, args.frames, args.batch_size, args.seed, args.pose_dropout),
+        BatchGenerator.create(train, args.frames, args.batch_size, args.seed, args.pose_dropout, extra),
         validation_data=(x_val, val.labels),
         epochs=args.epochs,
         callbacks=[keras.callbacks.EarlyStopping("val_accuracy", patience=20, restore_best_weights=True,
