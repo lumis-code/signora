@@ -5,7 +5,7 @@
 2. предобучение (`train.py`, все классы, без людей теста) -> `<prefix>-pre`;
 3. дообучение на 13 словах + no_event для каждого зерна (`--init-from`, все слои, кроме последнего) -> `<prefix>-ls-sN`;
 4. ансамбль зёрен в одну TFLite (`ensemble.py`) -> `<prefix>-best`;
-5. `compare_words` против b8-best (= words_v2 в приложениях) на тех же людях -> `<prefix>-best/compare.json`
+5. `compare_words` против b8-best (= words_v2, прежняя модель слов) на тех же людях -> `<prefix>-best/compare.json`
    и вывод «ставить или нет» по критерию плана (см. verdict).
 
 Готовые шаги пропускаются (есть model.keras / compare.json), поэтому после обрыва можно запустить ту же
