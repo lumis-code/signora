@@ -42,6 +42,14 @@ android {
     buildFeatures {
         compose = true
     }
+
+    // Язык интерфейса меняется в самом приложении (AppLocaleStore): в App Bundle нужны все языки сразу,
+    // иначе Play поставит только язык телефона и выбранный в приложении язык не найдётся.
+    bundle {
+        language {
+            enableSplit = false
+        }
+    }
 }
 
 /**

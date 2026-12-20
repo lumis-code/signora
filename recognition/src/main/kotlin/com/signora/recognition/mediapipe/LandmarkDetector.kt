@@ -39,21 +39,27 @@ class LandmarkDetector(context: Context) : AutoCloseable {
 
     fun detect(bitmap: Bitmap, rotationDegrees: Int, timestampMs: Long): Detection {
         val upright = rotate(bitmap, rotationDegrees)
-        // MediaPipe в режиме VIDEO требует строго растущее время.
-        val ts = maxOf(timestampMs, lastTimestamp + 1).also { lastTimestamp = it }
-        val image = BitmapImageBuilder(upright).build()
+        try {
+            // MediaPipe в режиме VIDEO требует строго растущее время.
+            val ts = maxOf(timestampMs, lastTimestamp + 1).also { lastTimestamp = it }
+            val image = BitmapImageBuilder(upright).build()
 
-        val handResult = hands.detectForVideo(image, ts)
-        val rawHands = handResult.landmarks().zip(handResult.handedness()).mapNotNull { (lms, cats) ->
-            if (lms.size != FeatureFormat.HAND_POINTS || cats.isEmpty()) return@mapNotNull null
-            RawHand(points(lms, withVisibility = false), cats[0].categoryName(), cats[0].score())
+            val handResult = hands.detectForVideo(image, ts)
+            val rawHands = handResult.landmarks().zip(handResult.handedness()).mapNotNull { (lms, cats) ->
+                if (lms.size != FeatureFormat.HAND_POINTS || cats.isEmpty()) return@mapNotNull null
+                RawHand(points(lms, withVisibility = false), cats[0].categoryName(), cats[0].score())
+            }
+            val poseResult = pose.detectForVideo(image, ts)
+            val rawPose = poseResult.landmarks().firstOrNull()
+                ?.takeIf { it.size == FeatureFormat.MEDIAPIPE_POSE_POINTS }
+                ?.let { points(it, withVisibility = true) }
+
+            return Detection(RawFrame(rawHands, rawPose), upright.width.toDouble() / upright.height)
+        } finally {
+            // Повёрнутая копия кадра своя: освобождаем сразу (detectForVideo синхронный), не ждём сборщика.
+            // Кадр камеры не трогаем — им владеет приложение.
+            if (upright !== bitmap) upright.recycle()
         }
-        val poseResult = pose.detectForVideo(image, ts)
-        val rawPose = poseResult.landmarks().firstOrNull()
-            ?.takeIf { it.size == FeatureFormat.MEDIAPIPE_POSE_POINTS }
-            ?.let { points(it, withVisibility = true) }
-
-        return Detection(RawFrame(rawHands, rawPose), upright.width.toDouble() / upright.height)
     }
 
     private fun points(lms: List<NormalizedLandmark>, withVisibility: Boolean): FloatArray {

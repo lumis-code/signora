@@ -4,6 +4,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.signora.app.data.db.AttemptEntity
 import com.signora.app.data.db.LessonRunEntity
@@ -40,6 +41,9 @@ class RoomAttemptLog(
     private val today: () -> LocalDate = { LocalDate.now() },
     /** Дни, закрытые заморозкой серии (из магазина). */
     private val frozenDays: Flow<Set<LocalDate>> = kotlinx.coroutines.flow.flowOf(emptySet()),
+    /** Транзакция базы (в приложении — Room withTransaction). */
+    private val inTransaction: suspend (suspend () -> Unit) -> Unit = { it() },
+    private val now: () -> Long = System::currentTimeMillis,
 ) : AttemptLog {
 
     override suspend fun record(attempt: Attempt) = dao.insertAttempt(
@@ -105,22 +109,30 @@ class RoomAttemptLog(
     /**
      * Переносит прогресс из первой версии приложения (DataStore: completed_lessons, xp)
      * в журнал. Выполняется один раз, потом старые ключи удаляются.
+     *
+     * Все уроки пишутся одной транзакцией. Время переноса запоминается до записи: если перенос
+     * прервётся до удаления старых ключей, повтор запишет те же (урок, начало), уникальный индекс
+     * их пропустит — XP не удвоится.
      */
     suspend fun migrateLegacy() {
         val prefs = legacyStore.data.first()
         val completed = prefs[LEGACY_COMPLETED].orEmpty()
         val xp = prefs[LEGACY_XP] ?: 0
         if (completed.isEmpty() && xp == 0) return
-        val now = System.currentTimeMillis()
-        completed.sorted().forEachIndexed { i, id ->
-            dao.insertRun(LessonRunEntity(lessonId = id, language = "rsl", startedAtMs = now, finishedAtMs = now,
-                xp = if (i == 0) xp else 0, correctFirstTry = 0, graded = 0))
+        val at = prefs[LEGACY_AT] ?: now().also { t -> legacyStore.edit { it[LEGACY_AT] = t } }
+        inTransaction {
+            completed.sorted().forEachIndexed { i, id ->
+                dao.insertRun(LessonRunEntity(lessonId = id, language = "rsl", startedAtMs = at, finishedAtMs = at,
+                    xp = if (i == 0) xp else 0, correctFirstTry = 0, graded = 0))
+            }
         }
-        legacyStore.edit { it.remove(LEGACY_COMPLETED); it.remove(LEGACY_XP) }
+        legacyStore.edit { it.remove(LEGACY_COMPLETED); it.remove(LEGACY_XP); it.remove(LEGACY_AT) }
     }
 
     private companion object {
         val LEGACY_COMPLETED = stringSetPreferencesKey("completed_lessons")
         val LEGACY_XP = intPreferencesKey("xp")
+        /** Время начатого переноса (одно на все повторы). */
+        val LEGACY_AT = longPreferencesKey("legacy_migration_at")
     }
 }

@@ -11,7 +11,4 @@
     <string name="reminder_not_asked">Время напоминания выбрано, но уведомления ещё не разрешены. Нажми «Включить».</string>
     <string name="reminder_enable">Включить</string>
     <string name="xp_amount">%1$d XP</string>
-    <string name="option_state_selected">Выбрано</string>
-    <string name="option_state_correct">Верно</string>
-    <string name="option_state_wrong">Неверно</string>
 </resources>

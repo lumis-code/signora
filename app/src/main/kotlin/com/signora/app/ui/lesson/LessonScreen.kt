@@ -157,7 +157,8 @@ fun LessonScreen(
         when (val state = ui) {
             LessonUi.Loading -> LoadingView()
             is LessonUi.NotFound -> Column(Modifier.fillMaxSize()) {
-                EmptyView(stringResource(R.string.lesson_soon, state.lessonId), Modifier.weight(1f))
+                // Служебный id урока ученику не показываем.
+                EmptyView(stringResource(R.string.lesson_soon_generic), Modifier.weight(1f))
                 PrimaryButton(stringResource(R.string.action_back), onClose, Modifier.padding(SignifyTheme.spacing.md))
             }
             is LessonUi.Playing -> Playing(state, vm, onExit = { confirmExit = true })
@@ -341,13 +342,6 @@ private fun Feedback(exercise: Exercise, grade: Grade, onContinue: () -> Unit, o
     }
 }
 
-/**
- * Барс на итоге урока: при любом исходе радуется (Cheer), и без ошибок, и с ошибками.
- * Решение 2026-12-20: картинка MindBlown с паром из ушей выглядела злой, поэтому для урока без ошибок её не показываем.
- */
-@Suppress("UNUSED_PARAMETER")
-internal fun resultMascotPose(graded: Int, mistakes: Int): MascotPose = MascotPose.Cheer
-
 private data class Quad<A, B, C, D>(val a: A, val b: B, val c: C, val d: D)
 
 @Composable
@@ -363,7 +357,8 @@ private fun ResultScreen(state: LessonUi.Finished, onReview: () -> Unit, onClose
         verticalArrangement = Arrangement.spacedBy(SignifyTheme.spacing.md),
     ) {
         Spacer(Modifier.height(SignifyTheme.spacing.md))
-        Mascot(resultMascotPose(r.graded, r.mistakes.size), 200.dp)
+        // Барс на итоге радуется при любом исходе (решение 2026-12-20: MindBlown выглядел злым).
+        Mascot(MascotPose.Cheer, 200.dp)
         Text(
             when {
                 state.isReview -> stringResource(R.string.result_review_done)

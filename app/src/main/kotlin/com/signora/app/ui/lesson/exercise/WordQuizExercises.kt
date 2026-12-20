@@ -19,6 +19,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.stateDescription
+import com.signora.app.ui.designsystem.optionStateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import com.signora.app.ui.designsystem.MockBadge
@@ -36,6 +38,10 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.runtime.toMutableStateList
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -73,10 +79,11 @@ private fun placeholder(video: String) = video == LetterMaterials.PLACEHOLDER
  */
 @Composable
 fun MatchPairsExercise(exercise: Exercise.MatchPairs, mock: Boolean, revealed: Boolean, onAnswer: (Answer) -> Unit) {
-    val matched = remember(exercise) { mutableStateListOf<String>() }
-    val wrong = remember(exercise) { mutableStateListOf<String>() }
-    var video by remember(exercise) { mutableStateOf<String?>(null) }
-    var word by remember(exercise) { mutableStateOf<String?>(null) }
+    // Ход задания переживает поворот экрана и возврат в приложение.
+    val matched = rememberSaveable(exercise, saver = StringListSaver) { mutableStateListOf<String>() }
+    val wrong = rememberSaveable(exercise, saver = StringListSaver) { mutableStateListOf<String>() }
+    var video by rememberSaveable(exercise) { mutableStateOf<String?>(null) }
+    var word by rememberSaveable(exercise) { mutableStateOf<String?>(null) }
     var flash by remember(exercise) { mutableStateOf<Pair<String, String>?>(null) }
 
     // Неверная пара подсвечивается красным ненадолго.
@@ -211,6 +218,8 @@ private fun MatchTile(
         },
         label = "matchContainer",
     )
+    // Неверная пара мигает красным — TalkBack слышит это словами.
+    val stateText = optionStateDescription(state, wrong = stringResource(R.string.match_pair_wrong))
     val tint = when (state) {
         OptionState.Correct -> c.onSuccessContainer
         OptionState.Selected -> scheme.onPrimaryContainer
@@ -227,7 +236,10 @@ private fun MatchTile(
                 role = Role.Button,
                 onClick = onClick,
             )
-            .semantics { contentDescription = description },
+            .semantics {
+                contentDescription = description
+                if (stateText != null) stateDescription = stateText
+            },
     ) {
         Box(contentAlignment = Alignment.Center) {
             content(tint)
@@ -241,13 +253,19 @@ private fun MatchTile(
     }
 }
 
+/** Список строк в состоянии экрана, который сохраняется при повороте (rememberSaveable). */
+private val StringListSaver = listSaver<SnapshotStateList<String>, String>(
+    save = { it.toList() },
+    restore = { it.toMutableStateList() },
+)
+
 private val MATCH_ROW_HEIGHT = 104.dp
 private const val MATCH_FLASH_MS = 700L
 
 /** «Верно или нет»: видео жеста и слово рядом. */
 @Composable
 fun TrueFalseExercise(exercise: Exercise.TrueFalse, mock: Boolean, revealed: Boolean, onAnswer: (Answer) -> Unit) {
-    var picked by remember(exercise) { mutableStateOf<Boolean?>(null) }
+    var picked by rememberSaveable(exercise) { mutableStateOf<Boolean?>(null) }
     Column(verticalArrangement = Arrangement.spacedBy(SignifyTheme.spacing.sm)) {
         QuizTitle(stringResource(R.string.ex_true_false_title, exercise.shown))
         SignVideo(
@@ -277,9 +295,9 @@ fun TrueFalseExercise(exercise: Exercise.TrueFalse, mock: Boolean, revealed: Boo
 /** «Быстрый раунд»: видео подряд, на каждое — слово из двух. Ответ — после последнего видео. */
 @Composable
 fun QuickRoundExercise(exercise: Exercise.QuickRound, mock: Boolean, revealed: Boolean, onAnswer: (Answer) -> Unit) {
-    var index by remember(exercise) { mutableIntStateOf(0) }
-    var picked by remember(exercise) { mutableStateOf<String?>(null) }
-    val wrong = remember(exercise) { mutableStateListOf<String>() }
+    var index by rememberSaveable(exercise) { mutableIntStateOf(0) }
+    var picked by rememberSaveable(exercise) { mutableStateOf<String?>(null) }
+    val wrong = rememberSaveable(exercise, saver = StringListSaver) { mutableStateListOf<String>() }
     val item = exercise.items.getOrNull(index) ?: exercise.items.last()
 
     // После выбора — полсекунды показываем верно/неверно и идём к следующему видео.

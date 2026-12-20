@@ -43,11 +43,27 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.res.stringResource
+import com.signora.app.R
 import androidx.compose.ui.unit.dp
 import com.signora.app.ui.theme.SignifyTheme
 
 /** Состояние варианта ответа или выбора. */
 enum class OptionState { Idle, Selected, Correct, Wrong, Disabled }
+
+/**
+ * Состояние варианта словами для TalkBack: цвет рамки он не видит. Так же на iOS (те же ключи).
+ * [wrong] — текст для неверного варианта (в «Соедини пары» — «Неверная пара»).
+ */
+@Composable
+fun optionStateDescription(state: OptionState, wrong: String = stringResource(R.string.option_state_wrong)): String? = when (state) {
+    OptionState.Selected -> stringResource(R.string.option_state_selected)
+    OptionState.Correct -> stringResource(R.string.option_state_correct)
+    OptionState.Wrong -> wrong
+    OptionState.Idle, OptionState.Disabled -> null
+}
 
 /**
  * Карточка-вариант: выбор цели, уровня, ответа в задании (дизайн A+C).
@@ -94,6 +110,7 @@ fun OptionCard(
     val interaction = remember { MutableInteractionSource() }
     val shape = MaterialTheme.shapes.medium
     val thick = state == OptionState.Selected || state == OptionState.Correct || state == OptionState.Wrong
+    val stateText = optionStateDescription(state)
     Box(
         modifier
             .fillMaxWidth()
@@ -112,7 +129,8 @@ fun OptionCard(
                 interactionSource = interaction,
                 indication = null,
                 onClick = onClick,
-            ),
+            )
+            .then(if (stateText != null) Modifier.semantics { stateDescription = stateText } else Modifier),
         contentAlignment = Alignment.CenterStart,
     ) {
         Row(

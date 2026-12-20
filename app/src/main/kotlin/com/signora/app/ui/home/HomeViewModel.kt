@@ -16,6 +16,8 @@ import com.signora.app.domain.plan.PlanGenerator
 import com.signora.app.domain.profile.UserProfile
 import com.signora.app.domain.progress.ProgressSummary
 import com.signora.app.ui.designsystem.UiState
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -24,6 +26,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 
 enum class LessonStatus {
@@ -107,10 +110,16 @@ class HomeViewModel(
     log: AttemptLog,
     /** Каталог языков и курсов (сейчас локальный, позже серверный). */
     private val catalog: CourseCatalog = LocalCourseCatalog(content),
+    /** Где считать обзор (в тестах — тестовый диспетчер). */
+    computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
 
     private val retry = MutableStateFlow(0)
 
+    /**
+     * Ошибка ловится внутри [retry]: иначе после первой ошибки поток завершался бы
+     * и «Повторить» ничего не делало. Пересчёт обзора — на Dispatchers.Default, не в главном потоке.
+     */
     val state: StateFlow<UiState<LearningOverview>> = retry.flatMapLatest {
         profiles.profile.flatMapLatest { profile ->
             // Изучаемый жестовый язык (не язык интерфейса!) определяет курс.
@@ -125,8 +134,9 @@ class HomeViewModel(
                 UiState.Ready(overview(profile, course, available, summary, res.ready, res.video)) as UiState<LearningOverview>
             }
         }
+            .flowOn(computeDispatcher)
+            .catch { emit(UiState.Error(UiErrors.LOAD_FAILED)) }
     }
-        .catch { emit(UiState.Error(UiErrors.LOAD_FAILED)) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState.Loading)
 
     fun retry() {

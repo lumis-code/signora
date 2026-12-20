@@ -16,7 +16,9 @@ import com.signora.app.domain.achievements.AchievementStats
 import com.signora.app.domain.achievements.RunRecord
 import com.signora.app.domain.catalog.CourseCatalog
 import com.signora.app.domain.model.SignLanguages
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
@@ -133,6 +135,8 @@ class AchievementRepository(
                 rewardXp = unlocked.sumOf { it.xpReward },
             )
         }
+        // Пересчёт статистики по всему журналу — не в главном потоке.
+        .flowOn(Dispatchers.Default)
 
     /** Полученные, но ещё не показанные (очередь уведомлений, по порядку получения). */
     val unnoticed: Flow<List<AchievementDef>> = dao.unnoticed().map { list -> list.mapNotNull { AchievementCatalog.byId(it.id) } }

@@ -182,13 +182,24 @@ class OnboardingViewModel(
         }
     }
 
+    /** Сохранение уже идёт: второе нажатие «Начать» не сохраняет профиль и не уходит с экрана дважды. */
+    private var finishing = false
+
     /** Сохранить профиль. [asGuest]: без аккаунта, войти можно позже. */
     fun finish(asGuest: Boolean, onDone: () -> Unit) {
+        if (finishing) return
+        finishing = true
         viewModelScope.launch {
-            val profile = _state.value.profile.copy(onboardingCompleted = true)
-            profiles.update { profile }
-            reminders?.schedule(profile.reminder)
-            if (asGuest) auth.continueAsGuest()
+            try {
+                val profile = _state.value.profile.copy(onboardingCompleted = true)
+                profiles.update { profile }
+                reminders?.schedule(profile.reminder)
+                if (asGuest) auth.continueAsGuest()
+            } catch (e: Throwable) {
+                // Не сохранилось: можно нажать ещё раз.
+                finishing = false
+                throw e
+            }
             onDone()
         }
     }

@@ -9,7 +9,4 @@
     <string name="reminder_not_asked">The reminder time is set, but notifications aren\'t allowed yet. Tap “Turn on”.</string>
     <string name="reminder_enable">Turn on</string>
     <string name="xp_amount">%1$d XP</string>
-    <string name="option_state_selected">Selected</string>
-    <string name="option_state_correct">Correct</string>
-    <string name="option_state_wrong">Wrong</string>
 </resources>

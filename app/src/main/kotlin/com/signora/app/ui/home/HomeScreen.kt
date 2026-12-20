@@ -46,6 +46,7 @@ import com.signora.app.ui.designsystem.ProgressRing
 import com.signora.app.ui.designsystem.SignifyCard
 import com.signora.app.ui.designsystem.SignifyProgressBar
 import com.signora.app.ui.designsystem.StatChip
+import androidx.compose.material3.minimumInteractiveComponentSize
 import com.signora.app.ui.designsystem.StateContent
 import com.signora.app.ui.designsystem.softShadow
 import com.signora.app.ui.designsystem.cardEdge
@@ -124,11 +125,11 @@ private fun TopBar(data: LearningOverview, wallet: Wallet, onOpenShop: () -> Uni
             pluralStringResource(R.plurals.streak_days_cd, data.summary.streakDays, data.summary.streakDays),
         )
         Spacer(Modifier.width(SignifyTheme.spacing.sm))
-        // Баланс XP ведёт в магазин.
+        // Баланс XP ведёт в магазин. Зона нажатия не меньше 48 dp, хотя сам чип ниже.
         StatChip(
             Icons.Filled.Star, "${wallet.balance}", SignifyTheme.colors.reward,
             stringResource(R.string.home_balance_cd, wallet.balance),
-            Modifier.clip(CircleShape).clickable(role = Role.Button, onClick = onOpenShop),
+            Modifier.minimumInteractiveComponentSize().clip(CircleShape).clickable(role = Role.Button, onClick = onOpenShop),
         )
     }
 }

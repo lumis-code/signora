@@ -514,4 +514,10 @@
     <string name="stickers_album_cd">Альбом стикеров: собрано %1$d из %2$d</string>
     <string name="sticker_cd">Стикер «%1$s»</string>
     <string name="sticker_empty_cd">Стикер «%1$s» ещё не получен</string>
+    <!-- Состояние варианта ответа для TalkBack (те же ключи берёт iOS). -->
+    <string name="option_state_selected">Выбрано</string>
+    <string name="option_state_correct">Верно</string>
+    <string name="option_state_wrong">Неверно</string>
+    <string name="match_pair_wrong">Неверная пара</string>
+    <string name="lesson_soon_generic">Этот урок скоро появится</string>
 </resources>

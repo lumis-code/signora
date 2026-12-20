@@ -5,6 +5,8 @@ import android.util.Log
 import com.signora.recognition.FrameInput
 import com.signora.recognition.SignRecognizer
 import com.signora.recognition.SignResult
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 
 /**
  * Настоящий распознаватель: кадр -> MediaPipe -> признаки v1 -> модель TFLite -> SignResult.
@@ -18,7 +20,7 @@ import com.signora.recognition.SignResult
  * жест сам не засчитываем: result() = null, а modelUnavailable() = true ([ModelAvailabilityReporting]) —
  * приложение переводит задание в тренировку без ИИ. Так же на iOS.
  *
- * start/stop вызываются из главного потока, submit/result из потока камеры.
+ * start/stop/close вызываются из главного потока и не ждут кадр; submit/result — из потока камеры.
  */
 class MediaPipeSignRecognizer internal constructor(
     private val loader: ModelLoader,
@@ -58,25 +60,69 @@ class MediaPipeSignRecognizer internal constructor(
     private var lastDetectMs = 0L
     private var lastFrameInfo = ""
 
+    /**
+     * Блокировка потока камеры: submit/result и освобождение моделей. start/stop её не берут —
+     * иначе главный поток ждал бы submit, который грузит модели (сотни мс) или считает кадр.
+     */
+    private val lock = ReentrantLock()
+
+    /** Запрос проверки: новый объект на каждый start, чтобы submit отличал старую цель от новой. */
+    private class Request(val signId: String)
+
+    /** Текущая цель (пишет главный поток в start/stop). */
+    @Volatile private var request: Request? = null
+    /** close() попросил освободить модели, а submit в это время работал: освободит он сам, закончив кадр. */
+    @Volatile private var closeRequested = false
+    /** Запрос, для которого модель есть, но не загрузилась. */
+    @Volatile private var unavailableFor: Request? = null
+
+    // Дальше — только под [lock].
+    /** Запрос, для которого созданы session/fallback. */
+    private var active: Request? = null
     private var session: RecognitionSession? = null
     private var fallback: FallbackSession? = null
-    private var targetSignId: String? = null
-    /** Модель текущего жеста есть, но не загрузилась: проверять нечем. */
-    private var unavailable = false
 
-    @Synchronized
     override fun start(targetSignId: String) {
-        this.targetSignId = targetSignId
-        session = null
-        fallback = null
-        unavailable = false
+        request = Request(targetSignId)
     }
 
-    @Synchronized
     override fun submit(frame: FrameInput) {
-        val target = targetSignId ?: return
-        if (unavailable) return
-        if (session == null && fallback == null) begin(target)
+        lock.withLock { process(frame) }
+        releaseIfRequested()
+    }
+
+    override fun result(): SignResult? = lock.withLock {
+        if (active == null || active !== request) null else session?.result() ?: fallback?.result()
+    }
+
+    override fun stop() {
+        request = null
+    }
+
+    override fun modelUnavailable(): Boolean {
+        val r = request
+        return r != null && unavailableFor === r
+    }
+
+    /**
+     * Освободить модели (например, при закрытии экрана). После этого можно снова вызвать start.
+     * Не ждёт кадр в потоке камеры: если submit сейчас работает, модели освободит он, закончив кадр.
+     */
+    fun close() {
+        stop()
+        closeRequested = true
+        releaseIfRequested()
+    }
+
+    private fun process(frame: FrameInput) {
+        val req = request
+        if (req !== active) {
+            active = req
+            session = null
+            fallback = null
+        }
+        if (req == null || unavailableFor === req) return
+        if (session == null && fallback == null) begin(req)
         fallback?.let { it.onFrame(); return }
         if (session == null) return
 
@@ -93,30 +139,30 @@ class MediaPipeSignRecognizer internal constructor(
         logSpeed(frame.timestampMs, detection)
     }
 
-    @Synchronized
-    override fun result(): SignResult? = session?.result() ?: fallback?.result()
-
-    @Synchronized
-    override fun stop() {
-        targetSignId = null
-        session = null
-        fallback = null
-        unavailable = false
+    /**
+     * Освобождает модели, если об этом просили и submit не работает. Флаг перечитываем после
+     * разблокировки: close() мог поставить его, пока submit держал блокировку.
+     */
+    private fun releaseIfRequested() {
+        while (closeRequested && lock.tryLock()) {
+            try {
+                if (closeRequested) {
+                    closeRequested = false
+                    active = null
+                    session = null
+                    fallback = null
+                    detector?.close()
+                    detector = null
+                    slots.forEach { it.classifier?.close(); it.classifier = null }
+                }
+            } finally {
+                lock.unlock()
+            }
+        }
     }
 
-    @Synchronized
-    override fun modelUnavailable(): Boolean = unavailable
-
-    /** Освободить модели (например, при закрытии экрана). После этого можно снова вызвать start. */
-    @Synchronized
-    fun close() {
-        stop()
-        detector?.close()
-        detector = null
-        slots.forEach { it.classifier?.close(); it.classifier = null }
-    }
-
-    private fun begin(target: String) {
+    private fun begin(req: Request) {
+        val target = req.signId
         val found = slots.firstNotNullOfOrNull { slot ->
             slot.labels?.let { labels -> catalog.classIndex(target, labels)?.let { Triple(slot, labels, it) } }
         }
@@ -128,7 +174,7 @@ class MediaPipeSignRecognizer internal constructor(
         val (slot, labels, index) = found
         if (!ensureModels(slot, labels)) {
             Log.e(TAG, "модель ${slot.files.model} не загрузилась: жест $target без проверки ИИ")
-            unavailable = true
+            unavailableFor = req
             return
         }
         session = RecognitionSession(index, labels.classes, labels.thresholdFor(index), slot.classifier!!,

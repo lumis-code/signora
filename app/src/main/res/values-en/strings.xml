@@ -499,4 +499,10 @@
     <string name="stickers_album_cd">Sticker album: %1$d of %2$d collected</string>
     <string name="sticker_cd">Sticker “%1$s”</string>
     <string name="sticker_empty_cd">Sticker “%1$s” not collected yet</string>
+    <!-- Answer option state for TalkBack (iOS uses the same keys). -->
+    <string name="option_state_selected">Selected</string>
+    <string name="option_state_correct">Correct</string>
+    <string name="option_state_wrong">Wrong</string>
+    <string name="match_pair_wrong">Wrong pair</string>
+    <string name="lesson_soon_generic">This lesson is coming soon</string>
 </resources>

@@ -149,14 +149,18 @@ fun QuietButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
 fun RoundIconButton(icon: ImageVector, contentDescription: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val c = SignifyTheme.colors
     val interaction = remember { MutableInteractionSource() }
-    // Внешняя зона нажатия 48 dp, сама кнопка 44 dp.
-    Box(modifier.size(SignifyTheme.spacing.touchTarget), contentAlignment = Alignment.Center) {
+    // Зона нажатия — весь внешний квадрат 48 dp, сама кнопка 44 dp (нажатие по краю тоже срабатывает).
+    Box(
+        modifier
+            .size(SignifyTheme.spacing.touchTarget)
+            .clickable(interaction, indication = null, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
         Box(
             Modifier
                 .chunky(interaction, c.cardEdge, depth = 3.dp)
                 .size(44.dp)
-                .background(MaterialTheme.colorScheme.surfaceContainer, CircleShape)
-                .clickable(interaction, indication = null, role = Role.Button, onClick = onClick),
+                .background(MaterialTheme.colorScheme.surfaceContainer, CircleShape),
             contentAlignment = Alignment.Center,
         ) { Icon(icon, contentDescription, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(22.dp)) }
     }
