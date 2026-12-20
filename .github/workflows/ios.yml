@@ -137,7 +137,8 @@ jobs:
           grep -E "error:|warning: .*(deprecated|unused)|Test Case .* failed|Executed [0-9]+ test|XCTAssert|failed -|Failing tests" /tmp/test.log | sort -u | head -120 || true
           tail -15 /tmp/test.log
           exit $code
-      - name: Скриншоты экранов (iPhone SE, 16 Pro, 16 Pro Max; светлая/тёмная; RU/EN)
+      - name: Скриншоты экранов (iPhone SE + крупный шрифт, 16, 16 Pro, 16 Pro Max; светлая/тёмная; RU/EN)
+        timeout-minutes: 25
         run: bash ios/tools/ci-screens.sh ios/dd/Build/Products/Debug-iphonesimulator/Signify.app
       - name: Тесты на симуляторе iOS 16 (минимальная версия)
         continue-on-error: true
