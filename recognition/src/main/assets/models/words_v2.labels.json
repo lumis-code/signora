@@ -1,0 +1,42 @@
+{
+  "format_version": 1,
+  "feature_dim": 204,
+  "frames": 32,
+  "resample": "nearest",
+  "classes": [
+    "да",
+    "друг",
+    "знать",
+    "имя",
+    "кто",
+    "пока",
+    "почему",
+    "привет",
+    "рад",
+    "ты",
+    "хорошо",
+    "что",
+    "я",
+    "no_event"
+  ],
+  "no_event": "no_event",
+  "threshold": 0.5,
+  "arch": "v2",
+  "pose_optional": true,
+  "ensemble": 2,
+  "sign_ids": {
+    "да": "resp_da",
+    "друг": "people_drug",
+    "знать": "verb_znat",
+    "имя": "word_imya",
+    "кто": "q_kto",
+    "пока": "greet_poka",
+    "почему": "q_pochemu",
+    "привет": "greet_privet",
+    "рад": "feel_rad",
+    "ты": "pron_ty",
+    "хорошо": "resp_horosho",
+    "что": "q_chto",
+    "я": "pron_ya"
+  }
+}

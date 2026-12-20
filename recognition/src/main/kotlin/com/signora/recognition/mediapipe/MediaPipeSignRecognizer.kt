@@ -183,8 +183,11 @@ class MediaPipeSignRecognizer internal constructor(
         /** Буквы дактиля (Bukva + Slovo). */
         val ALPHABET = ModelFiles("models/alphabet_v2.tflite", "models/alphabet_v2.labels.json")
 
-        /** 15 слов главы 2 (Slovo; «нет» и «спасибо» временно заменены, см. ml/datasets/words_ch2.csv). */
-        val WORDS = ModelFiles("models/words_v1.tflite", "models/words_v1.labels.json")
+        /**
+         * 13 слов главы 2 (Б8: Slovo, предобучение на буквах Bukva, ансамбль двух моделей; ml/datasets/slovo_words.csv).
+         * «нет» и «спасибо» в Slovo нет — модель их не знает, в уроке это тренировка без проверки ИИ.
+         */
+        val WORDS = ModelFiles("models/words_v2.tflite", "models/words_v2.labels.json")
 
         /** Все модели по умолчанию, в порядке проверки (для покрытия в app/). */
         val DEFAULT_MODELS = listOf(ALPHABET, WORDS)

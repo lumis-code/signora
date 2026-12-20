@@ -11,7 +11,7 @@ Gradle-модуль `:recognition`, пакет `com.signora.recognition.mediapip
   -> HandAssigner          какая кисть левая, какая правая (метка MediaPipe + поза)
   -> FeatureNormalizer     признаки v1: 204 числа на кадр (как в ml/)
   -> RecognitionSession    окно 1.6 с -> 32 кадра -> модель (кадр и зеркало) -> решение
-  -> TfliteClassifier      models/alphabet_v2.tflite (буквы) или models/words_v1.tflite (слова)
+  -> TfliteClassifier      models/alphabet_v2.tflite (буквы) или models/words_v2.tflite (слова)
   -> SignResult(score, passed, hint)
 ```
 
@@ -37,7 +37,7 @@ Gradle-модуль `:recognition`, пакет `com.signora.recognition.mediapip
 Файл только читается: при сборке он копируется в assets модуля.
 Моделей две (`MediaPipeSignRecognizer.DEFAULT_MODELS`): буквы, потом слова. Жест проверяет первая
 модель, у которой есть класс с таким `gloss_ru`. Буква «Я» и слово «я» различаются регистром,
-поэтому `gloss_ru` у слов пишем строчными, как классы в `words_v1.labels.json`.
+поэтому `gloss_ru` у слов пишем строчными, как классы в `words_v2.labels.json`.
 Если ни одна модель жест не знает или модели не загрузились, распознаватель ведёт
 себя как `FakeSignRecognizer`: засчитывает после 30 кадров, и урок не ломается.
 
@@ -46,11 +46,17 @@ Gradle-модуль `:recognition`, пакет `com.signora.recognition.mediapip
 | Файл | Откуда | В git |
 |---|---|---|
 | `models/alphabet_v2.tflite`, `alphabet_v2.labels.json` | `ml/runs/bukva-v2` (`--arch v2 --pose-dropout 0.3`) | да, 1.7 МБ |
-| `models/words_v1.tflite`, `words_v1.labels.json` | `ml/runs/words-full-s0` (15 слов главы 2 + `no_event`, Slovo; порог 0.3) | да, 1.7 МБ |
+| `models/words_v2.tflite`, `words_v2.labels.json` | `ml/runs/b8-best` (Б8: 13 слов главы 2 + `no_event`, Slovo, предобучение на буквах Bukva, ансамбль двух моделей в одном файле; порог 0.5) | да, 3.3 МБ |
 | `models/hand_landmarker.task`, `pose_landmarker_full.task` | серверы Google MediaPipe | нет, скачиваются при сборке (~17 МБ) |
 
-**Модель слов — прототип на Slovo**: 20 видео на слово, средняя точность по словам на тесте 75%,
-«нет» и «спасибо» обучены на заменах («еще нет», «благодарность»), см. `ml/README.md`.
+**Модель слов — прототип на Slovo (лицензия — вариант CC BY-SA 4.0 со своими условиями, до релиза проверить)**:
+~20 видео на слово. На людях, которых модель не видела (207 видео, 28 человек): точность по словам 85.3%
+(у прежней `words_v1` 69.6%), с `no_event` 91.3%; при пороге 0.5 засчитано своих 74.5%, чужих 0.47%,
+худшая пара 17% («знать» → «ты»). Слабое место — «что» (путается с «ты», «почему», «знать»).
+«нет» и «спасибо» в Slovo нет, поэтому в модели их нет: приложение не включает для них проверку ИИ (покрытие).
+Если на телефоне 0.5 окажется строгим, порог можно опустить до 0.3 (своих 85.3%, чужих 1.59%). Подробно: `ml/README.md`, раздел «Б8».
+Тест-вектор `src/test/resources/parity_words_v2.json` (делает `ios/tools/make-words-parity.py`): настоящие видео Slovo
+тестовых людей (сырые точки MediaPipe, признаки, вероятности Python) и трудные окна; по нему сверяется iOS.
 
 **Модель алфавита — прототип на датасете Bukva (вариант CC BY-SA 4.0). Не для релиза**,
 пока не проверена лицензия и нет модели на своих записях носителей.

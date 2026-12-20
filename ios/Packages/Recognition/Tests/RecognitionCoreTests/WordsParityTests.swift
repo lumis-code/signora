@@ -14,9 +14,10 @@ private final class Replay: Classifier {
     }
 }
 
-/// Модель слов words_v1 на iOS: тест-вектор recognition/src/test/resources/parity_words_v1.json
-/// (делает ios/tools/make-words-parity.py из Python). Окна «как у слов»: две руки, движение, кисть у края,
-/// руки пропадают. Здесь, на Linux, — признаки и решение; вероятности TFLite сверяет RecognitionTests на симуляторе.
+/// Модель слов words_v2 на iOS: тест-вектор recognition/src/test/resources/parity_words_v2.json
+/// (делает ios/tools/make-words-parity.py из Python). Окна: настоящие видео Slovo людей, которых модель не видела
+/// (сырые точки MediaPipe), и трудные окна: две руки, кисть у края, руки пропадают, нет позы.
+/// Здесь, на Linux, — признаки и решение; вероятности TFLite сверяет RecognitionTests на симуляторе.
 final class WordsParityTests: XCTestCase {
     private var repoRoot: URL {
         var url = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
@@ -28,12 +29,12 @@ final class WordsParityTests: XCTestCase {
     }
 
     private func fixture() throws -> [String: Any] {
-        let data = try Data(contentsOf: repoRoot.appendingPathComponent("recognition/src/test/resources/parity_words_v1.json"))
+        let data = try Data(contentsOf: repoRoot.appendingPathComponent("recognition/src/test/resources/parity_words_v2.json"))
         return try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
     }
 
     private func labels() throws -> ModelLabels {
-        try ModelLabels.parse(Data(contentsOf: repoRoot.appendingPathComponent("recognition/src/main/assets/models/words_v1.labels.json")))
+        try ModelLabels.parse(Data(contentsOf: repoRoot.appendingPathComponent("recognition/src/main/assets/models/words_v2.labels.json")))
     }
 
     private func floats(_ a: Any?) -> [Float] { (a as? [Any] ?? []).map { Float(($0 as! NSNumber).doubleValue) } }

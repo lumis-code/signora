@@ -89,8 +89,10 @@ final class SignCatalogTests: XCTestCase {
         let models = try SignModels.all.map { name in
             try ModelLabels.parse(Data(contentsOf: root.appendingPathComponent("recognition/src/main/assets/models/\(SignModels.labelsFile(name))")))
         }
-        XCTAssertEqual(SignModels.all, ["alphabet_v2", "words_v1"], "порядок как на Android: буквы, потом слова")
-        XCTAssertEqual(models[1].classes.count, 16)
+        XCTAssertEqual(SignModels.all, ["alphabet_v2", "words_v2"], "порядок как на Android: буквы, потом слова")
+        XCTAssertEqual(models[1].classes.count, 14, "13 слов главы 2 + no_event (Б8)")
+        XCTAssertNil(catalog.pick("resp_net", models), "«нет» в Slovo нет — тренировка без ИИ")
+        XCTAssertNil(catalog.pick("polite_spasibo", models), "«спасибо» в Slovo нет — тренировка без ИИ")
         XCTAssertEqual(catalog.pick("letter_ya", models)?.model, 0, "буква «Я» — модель букв")
         let ya = try XCTUnwrap(catalog.pick("pron_ya", models))
         XCTAssertEqual(ya.model, 1, "слово «я» — модель слов (регистр различается)")

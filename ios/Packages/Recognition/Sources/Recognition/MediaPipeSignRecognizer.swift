@@ -16,7 +16,7 @@ import RecognitionCore
 //
 // Все методы под одним замком; submit/result вызываются из потока камеры.
 //
-// Модели alphabet_v2 (Bukva) и words_v1 (Slovo) только для тестов, в релиз не идут (см. README.md).
+// Модели alphabet_v2 (Bukva) и words_v2 (Slovo) только для тестов, в релиз не идут (см. README.md).
 public final class MediaPipeSignRecognizer: SignRecognizer, FrameQualityReporting, ModelAvailabilityReporting {
     /// Модель и её состояние: labels читаются один раз, классификатор — при первом жесте этой модели.
     private final class Slot {

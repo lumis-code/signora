@@ -4,7 +4,7 @@
 #   Vendor/TensorFlowLiteC.xcframework           TFLite C 2.17.0 (архив pod TensorFlowLiteC, перепакован как статическая библиотека)
 #   Sources/Recognition/Models/*.task            модели MediaPipe (версия 1, как latest на Android)
 #   Sources/Recognition/Models/<модель>.*        модели жестов из recognition/src/main/assets/models
-#                                                (alphabet_v2 — буквы, words_v1 — слова главы 2; список — SignModels.all)
+#                                                (alphabet_v2 — буквы, words_v2 — слова главы 2; список — SignModels.all)
 # MediaPipe Tasks iOS ставится через SPM (Package.swift, ревизия тега v1.2.3), SPM сам проверяет checksum.
 #
 # Запуск из корня репозитория: bash ios/tools/fetch-recognition-deps.sh
@@ -57,7 +57,7 @@ cp "$CACHE/hand_landmarker.task" "$CACHE/pose_landmarker_full.task" "$MODELS/"
 
 # Модели жестов и их labels.json: из recognition/src/main/assets/models, не копия в git.
 # Список совпадает с SignModels.all (RecognitionCore/SignCatalog.swift) и DEFAULT_MODELS на Android.
-for model in alphabet_v2 words_v1; do
+for model in alphabet_v2 words_v2; do
   cp "$ROOT/recognition/src/main/assets/models/$model.tflite" "$ROOT/recognition/src/main/assets/models/$model.labels.json" "$MODELS/"
 done
 

@@ -165,7 +165,7 @@ final class LessonFlowTests: XCTestCase {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let csv = try String(contentsOf: root.appendingPathComponent("content/signs.csv"), encoding: .utf8)
-        let labels = try ["alphabet_v2", "words_v1"].map {
+        let labels = try ["alphabet_v2", "words_v2"].map {
             try String(contentsOf: root.appendingPathComponent("recognition/src/main/assets/models/\($0).labels.json"), encoding: .utf8)
         }
         let coverage = Set(RecognitionCoverage.computeAll(signsCsv: csv, labelsJsons: labels).keys)

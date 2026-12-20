@@ -1,6 +1,7 @@
 package com.signora.recognition.mediapipe
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 import java.io.File
@@ -58,8 +59,10 @@ class SignCatalogTest {
         val root = generateSequence(File("").absoluteFile) { it.parentFile }.first { File(it, "content/signs.csv").exists() }
         fun labels(name: String) = ModelLabels.parse(File(root, "recognition/src/main/assets/models/$name.labels.json").readText())
         val alphabet = labels("alphabet_v2")
-        val words = labels("words_v1")
-        assertEquals(16, words.classes.size)
+        val words = labels("words_v2")
+        // 13 слов главы 2 + no_event: «нет» и «спасибо» в Slovo нет (Б8).
+        assertEquals(14, words.classes.size)
+        assertFalse("нет" in words.classes || "спасибо" in words.classes)
         assertEquals("no_event", words.no_event)
         val catalog = SignCatalog.parseCsv(
             "signId,language,gloss_ru,gloss_kz,category,difficulty,video,verified_by\n" +
