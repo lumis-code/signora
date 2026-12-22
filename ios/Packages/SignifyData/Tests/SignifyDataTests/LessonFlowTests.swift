@@ -10,7 +10,18 @@ final class LessonFlowTests: XCTestCase {
     override func setUpWithError() throws {
         tmp = FileManager.default.temporaryDirectory.appendingPathComponent("signify-flow-\(UUID().uuidString)")
     }
-    override func tearDownWithError() throws { try? FileManager.default.removeItem(at: tmp) }
+    /// Все файловые хранилища теста: в tearDown дожидаемся их фоновой записи, потом удаляем папку.
+    private var stores: [FileJournalStore] = []
+    override func tearDownWithError() throws {
+        stores.forEach { $0.flush() }
+        stores = []
+        try? FileManager.default.removeItem(at: tmp)
+    }
+    private func fileStore(_ url: URL) -> FileJournalStore {
+        let store = FileJournalStore(url: url)
+        stores.append(store)
+        return store
+    }
 
     private let t0: Int64 = 1_796_274_000_000
     private func clock(_ ms: Int64) -> AppClock { AppClock(now: { ms }, zone: { TimeZone(identifier: "Asia/Oral")! }) }
@@ -79,7 +90,7 @@ final class LessonFlowTests: XCTestCase {
     func testFirstLevelGivesXpOpensChapter2AndSurvivesRestart() throws {
         let url = tmp.appendingPathComponent("journal.json")
         do {
-            let store = FileJournalStore(url: url)
+            let store = fileStore(url)
             let f = play(flow("alphabet-01", store, at: t0))
             XCTAssertEqual(f.award?.kind, .first)
             XCTAssertGreaterThan(f.award?.xp ?? 0, 0)
@@ -91,7 +102,7 @@ final class LessonFlowTests: XCTestCase {
             store.flush()
         }
         // «Перезапуск»: новое хранилище из того же файла.
-        let store = FileJournalStore(url: url)
+        let store = fileStore(url)
         let log = AttemptLog(store: store, clock: clock(t0))
         let summary = log.summary(language: "rsl", frozenDays: [])
         XCTAssertTrue(summary.completedLessonIds.contains("alphabet-01"))
@@ -167,7 +178,7 @@ final class LessonFlowTests: XCTestCase {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let csv = try String(contentsOf: root.appendingPathComponent("content/signs.csv"), encoding: .utf8)
-        let labels = try ["alphabet_v2", "words_v2"].map {
+        let labels = try ["alphabet_v2", "words_v3"].map {
             try String(contentsOf: root.appendingPathComponent("recognition/src/main/assets/models/\($0).labels.json"), encoding: .utf8)
         }
         let coverage = Set(RecognitionCoverage.computeAll(signsCsv: csv, labelsJsons: labels).keys)

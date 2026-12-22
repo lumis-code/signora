@@ -222,11 +222,13 @@ public final class FileJournalStore: InMemoryJournalStore {
         guard version > queuedVersion else { pendingLock.unlock(); return }
         queuedVersion = version
         pending = snapshot
-        let schedule = !scheduled
-        scheduled = true
-        pendingLock.unlock()
+        // Задача ставится в очередь под замком: flush() на другом потоке не вернётся раньше этой записи.
         // Очередь держит хранилище до конца записи: изменения не теряются, даже если объект уже отпустили.
-        if schedule { writer.async { self.writePending() } }
+        if !scheduled {
+            scheduled = true
+            writer.async { self.writePending() }
+        }
+        pendingLock.unlock()
     }
 
     public override func flush() {

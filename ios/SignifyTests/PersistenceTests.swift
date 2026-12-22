@@ -13,13 +13,21 @@ final class PersistenceTests: XCTestCase {
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
     }
 
-    override func tearDownWithError() throws { try? FileManager.default.removeItem(at: dir) }
+    /// Все файловые хранилища теста: в tearDown дожидаемся их фоновой записи, потом удаляем папку.
+    private var stores: [FileJournalStore] = []
+
+    override func tearDownWithError() throws {
+        stores.forEach { $0.flush() }
+        stores = []
+        try? FileManager.default.removeItem(at: dir)
+    }
 
     private func makeEnv(_ kv: KeyValueStore) throws -> AppEnvironment {
         let resources = Bundle.main.resourceURL!
         let coverage = RecognizerProvider.coverage(resources: resources)
         let content = ContentLibrary(source: DirectoryContentSource(bundleResources: resources), recognizable: { coverage })
         let store = FileJournalStore(url: dir.appendingPathComponent("journal.json"))
+        stores.append(store)
         return AppEnvironment(content: content, store: store, profileStore: ProfileStore(kv: kv), recognizer: RecognizerProvider.create())
     }
 

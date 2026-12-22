@@ -60,14 +60,14 @@ final class RecognitionDeviceTests: XCTestCase {
         XCTAssertEqual(try detector.detect(buffer, rotationDegrees: 90, timestampMs: 200).aspect, 640.0 / 480.0, accuracy: 1e-9)
     }
 
-    /// TFLite words_v2 на iOS даёт те же вероятности, что Python, на окнах слов (recognition/src/test/resources/parity_words_v2.json,
+    /// TFLite words_v3 на iOS даёт те же вероятности, что Python, на окнах слов (recognition/src/test/resources/parity_words_v3.json,
     /// делает ios/tools/make-words-parity.py): для окна и для его зеркала, и тот же самый вероятный класс.
     func testWordsModelMatchesPython() throws {
         let labels = try ModelLabels.parse(Data(contentsOf: try XCTUnwrap(RecognitionModels.url(SignModels.labelsFile(SignModels.words)))))
         let classifier = try TfliteClassifier(modelURL: try XCTUnwrap(RecognitionModels.url(SignModels.modelFile(SignModels.words))),
                                               frames: labels.frames, numClasses: labels.classes.count)
         let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-            .appendingPathComponent("../../../../../recognition/src/test/resources/parity_words_v2.json").standardized
+            .appendingPathComponent("../../../../../recognition/src/test/resources/parity_words_v3.json").standardized
         let fixture = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as! [String: Any]
         XCTAssertEqual(fixture["classes"] as? [String], labels.classes)
         var worst: Float = 0
@@ -82,7 +82,7 @@ final class RecognitionDeviceTests: XCTestCase {
                 XCTAssertEqual(argmax(got), argmax(want), "\(c["name"]!) \(key)")
             }
         }
-        print("TFLite words_v2 iOS vs Python: худшая разница \(worst)")
+        print("TFLite words_v3 iOS vs Python: худшая разница \(worst)")
         XCTAssertLessThan(worst, 1e-3)
     }
 

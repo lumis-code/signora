@@ -8,7 +8,7 @@ import SignifyCore
 ///
 /// С 2026-12-04 на iOS подключён настоящий распознаватель Алихана (MediaPipe), как на Android: модель букв
 /// и модель слов главы 2 (список — SignModels.all). Жесты, которых модели не знают, остаются тренировкой
-/// («Я потренировался», 5 XP). Модели alphabet_v2 (Bukva) и words_v2 (Slovo) только для тестов, в релиз не идут.
+/// («Я потренировался», 5 XP). Модели alphabet_v2 (Bukva) и words_v3 (Slovo) только для тестов, в релиз не идут.
 enum RecognizerProvider {
     static let signsFile = "signs.csv"
     /// labels.json моделей в бандле приложения, в порядке проверки (как DEFAULT_MODELS на Android).

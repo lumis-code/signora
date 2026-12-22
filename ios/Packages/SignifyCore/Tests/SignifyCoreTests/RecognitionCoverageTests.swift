@@ -5,7 +5,7 @@ import XCTest
 /// Покрытие двух моделей (буквы + слова главы 2), как Android RecognitionCoverageTest
 /// («слова главы 2 проверяет модель слов, буквы остаются у модели букв»).
 final class RecognitionCoverageTests: XCTestCase {
-    private let models = ["alphabet_v2", "words_v2"]
+    private let models = ["alphabet_v2", "words_v3"]
     /// Слова уроков, которых нет в Slovo (Б8): модель слов их не знает.
     private static let withoutModel: Set<String> = ["resp_net", "polite_spasibo"]
 
@@ -19,7 +19,7 @@ final class RecognitionCoverageTests: XCTestCase {
         let vocabulary = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(try Repo.text("content/vocabulary/first-words.json").utf8)) as? [String: Any])
         let ids = (vocabulary["words"] as? [[String: Any]] ?? []).compactMap { $0["id"] as? String }
         XCTAssertEqual(ids.count, 15)
-        // «нет» и «спасибо» в Slovo нет: модель words_v2 их не знает, в уроке это тренировка без проверки ИИ.
+        // «нет» и «спасибо» в Slovo нет: модель words_v3 их не знает, в уроке это тренировка без проверки ИИ.
         XCTAssertTrue(Set(ids).isSuperset(of: Self.withoutModel))
         for id in ids where !Self.withoutModel.contains(id) { XCTAssertNotNil(cov[id], "слово \(id) без распознавания") }
         for id in Self.withoutModel { XCTAssertNil(cov[id], "слово \(id) модель не знает") }
