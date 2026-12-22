@@ -6,9 +6,9 @@ import UIKit
 enum CameraStatus: Equatable { case noPermission(blocked: Bool), starting, streaming, failed }
 
 /// Камера урока: фронтальная, кадры остаются на телефоне.
-/// МЕСТО ИНТЕГРАЦИИ РАСПОЗНАВАНИЯ: `onFrame` получает каждый кадр (CVPixelBuffer + время).
-/// Пока проверка ИИ выключена, кадры никуда не идут. Алихан подключает SignRecognizer
-/// через LessonFlow.startCheck / cameraResult (см. RecognizerProvider).
+/// МЕСТО ИНТЕГРАЦИИ РАСПОЗНАВАНИЯ: `onFrame` получает каждый кадр (CVPixelBuffer BGRA + время).
+/// Кадры для распознавания прямые (portrait) и без зеркала, как на Android; превью при этом зеркальное.
+/// Кадры идут в SignCheck только во время проверки (LessonFlow.startCheck → cameraResult).
 final class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     @Published private(set) var status: CameraStatus = .starting
     let session = AVCaptureSession()
@@ -50,8 +50,15 @@ final class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSam
                 self.session.addInput(input)
                 let output = AVCaptureVideoDataOutput()
                 output.alwaysDiscardsLateVideoFrames = true
+                // MediaPipe на iOS принимает BGRA.
+                output.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
                 output.setSampleBufferDelegate(self, queue: self.queue)
                 if self.session.canAddOutput(output) { self.session.addOutput(output) }
+                // Кадр прямой и не зеркальный: rotationDegrees = 0, mirrored = false (как вход модели на Android).
+                if let c = output.connection(with: .video) {
+                    if c.isVideoOrientationSupported { c.videoOrientation = .portrait }
+                    if c.isVideoMirroringSupported { c.automaticallyAdjustsVideoMirroring = false; c.isVideoMirrored = false }
+                }
                 self.session.commitConfiguration()
                 self.configured = true
             }

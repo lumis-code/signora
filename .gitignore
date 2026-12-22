@@ -31,5 +31,10 @@ google-services.json
 
 .DS_Store
 
+# iOS: зависимости распознавания скачивает ios/tools/fetch-recognition-deps.sh (точные версии + SHA-256)
+ios/.deps-cache/
+ios/Packages/Recognition/Vendor/
+ios/Packages/Recognition/Sources/Recognition/Models/
+
 # Логи ночного запуска агентов
 tools/logs/
