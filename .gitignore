@@ -35,3 +35,6 @@ google-services.json
 ios/.deps-cache/
 ios/Packages/Recognition/Vendor/
 ios/Packages/Recognition/Sources/Recognition/Models/
+
+# Логи ночного запуска агентов
+tools/logs/
